@@ -22,6 +22,57 @@ namespace CrossPet
         {
             if (!ready) return;
             tossInsets = TossInsetsFrom(await Eval("tossBox()"), pageW, pageH) ?? tossInsets;
+            if (tossInsets != null) Store.Settings["figureInsets"] = tossInsets.Cast<object>().ToArray();   // 下次啟動夾位置時用（跟著下一次存設定寫進去）
+        }
+        /// <summary>看得見的人物離窗口四邊的比例：量過的 → 上次存的 → 預設</summary>
+        double[] FigureInsets
+        {
+            get
+            {
+                if (tossInsets != null) return tossInsets;
+                try
+                {
+                    if (Store.Settings.TryGetValue("figureInsets", out var v) && v is object[] a && a.Length == 4)
+                        return a.Select(Convert.ToDouble).Select(x => Math.Max(0, Math.Min(0.45, x))).ToArray();
+                }
+                catch { }
+                return Toss.DefaultInsets;
+            }
+        }
+
+        /// <summary>夾回螢幕（DeskPet-Lite）：看得見的人物整個留在中心所在那塊螢幕的工作區裡，透明的邊可以超出去，
+        /// 才能把她擺到螢幕的邊邊角角（原本整個窗口都要在螢幕裡，離邊總有一段）。主桌寵、陪伴角色共用</summary>
+        internal static (int, int) ClampFigure(int x, int y, int w, int h, double[] ins)
+        {
+            ins = ins ?? Toss.DefaultInsets;
+            var center = new System.Drawing.Point((int)(x + w * (ins[0] + (1 - ins[0] - ins[2]) / 2)), (int)(y + h * (ins[1] + (1 - ins[1] - ins[3]) / 2)));
+            var wa = (System.Windows.Forms.Screen.AllScreens.FirstOrDefault(s => s.WorkingArea.Contains(center)) ?? System.Windows.Forms.Screen.PrimaryScreen).WorkingArea;
+            double minX = wa.Left - w * ins[0], maxX = wa.Right - w + w * ins[2], minY = wa.Top - h * ins[1], maxY = wa.Bottom - h + h * ins[3];
+            return ((int)Math.Round(Math.Max(minX, Math.Min(x, maxX))), (int)Math.Round(Math.Max(minY, Math.Min(y, maxY))));
+        }
+
+        /// <summary>網頁要知道窗口哪一塊在螢幕上看得到（畫布座標），對話框才能縮進來，不被螢幕邊切掉（和 DPA 一樣）。
+        /// 用看得見的人物中心所在那塊螢幕的工作區；沒變就回 null（不用再呼叫網頁）</summary>
+        internal static string VisibleAreaJs(IntPtr window, double[] ins, double pageW)
+        {
+            if (window == IntPtr.Zero || pageW <= 0 || !Native.GetWindowRect(window, out var r)) return null;
+            int w = r.Right - r.Left, h = r.Bottom - r.Top;
+            if (w <= 0 || h <= 0) return null;
+            ins = ins ?? Toss.DefaultInsets;
+            var c = new System.Drawing.Point((int)(r.Left + w * (ins[0] + (1 - ins[0] - ins[2]) / 2)), (int)(r.Top + h * (ins[1] + (1 - ins[1] - ins[3]) / 2)));
+            var wa = (System.Windows.Forms.Screen.AllScreens.FirstOrDefault(s => s.WorkingArea.Contains(c)) ?? System.Windows.Forms.Screen.FromHandle(window)).WorkingArea;
+            double z = w / pageW;   // 畫布像素 → 實體像素
+            string N(double v) => Num(Math.Round(v, 1));
+            return $"setVisibleArea({N((wa.Left - r.Left) / z)}, {N((wa.Top - r.Top) / z)}, {N((wa.Right - r.Left) / z)}, {N((wa.Bottom - r.Top) / z)})";
+        }
+        string lastVisibleJs;
+        void PushVisibleArea()
+        {
+            if (!ready || concealed) return;
+            var js = VisibleAreaJs(hwnd, FigureInsets, pageW);
+            if (js == null || js == lastVisibleJs) return;
+            lastVisibleJs = js;
+            Js(js);
         }
 
         /// <summary>tossBox() 回的 JSON（[左, 上, 右, 下]，畫布座標）→ 離四邊的比例；看不懂就 null。陪伴角色（Companion.cs）共用</summary>

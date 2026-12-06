@@ -29,15 +29,9 @@ namespace CrossPet
             if (Store.Settings.TryGetValue("position", out var pos) && pos is Dictionary<string, object> p && p.ContainsKey("x"))
             { x = Convert.ToInt32(p["x"]); y = Convert.ToInt32(p["y"]); }
             else { var wa = Forms.Screen.PrimaryScreen.WorkingArea; x = wa.Right - w - 40; y = wa.Bottom - h - 100; }
-            var (cx, cy) = Clamp(x, y, w, h);
+            var (cx, cy) = ClampFigure(x, y, w, h, FigureInsets);
             Native.MoveTo(hwnd, cx, cy);
             Raise();
-        }
-        static (int, int) Clamp(int x, int y, int w, int h)
-        {
-            var center = new System.Drawing.Point(x + w / 2, y + h / 2);
-            var wa = (Forms.Screen.AllScreens.FirstOrDefault(s => s.WorkingArea.Contains(center)) ?? Forms.Screen.PrimaryScreen).WorkingArea;
-            return (Math.Max(wa.Left, Math.Min(x, wa.Right - w)), Math.Max(wa.Top, Math.Min(y, wa.Bottom - h)));
         }
         void SavePosition()
         {

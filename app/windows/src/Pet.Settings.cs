@@ -124,7 +124,7 @@ namespace CrossPet
             double footPx = pageFoot * w / pageW;   // 網頁像素 → 物理像素（含系統縮放）
             var (x, y) = PlaceWindow(old, w, h, shownFootPx > 0 ? shownFootPx : footPx, footPx, anchor);
             shownFootPx = footPx;
-            if (dock == null) (x, y) = Clamp(x, y, w, h);   // 貼著邊時不夾：窗口本來就有一截在屏幕外，之後 ApplyDock 會重新對齊
+            if (dock == null) (x, y) = ClampFigure(x, y, w, h, FigureInsets);   // 貼著邊時不夾：窗口本來就有一截在屏幕外，之後 ApplyDock 會重新對齊
             Native.MoveTo(hwnd, x, y);
             SavePosition();
         }

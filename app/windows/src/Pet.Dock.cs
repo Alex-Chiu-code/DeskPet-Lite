@@ -83,18 +83,23 @@ namespace CrossPet
         {
             if (!EdgeDockEnabled || hwnd == IntPtr.Zero) return;
             Native.GetWindowRect(hwnd, out var r);
-            var side = DockSide(r, hwnd, pageW);
+            var side = DockSide(r, hwnd, tossInsets);
             if (side != null) SetDock(side);
         }
 
         // ---- 貼邊的計算（純函數）：主桌寵和多桌寵的額外那幾只（Companion.cs）共用，和 macOS 的 App+Dock.swift 一一對應 ----
 
-        /// <summary>鬆手時貼不貼邊、貼哪邊（null = 不貼）。r：窗口（物理像素）；按人物那塊的寬算：畫布因為文字變寬時不該更容易貼邊；
-        /// 另一塊屏幕接在這邊時不算邊緣</summary>
-        internal static string DockSide(Native.RECT r, System.Drawing.Rectangle wa, System.Drawing.Rectangle screen, IEnumerable<System.Drawing.Rectangle> otherScreens, double pageW)
+        /// <summary>拖到邊放手要拉多外面才貼（設定 dockReach，DeskPet-Lite）：near 靠近就貼 / touch 碰到邊（預設）/ quarter 超出 1/4 / half 超出一半</summary>
+        internal static string DockReach => Store.Settings.TryGetValue("dockReach", out var v) && v is string s && (s == "near" || s == "quarter" || s == "half") ? s : "touch";
+        /// <summary>檔位 → 看得見的人物中心離工作區邊緣幾個身寬以內才貼（0.5 = 人物邊緣剛好碰到螢幕邊）</summary>
+        internal static double DockReachK(string reach) => reach == "near" ? 0.75 : reach == "quarter" ? 0.25 : reach == "half" ? 0.0 : 0.5;
+
+        /// <summary>鬆手時貼不貼邊、貼哪邊（null = 不貼）。r：窗口（物理像素）；insets：看得見的人物離窗口四邊的比例（Toss 量的），
+        /// 按看得見的那塊算（透明的邊不算）；k：DockReachK。另一塊屏幕接在這邊時不算邊緣</summary>
+        internal static string DockSide(Native.RECT r, double[] insets, System.Drawing.Rectangle wa, System.Drawing.Rectangle screen, IEnumerable<System.Drawing.Rectangle> otherScreens, double k)
         {
-            int w = r.Right - r.Left, mid = r.Left + w / 2;
-            double reach = w * (BaseWidth / pageW) * 0.6;   // DeskPet-Lite：人物中心離邊緣 0.6 個身寬內就貼（原本 0.3，要推出去約 1/5，使用者覺得太難貼）
+            int w = r.Right - r.Left;
+            double fl = r.Left + w * insets[0], fr = r.Right - w * insets[2], mid = (fl + fr) / 2, reach = (fr - fl) * k;
             bool Neighbor(bool left) => otherScreens.Any(o => o.Top < r.Bottom && o.Bottom > r.Top &&
                 (left ? Math.Abs(o.Right - screen.Left) < 2 : Math.Abs(o.Left - screen.Right) < 2));
             if (mid - wa.Left < reach && !Neighbor(true)) return "left";
@@ -102,10 +107,10 @@ namespace CrossPet
             return null;
         }
         /// <summary>窗口所在屏幕上貼不貼邊（取屏幕信息的那一層）</summary>
-        internal static string DockSide(Native.RECT r, IntPtr window, double pageW)
+        internal static string DockSide(Native.RECT r, IntPtr window, double[] insets)
         {
             var scr = Forms.Screen.FromHandle(window);
-            return DockSide(r, scr.WorkingArea, scr.Bounds, Forms.Screen.AllScreens.Where(o => !o.Equals(scr)).Select(o => o.Bounds), pageW);
+            return DockSide(r, insets ?? Toss.DefaultInsets, scr.WorkingArea, scr.Bounds, Forms.Screen.AllScreens.Where(o => !o.Equals(scr)).Select(o => o.Bounds), DockReachK(DockReach));
         }
         /// <summary>貼著邊時 AI 在幹活 / 等你回答 / 剛乾完（10 秒內）：跑出來。since 之前的狀態不算（剛拖到邊上先縮進去給個反應）</summary>
         internal static bool DockBusy(IEnumerable<(string pose, DateTime at)> poses, DateTime since, DateTime now) => poses.Any(p =>

@@ -40,7 +40,7 @@ namespace CrossPet
         public static string Spin => Store.Settings.TryGetValue("tossSpin", out var v) && v as string == "lean" ? "lean" : "tumble";
         static string TumbleJs => Spin == "tumble" ? "true" : "false";
         // 還沒量過看得見的範圍時先用這個（一般立繪大約的透明邊）
-        static readonly double[] DefaultInsets = { 0.1, 0.15, 0.1, 0.02 };
+        internal static readonly double[] DefaultInsets = { 0.1, 0.15, 0.1, 0.02 };
         static bool DockSides => Edge == "dock" && Pet.EdgeDockEnabled;
 
         static readonly Stopwatch clock = Stopwatch.StartNew();

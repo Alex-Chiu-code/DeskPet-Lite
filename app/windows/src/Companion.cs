@@ -82,7 +82,11 @@ namespace CrossPet
                 SaveOrigin();   // 走了以後這個客戶端又幹活：回到這裡出現
                 SyncWithMain();
             };
-            Every(250, () => _ = UpdateHitRects());
+            Every(250, () =>
+            {
+                _ = UpdateHitRects();
+                if (ready && !closed && !concealedShown) { var js = Pet.VisibleAreaJs(hwnd, tossInsets, pageW); if (js != null && js != lastVisibleJs) { lastVisibleJs = js; Js(js); } }   // 對話框縮進螢幕裡
+            });
             Every(80, UpdateDockHover);
             Host.DpiChanged += (_, __) => ui.BeginInvoke(DispatcherPriority.Loaded, new Action(() => { lastHitRects = null; dockCut.Clear(); ApplySizes(Pet.Anchor.Feet); }));
             Host.Load += async (_, __) => await InitWeb(env);
@@ -442,20 +446,12 @@ namespace CrossPet
             double footPx = pageFoot * w / pageW;
             var (x, y) = Pet.PlaceWindow(old, w, h, shownFootPx > 0 ? shownFootPx : footPx, footPx, anchor);
             shownFootPx = footPx;
-            if (dock == null) (x, y) = ClampToScreen(x, y, w, h);
+            if (dock == null) (x, y) = Pet.ClampFigure(x, y, w, h, tossInsets);
             Native.MoveTo(hwnd, x, y);
             lastHitRects = null;
             if (dock != null) ApplyDock(); else SaveOrigin();
         }
 
-        /// <summary>夾進中心所在那塊屏幕的工作區（和主桌寵的 Clamp 一樣）</summary>
-        static (int, int) ClampToScreen(int x, int y, int w, int h)
-        {
-            var center = new System.Drawing.Point(x + w / 2, y + h / 2);
-            var wa = (Forms.Screen.AllScreens.FirstOrDefault(s => s.WorkingArea.Contains(center)) ?? Forms.Screen.PrimaryScreen).WorkingArea;
-            var r = CompanionPlace.Clamp(new CompanionPlace.Rect(x, y, w, h), new CompanionPlace.Rect(wa.Left, wa.Top, wa.Width, wa.Height));
-            return ((int)r.X, (int)r.Y);
-        }
         static bool MenuCovers(Forms.ToolStripDropDown d, System.Drawing.Point p) =>
             d.Visible && (d.Bounds.Contains(p) || d.Items.OfType<Forms.ToolStripDropDownItem>().Any(i => i.HasDropDownItems && MenuCovers(i.DropDown, p)));
 
@@ -499,7 +495,7 @@ namespace CrossPet
         {
             if (!Pet.EdgeDockEnabled || hwnd == IntPtr.Zero) return;
             Native.GetWindowRect(hwnd, out var r);
-            var side = Pet.DockSide(r, hwnd, pageW);
+            var side = Pet.DockSide(r, hwnd, tossInsets);
             if (side != null) SetDock(side);
         }
         void SetDock(string side)
@@ -601,6 +597,7 @@ namespace CrossPet
         void ITossBody.TossStopped() => SaveOrigin(force: true);
         void ITossBody.TossDock(string side) { if (!closed && Pet.EdgeDockEnabled) SetDock(side); }
         double[] tossInsets;
+        string lastVisibleJs;
         double[] ITossBody.TossInsets => tossInsets;
         void ITossBody.TossMeasure() => _ = MeasureToss();
         async Task MeasureToss()

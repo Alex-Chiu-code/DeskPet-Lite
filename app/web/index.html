@@ -604,10 +604,38 @@ function bubbleStar(cx, cy, r, fill, points = 4, inner = 0.38) {
   for (let i = 0; i < points * 2; i++) { const a = Math.PI / points * i - Math.PI / 2, rr = i % 2 ? r * inner : r; pts.push(`${(cx + Math.cos(a) * rr).toFixed(1)},${(cy + Math.sin(a) * rr).toFixed(1)}`) }
   return `<polygon points="${pts.join(' ')}" fill="${fill}"/>`
 }
+// 對話框縮進螢幕裡（DeskPet-Lite，和 DPA 一樣）：外殼告訴我們窗口哪一塊在螢幕上看得到（畫布座標，setVisibleArea），
+// 對話框超出去就往裡挪（左右挪、頂到螢幕上緣就往下挪，會蓋到她頭上一點，DPA 也是這樣），看得到的寬度不夠就變窄一點。
+// 這樣她可以擺在螢幕的邊邊角角，話還是看得到。尾巴照舊指著她
+let visArea = null
+function setVisibleArea(l, t, r, b) {
+  const same = visArea && visArea.l === l && visArea.t === t && visArea.r === r && visArea.b === b
+  visArea = { l, t, r, b }
+  if (!same) drawBubble()
+}
+// side／top：DPA 外框在 #bubble 外面多畫出去的寬度（耳朵、卷軸）。回傳往右挪了多少（尾巴要往回指）
+function placeBubble(side, top) {
+  const b = $('bubble'), cur = b._shift || [0, 0]
+  if (!visArea) { if (cur[0] || cur[1]) { b.style.translate = ''; b._shift = [0, 0] } b.style.maxWidth = ''; return 0 }
+  const cs = getComputedStyle(b)
+  const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth)
+  const room = visArea.r - visArea.l - 4 - side * 2 - pad   // 看得到的寬度能放多寬的字
+  const want = `min(calc(228px * var(--k)), ${Math.max(60, room).toFixed(1)}px)`
+  if (b.style.maxWidth !== want) b.style.maxWidth = want
+  const r = toCanvas(b.getBoundingClientRect())
+  const L = r.left - cur[0] - side, R = r.left - cur[0] + r.width + side, T = r.top - cur[1] - top
+  let dx = 0, dy = 0
+  if (R > visArea.r - 2) dx = visArea.r - 2 - R
+  if (L + dx < visArea.l + 2) dx = visArea.l + 2 - L
+  if (T < visArea.t + 2) dy = visArea.t + 2 - T
+  dx = Math.round(dx * 10) / 10; dy = Math.round(dy * 10) / 10
+  if (dx !== cur[0] || dy !== cur[1]) { b._shift = [dx, dy]; b.style.translate = dx || dy ? `${dx}px ${dy}px` : '' }
+  return dx
+}
 // 量好 #bubble 的大小，生成外框 SVG（先整塊塗框色、再塗底色，外面就剩一圈框，和 DPA 的做法一樣）
 function drawBubble() {
   const root = document.documentElement, b = $('bubble')
-  if (bubbleStyle !== 'dpa') { root.removeAttribute('data-bubble'); b.style.removeProperty('--bubble-bg'); return }
+  if (bubbleStyle !== 'dpa') { root.removeAttribute('data-bubble'); b.style.removeProperty('--bubble-bg'); placeBubble(0, 0); return }
   const key = bubbleKey(), t = bubbleTheme()
   if (BUBBLE_THEMES[key]) root.setAttribute('data-bubble', key); else root.removeAttribute('data-bubble')
   b.style.setProperty('--bubble-ink', `rgb(${t.ink})`)
@@ -618,6 +646,8 @@ function drawBubble() {
   const top = Math.round((ears ? 23 : t.shape === 'cloud' ? 10 : 6) * k), side = Math.round((t.shape === 'scroll' ? 11 : t.shape === 'cloud' ? 6 : 3) * k) + 2
   const tail = Math.round(10 * k), bot = Math.round((t.shape === 'cloud' || t.shape === 'lace' ? 7 : 3) * k) + tail
   const W = w + side * 2, H = h + top + bot, x0 = side, y0 = top, x1 = side + w, y1 = top + h, r = 12 * k, cx = W / 2
+  const shift = placeBubble(side, top)
+  const tx = Math.min(x1 - r - 7 * k, Math.max(x0 + r + 7 * k, cx - shift))   // 尾巴：對話框挪開了也指回她
   const border = t.border ? `rgb(${t.border})` : t.accentCss, fill = `rgb(${t.fill})`
   let shape = ''
   if (t.shape === 'scroll') {
@@ -632,7 +662,7 @@ function drawBubble() {
     const step = 10 * k
     for (let c = x0 + r; c <= x1 - r + 1; c += step) shape += `<circle cx="${c}" cy="${y1}" r="${step * .55}"/>`
   }
-  shape += `<polygon points="${cx - 7 * k},${y1 - 2} ${cx + 7 * k},${y1 - 2} ${cx},${y1 + tail}"/>`   // 尾巴朝下指著她
+  shape += `<polygon points="${tx - 7 * k},${y1 - 2} ${tx + 7 * k},${y1 - 2} ${tx},${y1 + tail}"/>`   // 尾巴朝下指著她
   const earPts = []
   if (ears) {
     const hgt = (t.deco === 'cat_ears' ? 15 : 19) * k, half = (t.deco === 'cat_ears' ? 10 : 8) * k

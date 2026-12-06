@@ -210,8 +210,10 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
 
 <div class="card" data-tab="general">
   <h2>拖曳與丟出去</h2>
-  <div class="item"><div class="label">拖到屏幕邊緣時貼邊<small>拖到屏幕左右邊緣鬆手，她就縮到邊上只露半個身子；AI 幹活時自己跑出來，幹完縮回去</small></div>
+  <div class="item"><div class="label">拖到屏幕邊緣時貼邊<small>拖到螢幕左右邊緣放手，她就縮到邊上只露半個身子；AI 幹活時自己跑出來，幹完縮回去</small></div>
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="edgeDock"><span></span></label></div></div>
+  <div class="item indent" id="dockReachRow"><div class="label">要拉多外面才貼<small>靠近就貼：離邊還有一小段就貼；碰到邊：她的身體碰到螢幕邊；超出 1/4、超出一半：要把她拉出螢幕外那麼多才貼，不容易誤貼</small></div>
+    <div class="ctl"><div class="seg" id="dockReach"><button data-v="near">靠近就貼</button><button data-v="touch">碰到邊</button><button data-v="quarter">超出 1/4</button><button data-v="half">超出一半</button></div></div></div>
   <div class="item"><div class="label">丟出去<small>拖著她甩一下再放手，她會照力道滑出去，慢慢停下；撞到別隻會把她撞開。關掉就是放手停在原地</small></div>
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="toss"><span></span></label></div></div>
   <div class="item indent" id="tossFloorRow"><div class="label">地面材質<small>只影響摩擦力：冰面很滑、輕輕一推就滑很遠；地毯很澀，滑一下就停</small></div>
@@ -286,6 +288,8 @@ function setState(s) {
   for (const b of $('lang').children) b.classList.toggle('on', b.dataset.v === (s.lang || 'zh-Hant'))
   for (const b of $('tossFloor').children) b.classList.toggle('on', b.dataset.v === (s.tossFloor || 'wood'))
   for (const b of $('tossEdge').children) b.classList.toggle('on', b.dataset.v === (s.tossEdge || 'bounce'))
+  for (const b of $('dockReach').children) b.classList.toggle('on', b.dataset.v === (s.dockReach || 'touch'))
+  $('dockReachRow').classList.toggle('hidden', s.edgeDock === false)
   for (const b of $('bubbleStyle').children) b.classList.toggle('on', b.dataset.v === (s.bubbleStyle || 'dpa'))
   for (const b of $('tossSpin').children) b.classList.toggle('on', b.dataset.v === (s.tossSpin || 'tumble'))
   for (const id of ['tossFloorRow', 'tossSpinRow', 'tossEdgeRow']) $(id).classList.toggle('hidden', s.toss === false)
@@ -473,7 +477,8 @@ for (const b of $('peakStyle').children) b.onclick = () => post({ cmd: 'set', ke
 document.querySelector('input[data-key=toss]').addEventListener('change', e => {
   for (const id of ['tossFloorRow', 'tossSpinRow', 'tossEdgeRow']) $(id).classList.toggle('hidden', !e.target.checked)
 })
-for (const id of ['tossFloor', 'tossSpin', 'tossEdge', 'bubbleStyle']) for (const b of $(id).children) b.onclick = () => {
+document.querySelector('input[data-key=edgeDock]').addEventListener('change', e => $('dockReachRow').classList.toggle('hidden', !e.target.checked))
+for (const id of ['tossFloor', 'tossSpin', 'tossEdge', 'bubbleStyle', 'dockReach']) for (const b of $(id).children) b.onclick = () => {
   for (const x of $(id).children) x.classList.toggle('on', x === b)
   post({ cmd: 'set', key: id, value: b.dataset.v })
 }
