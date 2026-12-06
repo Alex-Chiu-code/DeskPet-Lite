@@ -36,8 +36,34 @@ namespace CrossPet
             SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
 
         /// <summary>重新放到最頂層（不搶焦點、不挪位置）。別的置頂窗口激活後會蓋過來，每次前臺切換都調一次</summary>
-        public static void BringToTop(IntPtr hwnd) =>
+        public static void BringToTop(IntPtr hwnd)
+        {
             SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            TuckUnderTaskbar(hwnd);
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+        /// <summary>和桌寵窗口重疊的工作列（主螢幕 Shell_TrayWnd、其他螢幕 Shell_SecondaryTrayWnd）；沒有回 Zero</summary>
+        static IntPtr TaskbarOver(IntPtr hwnd)
+        {
+            if (!GetWindowRect(hwnd, out var me)) return IntPtr.Zero;
+            foreach (var cls in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
+                for (var bar = FindWindowEx(IntPtr.Zero, IntPtr.Zero, cls, null); bar != IntPtr.Zero; bar = FindWindowEx(IntPtr.Zero, bar, cls, null))
+                    if (IsWindowVisible(bar) && GetWindowRect(bar, out var r) && r.Left < me.Right && r.Right > me.Left && r.Top < me.Bottom && r.Bottom > me.Top) return bar;
+            return IntPtr.Zero;
+        }
+        /// <summary>站到工作列那裡（腳下的名牌、額度伸進工作列）：置頂的桌寵放到工作列正下面一層，工作列蓋在她上面（DeskPet-Lite，使用者要的：
+        /// 工作列永遠看得到，名牌被工作列自然蓋住，不是切成透明）。已經在工作列下面就不動（每 0.25 秒查一次，順著 Z 序往上找幾層，很便宜）</summary>
+        public static void TuckUnderTaskbar(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero || (GetWindowLong(hwnd, GWL_EXSTYLE) & 0x8) == 0) return;   // WS_EX_TOPMOST：不置頂時工作列本來就在上面
+            var bar = TaskbarOver(hwnd);
+            if (bar == IntPtr.Zero) return;
+            var n = 0;
+            for (var above = GetWindow(hwnd, 3); above != IntPtr.Zero && n < 256; above = GetWindow(above, 3), n++)   // GW_HWNDPREV
+                if (above == bar) return;
+            SetWindowPos(hwnd, bar, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
 
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
         [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
@@ -54,11 +80,19 @@ namespace CrossPet
             for (var other = GetWindow(hwnd, 3); other != IntPtr.Zero; other = GetWindow(other, 3))  // GW_HWNDPREV：Z 序裡在它上面的
             {
                 if (!IsWindowVisible(other) || IsIconic(other)) continue;
+                if (IsTaskbar(other)) continue;   // 工作列：站在工作列那裡時故意放在它下面（TuckUnderTaskbar），不算被擋住
                 if (DwmGetWindowAttribute(other, 14, out var cloaked, 4) == 0 && cloaked != 0) continue;  // DWMWA_CLOAKED（別的桌面、掛起的應用）
                 if (!GetWindowRect(other, out var r) || r.Right - r.Left <= 0 || r.Bottom - r.Top <= 0) continue;
                 if (r.Left < right && r.Right > left && r.Top < bottom && r.Bottom > top) return true;
             }
             return false;
+        }
+
+        static bool IsTaskbar(IntPtr w)
+        {
+            var cls = new StringBuilder(32); GetClassName(w, cls, 32);
+            var c = cls.ToString();
+            return c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd";
         }
 
         static readonly uint MyPid = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;

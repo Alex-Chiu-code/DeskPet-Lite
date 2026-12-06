@@ -87,6 +87,7 @@ namespace CrossPet
                 _ = UpdateHitRects();
                 if (++measureTick % 4 == 0 && !Toss.IsMoving(this)) _ = MeasureToss();   // 每秒量一次看得見的人物
                 if (IsOpen && !parked && !leaving) WatchFloor();
+                if (IsOpen && !concealedShown) Native.TuckUnderTaskbar(hwnd);   // 站到工作列那裡：放到工作列下面
                 if (ready && !closed && !concealedShown) { var js = Pet.VisibleAreaJs(hwnd, tossInsets, pageW); if (js != null && js != lastVisibleJs) { lastVisibleJs = js; Js(js); } }   // 對話框縮進螢幕裡
             });
             Every(80, UpdateDockHover);
