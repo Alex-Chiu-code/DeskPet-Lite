@@ -146,7 +146,7 @@ namespace CrossPet
                 ["size"] = Scale, ["textSize"] = TextScale, ["textLinked"] = TextLinked, ["showName"] = ShowName, ["showMinis"] = ShowMinis, ["minisFrom"] = MinisFrom, ["eggs"] = EggsEnabled, ["hideFullscreen"] = HideFullscreen, ["aura"] = AuraMode,
                 ["followApps"] = Store.Flag("followApps"), ["followEvents"] = Store.Flag("followEvents"),
                 ["gptQuota"] = Store.Flag("gptQuota"), ["agyQuota"] = Store.Flag("agyQuota"), ["agyQuotaMode"] = AgyQuotaMode, ["gptQuotaNote"] = codexNote,
-                ["login"] = LoginEnabled, ["edgeDock"] = EdgeDockEnabled, ["dsQuota"] = DsQuotaEnabled, ["quotaAggregate"] = QuotaAggregate, ["codexResets"] = CodexResets, ["peakStyle"] = PeakStyle, ["quotaStyle"] = QuotaStyle, ["lang"] = Lang.Code, ["toss"] = Toss.Enabled, ["tossFloor"] = Toss.Floor, ["tossEdge"] = Toss.Edge, ["tossSpin"] = Toss.Spin, ["bubbleStyle"] = BubbleStyle, ["dockReach"] = DockReach, ["peakSkins"] = PeakSkins, ["appVersion"] = Store.Version, ["whatsNewSeen"] = Store.Settings.TryGetValue("whatsNewSeen", out var wns) && wns is string ws ? ws : Store.Version, ["powerSave"] = PowerSave, ["noSleep"] = NoSleep,
+                ["login"] = LoginEnabled, ["edgeDock"] = EdgeDockEnabled, ["dsQuota"] = DsQuotaEnabled, ["quotaAggregate"] = QuotaAggregate, ["codexResets"] = CodexResets, ["peakStyle"] = PeakStyle, ["quotaStyle"] = QuotaStyle, ["lang"] = Lang.Code, ["toss"] = Toss.Enabled, ["tossFloor"] = Toss.Floor, ["tossEdge"] = Toss.Edge, ["tossSpin"] = Toss.Spin, ["bubbleStyle"] = BubbleStyle, ["dockReach"] = DockReach, ["links"] = Links, ["peakSkins"] = PeakSkins, ["appVersion"] = Store.Version, ["whatsNewSeen"] = Store.Settings.TryGetValue("whatsNewSeen", out var wns) && wns is string ws ? ws : Store.Version, ["powerSave"] = PowerSave, ["noSleep"] = NoSleep,
                 ["sitRemind"] = Store.Flag("sitRemind"), ["sitEvery"] = BreakEvery("sitEvery", 45), ["waterRemind"] = Store.Flag("waterRemind"), ["waterEvery"] = BreakEvery("waterEvery", 60),
                 ["hideHotkey"] = HideHotkey, ["hotkeyFailed"] = hotkeyFailed,
                 // 多桌寵（設置頁「角色」頁）：開關、她們什麼時候去休息、固定主桌寵、友誼（主桌寵頁面最後一次發來的）
@@ -162,6 +162,7 @@ namespace CrossPet
                         ["accent"] = info?["accent"] as string,
                         ["images"] = CardImages.Of(Store.Characters, c.id, Store.DataHost),   // 角色頁卡片圖（原版）
                         ["custom"] = Store.Names.TryGetValue(c.id, out var n) ? n as string ?? "" : "",
+                        ["reactTo"] = info != null && info.TryGetValue("reactTo", out var rt) ? rt : null,   // 連線頁：沒設過時她預設還連哪幾家
                     };
                     if (Store.SkinChoices.TryGetValue(c.id, out var skins) && skins.Count > 0)   // 有別的衣服：原版排第一
                     {
@@ -257,6 +258,9 @@ namespace CrossPet
                         case "tossFloor": if (value is string tf && (tf == "ice" || tf == "wood" || tf == "carpet")) { Store.Settings["tossFloor"] = tf; Store.SaveSettings(); } break;
                         case "dockReach":   // 拖到邊要拉多外面才貼（DeskPet-Lite）
                             if (value is string dr && (dr == "near" || dr == "touch" || dr == "quarter" || dr == "half")) { Store.Settings["dockReach"] = dr; Store.SaveSettings(); }
+                            break;
+                        case "links":   // 連線與秘書模式（DeskPet-Lite）
+                            Store.Settings["links"] = CleanLinks(value); Store.SaveSettings(); Js(LinksJs);
                             break;
                         case "bubbleStyle":   // 對話框樣式（DeskPet-Lite）
                             if (value is string bs && (bs == "dpa" || bs == "crosspet")) { Store.Settings["bubbleStyle"] = bs; Store.SaveSettings(); Js($"setBubbleStyle({Q(bs)})"); }

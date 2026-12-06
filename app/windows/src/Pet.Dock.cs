@@ -46,6 +46,22 @@ namespace CrossPet
         static string QuotaStyle => Store.Settings.TryGetValue("quotaStyle", out var v) && v is string s && s == "bars" ? "bars" : "text";   // 額度怎麼顯示：text 文字（默認）/ bars 額度條（網頁層 quota-bars.js）
         static string PeakStyle => Store.Settings.TryGetValue("peakStyle", out var v) && v is string s && (s == "text" || s == "off") ? s : "bar";   // 額度欄怎麼顯示峰谷時段：bar 時間條（默認）/ text 一行文字 / off（規則在網頁層 peak-hours.js）
         /// <summary>對話框樣式（DeskPet-Lite）：dpa 照 DeskPet 動畫版的角色風格對話框（預設）/ crosspet 原版</summary>
+        /// <summary>連線與秘書模式（DeskPet-Lite，設定 →「連線」）：{ 角色: { to: [AI 的角色 id…], sec: 是不是秘書 } }。
+        /// 沒寫的角色 = 連自己的 AI、是秘書（和以前一樣）。規則在網頁 stand-in.js（playsOf / creditTo / followTarget）</summary>
+        internal static Dictionary<string, object> CleanLinks(object v)
+        {
+            var output = new Dictionary<string, object>();
+            if (!(v is Dictionary<string, object> all)) return output;
+            foreach (var kv in all)
+            {
+                if (string.IsNullOrEmpty(kv.Key) || !(kv.Value is Dictionary<string, object> d)) continue;
+                var to = d.TryGetValue("to", out var t) && t is object[] arr ? arr.OfType<string>().Where(x => x.Length > 0 && x.Length < 64).Distinct().ToArray() : new string[0];
+                output[kv.Key] = new Dictionary<string, object> { ["to"] = to, ["sec"] = !(d.TryGetValue("sec", out var s) && s is bool b && !b) };
+            }
+            return output;
+        }
+        internal static Dictionary<string, object> Links => CleanLinks(Store.Settings.TryGetValue("links", out var v) ? v : null);
+        internal static string LinksJs => $"setLinks({Store.Json.Serialize(Links)})";
         internal static string BubbleStyle => Store.Settings.TryGetValue("bubbleStyle", out var v) && v as string == "crosspet" ? "crosspet" : "dpa";
         static bool CodexResets => false;   // DeskPet-Lite：Codex 重置提醒關閉（原版會連第三方網站 codex-resets.com）
         /// <summary>按時段換衣服：{ 角色: { peak: 皮膚, valley: 皮膚 } }（"" = 原版，沒寫 = 不換）。判斷在網頁層（peak-hours.js），這裡只存（和 macOS 的 cleanPeakSkins 一致）</summary>

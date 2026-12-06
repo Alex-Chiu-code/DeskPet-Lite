@@ -299,14 +299,14 @@ namespace CrossPet
             {
                 case "size": foreach (var c in companions.Values) c.ApplySizes(Anchor.Bottom); break;
                 case "textSize": case "textLinked": foreach (var c in companions.Values) c.ApplySizes(Anchor.Feet); break;
-                case "showName": case "showMinis": case "minisFrom": case "agyQuotaMode": case "aura": case "powerSave": case "noSleep": case "quotaStyle": case "peakStyle": case "bubbleStyle": CompanionsJs(CompanionLookJs); break;
+                case "showName": case "showMinis": case "minisFrom": case "agyQuotaMode": case "aura": case "powerSave": case "noSleep": case "quotaStyle": case "peakStyle": case "bubbleStyle": case "links": CompanionsJs(CompanionLookJs); break;
                 case "edgeDock": if (!EdgeDockEnabled) foreach (var c in companions.Values) c.Undock(); break;
             }
         }
 
         /// <summary>額外那隻的外觀設置（共用的那幾項）。合併額度表只在主桌寵身上，所以她的關著</summary>
         internal string CompanionLookJs =>
-            $"setAuraMode({Q(AuraMode)}); setShowName({(ShowName ? "true" : "false")}); setShowMinis({(ShowMinis ? "true" : "false")}); setMinisFrom({Q(MinisFrom)}); setAgyQuotaMode({Q(AgyQuotaMode)}); setPowerSave({(PowerSave ? "true" : "false")}); setNeverSleep({(NoSleep ? "true" : "false")}); setQuotaAggregate(false); setPeakStyle({Q(PeakStyle)}); setQuotaStyle({Q(QuotaStyle)}); setBubbleStyle({Q(BubbleStyle)})";
+            $"setAuraMode({Q(AuraMode)}); setShowName({(ShowName ? "true" : "false")}); setShowMinis({(ShowMinis ? "true" : "false")}); setMinisFrom({Q(MinisFrom)}); setAgyQuotaMode({Q(AgyQuotaMode)}); setPowerSave({(PowerSave ? "true" : "false")}); setNeverSleep({(NoSleep ? "true" : "false")}); setQuotaAggregate(false); setPeakStyle({Q(PeakStyle)}); setQuotaStyle({Q(QuotaStyle)}); setBubbleStyle({Q(BubbleStyle)}); {LinksJs}";
 
         void CompanionsJs(string code) { foreach (var c in AllCompanions) c.Js(code); }
 

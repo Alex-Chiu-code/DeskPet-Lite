@@ -27,3 +27,32 @@ test('quotaIds：reactTo 列表裡的加上她自己；"*" 或沒寫就是全部
   assert.deepStrictEqual(quotaIds('*', 'iris', all), all)
   assert.deepStrictEqual(quotaIds(undefined, 'iris', all), all)
 })
+
+// ---- 連線與秘書模式（DeskPet-Lite）----
+const S = require('../app/web/stand-in.js')
+const C = { claude: {}, gemini: {}, gpt: {}, kimi: {}, 'egg-claude': { egg: true }, iris: { reactTo: ['claude'] } }
+
+test('沒設過：連自己（加上 reactTo）、是秘書，記帳和以前一樣', () => {
+  assert.deepStrictEqual(S.playsOf(null, C, 'claude'), ['claude'])
+  assert.deepStrictEqual(S.playsOf(null, C, 'iris'), ['iris', 'claude'])
+  assert.deepStrictEqual(S.creditTo(null, C, 'claude', ['gemini'], 'gemini'), ['claude'])
+  assert.strictEqual(S.followTarget(null, C, 'claude', 'gemini'), 'claude')
+  assert.deepStrictEqual(S.playsOf(null, C, 'egg-claude'), [])
+})
+
+test('秘書：在場的秘書演、累積；不是秘書不演不累積；都不在場記給自己那家（她是秘書的話）', () => {
+  const L = { claude: { to: ['claude'], sec: false }, gemini: { to: ['gemini', 'claude'], sec: true }, kimi: { to: ['claude'] } }
+  assert.deepStrictEqual(S.playsOf(L, C, 'claude'), [])
+  assert.deepStrictEqual(S.creditTo(L, C, 'claude', ['gemini', 'gpt'], 'gemini'), ['gemini'])
+  assert.deepStrictEqual(S.creditTo(L, C, 'claude', ['gpt'], 'gpt'), [])
+  assert.deepStrictEqual(S.creditTo(L, C, 'claude', ['kimi'], 'kimi'), ['kimi'])
+  assert.deepStrictEqual(S.creditTo(L, C, 'claude', ['gpt', 'kimi'], 'gpt'), [], '額外那幾隻只演自己那家')
+  assert.deepStrictEqual(S.creditTo({}, C, 'gpt', ['claude'], 'claude'), ['gpt'])
+})
+
+test('跟隨工作事件：在演就不換；自己那家是秘書換她；不然第一位秘書', () => {
+  const L = { claude: { to: ['claude'], sec: false }, gemini: { to: ['claude'], sec: true } }
+  assert.strictEqual(S.followTarget(L, C, 'claude', 'gemini'), null)
+  assert.strictEqual(S.followTarget(L, C, 'claude', 'gpt'), 'gemini')
+  assert.strictEqual(S.followTarget({ claude: { to: [], sec: true } }, C, 'claude', 'gpt'), 'iris')
+})

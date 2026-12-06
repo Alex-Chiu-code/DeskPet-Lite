@@ -54,12 +54,18 @@ namespace CrossPet
             var mine = currentAt != null && lastPose.TryGetValue(currentAt, out var lp) ? lp : ((string pose, DateTime at)?)null;
             var input = Store.Json.Serialize(new { eventId = id, foregroundId = front, followApps = apps, followEvents = events, characters = Characters().Select(c => c.id).ToArray(), multiPets = MultiPetsOn,
                                                    currentPose = mine?.pose, currentAge = mine.HasValue ? (DateTime.UtcNow - mine.Value.at).TotalSeconds : (double?)null });
-            var verdict = await Eval($"FollowPolicy.eventSkip({input}) || 'ok'");
+            // 連線頁（DeskPet-Lite）：換成誰由秘書設定決定（followTargetFor：當前角色在演就不換；它自己的角色是秘書就換她；不然第一位連著它的秘書）
+            var verdict = await Eval($"(FollowPolicy.eventSkip({input}) || 'ok') + '|' + (followTargetFor({Q(id)}) || '')");
             // 網頁答覆前可能切了窗口、手動換人或關了跟隨；舊請求不能覆蓋新選擇。
             if (generation != followEventGeneration || !ready || Paused || current != currentAt || Native.ForegroundExe() != exe
                 || Store.Flag("followApps") != apps || Store.Flag("followEvents") != events || ForegroundCharacter(exe) != front) { NotePet(id, null, "skipped", "answer-stale"); return; }
-            if (verdict != Q("ok")) { NotePet(id, null, "skipped", verdict.Trim('"')); return; }
-            if (id != current) SwitchTo(id, "event");
+            string answer;
+            try { answer = Store.Json.Deserialize<string>(verdict) ?? ""; } catch { answer = ""; }
+            var parts = answer.Split('|');
+            if (parts[0] != "ok") { NotePet(id, null, "skipped", parts[0]); return; }
+            var target = parts.Length > 1 ? parts[1] : "";
+            if (target == "") { NotePet(id, null, "skipped", "secretary"); return; }
+            if (target != current) SwitchTo(target, "event");
         }
 
         string ForegroundCharacter(string exe)

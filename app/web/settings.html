@@ -67,6 +67,11 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
 .seg button { border: none; border-radius: 0; padding: 3px 10px; background: var(--field); }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button.on { background: var(--accent); color: #fff; }
+/* 連線頁（DeskPet-Lite）：每個角色連哪幾家 AI 的小按鈕 */
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.chips button { padding: 2px 9px; border-radius: 11px; border: 1px solid var(--line); background: var(--field); font-size: 12px; }
+.chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chips.off { opacity: .45; }
 .tag { font-size: 11px; padding: 0 7px; border-radius: 9px; background: var(--hover); color: var(--muted); white-space: nowrap; }
 .tag.ok { color: var(--ok); }
 .item .label small.warn { color: #c0392b; }
@@ -125,7 +130,7 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
 </div>
 
 <nav class="tabs" id="tabs">
-  <button data-tab="look">外觀</button><button data-tab="character">角色</button><button data-tab="quota">額度</button><button data-tab="ai">接入 AI</button><button data-tab="general">通用</button><button data-tab="news">更新紀錄</button>
+  <button data-tab="look">外觀</button><button data-tab="character">角色</button><button data-tab="quota">額度</button><button data-tab="ai">接入 AI</button><button data-tab="links">連線</button><button data-tab="general">通用</button><button data-tab="news">更新紀錄</button>
 </nav>
 
 <div class="card" data-tab="look">
@@ -194,6 +199,12 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
   <div id="integrations"></div>
 </div>
 
+<div class="card" data-tab="links">
+  <h2>每個角色連哪幾家 AI</h2>
+  <div class="item"><div class="label"><small>開著「秘書」的角色在畫面上時，會演她連著的 AI 的工作，小本子和好感度也跟著她累積；
+    沒開就不演、也不累積。同一家 AI 可以連好幾位秘書，誰在場誰演。都不在場時，記給那家 AI 自己的角色（她是秘書的話）。</small></div></div>
+  <div id="linkRows"></div>
+</div>
 <div class="card" data-tab="news" id="newsList"></div>
 
 <div class="card" data-tab="general">
@@ -264,8 +275,52 @@ function toast(text) {
   clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 2200)
 }
 
+// ---- 連線頁（DeskPet-Lite）：links = { 角色: { to: [AI…], sec } }，沒設過的角色 = 連自己（加上 reactTo）、是秘書 ----
+function linkOf(c, all) {
+  const l = state.links && state.links[c.id]
+  if (l) return { to: [...(l.to || [])], sec: l.sec !== false }
+  const r = c.reactTo, extra = r === '*' ? all.map(x => x.id) : Array.isArray(r) ? r : typeof r === 'string' && r ? [r] : []
+  return { to: [...new Set([c.id, ...extra])], sec: true }
+}
+function saveLink(id, l) {
+  const links = { ...(state.links || {}), [id]: { to: l.to, sec: l.sec } }
+  state.links = links
+  post({ cmd: 'set', key: 'links', value: links })
+  renderLinks()
+}
+function renderLinks() {
+  const box = $('linkRows'), all = state.characters || []
+  if (!box) return
+  box.replaceChildren(...all.map(c => {
+    const l = linkOf(c, all)
+    const row = document.createElement('div'); row.className = 'item'
+    const label = document.createElement('div'); label.className = 'label'
+    label.append(c.name || c.id)
+    const chips = document.createElement('div'); chips.className = 'chips' + (l.sec ? '' : ' off')
+    for (const ai of all) {
+      const b = document.createElement('button')
+      b.textContent = ai.name || ai.id
+      b.title = ai.id === c.id ? '她自己那家' : `也演 ${ai.name || ai.id} 的工作`
+      b.classList.toggle('on', l.to.includes(ai.id))
+      b.onclick = () => saveLink(c.id, { ...l, to: l.to.includes(ai.id) ? l.to.filter(x => x !== ai.id) : [...l.to, ai.id] })
+      chips.append(b)
+    }
+    label.append(chips)
+    const ctl = document.createElement('div'); ctl.className = 'ctl'
+    const sw = document.createElement('label'); sw.className = 'switch'; sw.title = '秘書'
+    const input = document.createElement('input'); input.type = 'checkbox'; input.checked = l.sec; input.setAttribute('aria-label', `${c.name || c.id} 秘書模式`)
+    input.onchange = () => saveLink(c.id, { ...l, sec: input.checked })
+    sw.append(input, document.createElement('span'))
+    const cap = document.createElement('small'); cap.textContent = '秘書'; cap.style.marginRight = '6px'
+    ctl.append(cap, sw)
+    row.append(label, ctl)
+    return row
+  }))
+}
+
 function setState(s) {
   state = s
+  renderLinks()
   if (s.appVersion) { renderNews(); if (document.querySelector('#tabs [data-tab="news"]').classList.contains('on')) markNewsSeen(); renderNewsDot() }
   $('version').textContent = `版本 ${s.version}`
   $('updateCard').classList.toggle('hidden', !s.update)

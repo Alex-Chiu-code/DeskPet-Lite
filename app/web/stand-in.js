@@ -25,6 +25,42 @@
     if (!list || list === '*') return all
     return all.filter(id => id === own || list.includes(id))
   }
-  root.StandIn = { covers, quotaIds }
-  if (typeof module !== 'undefined') module.exports = { covers, quotaIds }
+
+  // ---- 連線與秘書模式（DeskPet-Lite，設定 →「連線」；規則和使用者一起定的，2026-12-07）----
+  // links = { 角色: { to: [AI 的角色 id…], sec: true/false } }（settings.json 的 "links"）。
+  // - 連著某個 AI、又是秘書：那個 AI 在工作時她來演（她是主桌寵時；額外那幾隻只演自己那家）
+  // - 不是秘書：什麼都不演，也不累積
+  // - 小本子輪數、里程碑、工作帶來的好感：只記給在場、正演著它的秘書；都不在場就記給這個 AI 自己的角色（她是秘書的話）
+  // 沒設過的角色 = 連自己的 AI（加上 character.json 的 reactTo）、是秘書：什麼都沒設時和以前一模一樣
+  const usable = (chars, id) => !!chars && !!chars[id] && !chars[id].egg
+  function playsOf(links, chars, ch) {
+    if (!usable(chars, ch)) return []
+    const l = links && typeof links === 'object' ? links[ch] : null
+    if (l && typeof l === 'object') {
+      if (l.sec === false) return []
+      return Array.isArray(l.to) ? l.to.filter((x, i, a) => typeof x === 'string' && usable(chars, x) && a.indexOf(x) === i) : []
+    }
+    const extra = listOf(chars[ch].reactTo)
+    const all = Object.keys(chars).filter(id => usable(chars, id))
+    return [ch, ...(extra === '*' ? all : extra || [])].filter((x, i, a) => usable(chars, x) && a.indexOf(x) === i)
+  }
+  const plays = (links, chars, ch, ai) => playsOf(links, chars, ch).includes(ai)
+  // 在場的這隻正演著 ai 嗎：主桌寵演她連著的全部；額外那幾隻只演自己那家
+  const playing = (links, chars, ch, ai, main) => ch === main ? plays(links, chars, ch, ai) : ch === ai && plays(links, chars, ch, ai)
+  // ai 的一輪工作記給誰（present：在場的角色，主桌寵 main 也在裡面）
+  function creditTo(links, chars, ai, present, main) {
+    const on = (present || []).filter((ch, i, a) => a.indexOf(ch) === i && playing(links, chars, ch, ai, main))
+    if (on.length) return on
+    return plays(links, chars, ai, ai) ? [ai] : []
+  }
+  // 「跟隨 AI 工作事件」換成誰：當前角色在演它就不換（null）；它自己的角色是秘書就換成她；不然第一位連著它的秘書；都沒有就不換
+  function followTarget(links, chars, ai, current) {
+    if (current && plays(links, chars, current, ai)) return null
+    if (plays(links, chars, ai, ai)) return ai
+    return Object.keys(chars || {}).find(ch => plays(links, chars, ch, ai)) || null
+  }
+
+  const api = { covers, quotaIds, playsOf, plays, playing, creditTo, followTarget }
+  root.StandIn = api
+  if (typeof module !== 'undefined') module.exports = api
 })(typeof window !== 'undefined' ? window : globalThis)

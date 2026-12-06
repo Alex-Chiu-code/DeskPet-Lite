@@ -348,7 +348,14 @@ const charState = {}, quota = {}, seenTool = {}, lastTrouble = {}
 const char = () => manifest.characters[charId]
 // 當前角色是不是也在響應 id 這個 AI 的事件（character.json 的 reactTo；代碼裡叫“代演 standIn”，見 stand-in.js）：
 // 是的話它的狀態 / 多會話 / 慶祝也由她來演
-const standsIn = id => StandIn.covers(manifest?.characters?.[charId]?.reactTo, charId, id)
+// DeskPet-Lite：改按「連線」設定（setLinks；規則見 stand-in.js 的 playsOf）。沒設過的角色照舊看 reactTo
+let links = null
+const playsOf = ch => StandIn.playsOf(links, manifest?.characters, ch)
+const standsIn = id => id !== charId && playsOf(charId).includes(id)
+const ownPlays = () => playsOf(charId).includes(charId)   // 她演不演自己那家（秘書關了、或沒連自己的 AI：不演）
+// 外殼「跟隨 AI 工作事件」時問：ai 在工作，要換成誰（null = 不換）
+function followTargetFor(ai) { return StandIn.followTarget(links, manifest?.characters, ai, charId) }
+function setLinks(v) { links = v && typeof v === 'object' && !Array.isArray(v) ? v : null; if (role === 'main') updateCompanions() }
 const linesOf = p => (char()?.lines && char().lines[p]) || LOCAL_LINES[p]
 function framesFor(p) {
   const c = char(); if (!c) return []
@@ -1564,7 +1571,7 @@ function sessionKind(e, now) {
 // 當前角色要演的會話：她自己的，加上她響應的各家 AI 的，再加上 current 的（會話 id 各家不重複，直接合在一起）。
 // current 的整個歸主桌寵，不按她佔著的客戶端篩
 function currentSessions() {
-  const out = { ...claimedOnly(charId, sessions[charId] || {}) }
+  const out = { ...claimedOnly(charId, ownPlays() ? sessions[charId] || {} : {}) }
   for (const [host, map] of Object.entries(sessions)) if (host !== 'current' && standsIn(host)) Object.assign(out, map)
   return Object.assign(out, sessions.current || {})
 }
@@ -1732,6 +1739,7 @@ function playCharState(id, s) {
   const own = id                      // 事件原本屬於哪家 AI：先按它記下狀態，切回那家的角色時看到的才是最新的
   charState[own] = s
   if (standsIn(id)) id = charId       // 代演（reactTo）：別家 AI 的狀態當成她自己的（多個會話同時幹活時，由 refreshMulti 合併）
+  else if (id === charId && !ownPlays()) { noteVerdict(own, s, 'not-secretary'); return }   // 連線頁：她不是這家的秘書，不演
   charState[id] = s
   if (egg) { noteVerdict(own, s, 'egg'); if (egg.host === own && s.pose && s.pose !== 'idle') endEgg(); return }
   if (id !== charId || !s.pose) { noteVerdict(own, s, s.pose ? 'not-current' : 'no-pose'); return }
@@ -1853,7 +1861,7 @@ const companionsRunning = () => role === 'main' && (multiPets.on || gathered.len
 const companionsAround = () => role === 'main' && !!companionsState?.pets.length
 const isCliClient = (character, client) => Companions.isCli({ character, client })
 // 主桌寵只演她佔著的那個客戶端：這個角色有按客戶端的狀態時，按角色那份（applyCharState）不演
-const playsByClient = id => companionsActive() && !!clientStateSeen[id] && (id === mainCharacter() || standsIn(id))
+const playsByClient = id => companionsActive() && !!clientStateSeen[id] && ((id === mainCharacter() && ownPlays()) || standsIn(id))
 // 多會話卡片也只顯示主桌寵佔著的那個客戶端的會話
 function claimedOnly(character, map) {
   if (!companionsActive() || !claim?.key || !claim.key.startsWith(character + '@')) return map
@@ -1922,7 +1930,7 @@ function applyClientState(character, client, s) {
   clientStateSeen[character] = true
   updateCompanions()
   const key = character + '@' + client
-  if (character === mainCharacter() ? !claim?.key || claim.key === key : standsIn(character)) playCharState(character, s)
+  if (character === mainCharacter() ? ownPlays() && (!claim?.key || claim.key === key) : standsIn(character)) playCharState(character, s)
   else noteVerdict(character, s, 'other-client')
 }
 // 集合！每個角色各叫一隻（不含主桌寵正演著的、彩蛋角色），一隻接一隻登場
@@ -2062,8 +2070,9 @@ function updateCompanions() {
   }
   claim = Companions.mainClaim({ mainCharacter: main, foreground, clients, last: claim, nowMs })
   if (nowMs < companionsReadyAt) return
-  const reactTo = chars[main]?.reactTo
-  const covered = new Set(Object.keys(chars).filter(id => StandIn.covers(reactTo, main, id)))
+  const covered = new Set(playsOf(main).filter(id => id !== main))   // 主桌寵連著、在演的那幾家：不另外叫一隻
+  // 連線頁：這家自己的角色不是秘書（或沒連自己）、主桌寵也沒在演：沒人演，不叫她出來
+  const playedClients = clients.filter(c => covered.has(c.character) || (c.character === main ? ownPlays() : playsOf(c.character).includes(c.character)))
   const prevPets = companionsState?.pets || []
   const characterOf = {}
   if (multiPets.rest === 'open' && runningKeys) {
@@ -2071,7 +2080,7 @@ function updateCompanions() {
     for (const k of runningKeys) { const client = k.slice(k.indexOf('@') + 1); characterOf[client] = Companions.clientCharacter(client, clientChars, valid) }
   }
   const r = Companions.decide({
-    nowMs, clients, claimKey: claim.key, mainCharacter: main, inAI: Companions.inAISoftware({ foreground, clients, nowMs }),
+    nowMs, clients: playedClients, claimKey: claim.key, mainCharacter: main, inAI: Companions.inAISoftware({ foreground, clients, nowMs }),
     rest: multiPets.rest, gathered, running: runningKeys, coveredByStandIn: covered, prev: companionsState, workPets: multiPets.on, characterOf,
   })
   // 新來的那隻的 id 不能和別的撞：集合接管了幹活那隻後 id 留著舊 key，那個客戶端之後可能又冒一隻同 key 的。
@@ -2163,7 +2172,9 @@ function resetFriendship() {
 function noteFriendshipWork(clients, nowMs) {
   if (!friendshipOn()) return
   const present = presentCharacters()
-  const working = present.filter(ch => clients.some(c => c.character === ch && c.working))
+  // 連線頁：在場、正演著那家的秘書才算在幹活（沒設過時 = 角色自己那家，和以前一樣）
+  const main = mainCharacter()
+  const working = present.filter(ch => clients.some(c => c.working && StandIn.playing(links, manifest.characters, ch, c.character, main)))
   if (working.length >= 2) friendAward(pairsOf(working), 'cowork')
   for (const ch of present) {
     if (!friendWorking[ch] || working.includes(ch)) continue
@@ -2263,6 +2274,9 @@ function noteCommit(store, ch, nowMs) {
 // applyCharState 每條狀態都先過這裡：開始幹活（你發了一句，或者第一條幹活的事件）開一輪，Stop 收一輪。
 // 同一條 Stop 送來兩次（頁面重載、外殼重發狀態文件）只算一次：每個角色記著最後算過的 ts
 const BIG_ROUND_MS = 2 * 60_000, FRESH_MS = 60_000
+// ch：事件屬於哪家 AI（角色 id）。一輪的開始按 AI 記；記給誰按「連線」設定（StandIn.creditTo）：
+// 在場、正演著它的秘書；都不在場就是這家自己的角色（她是秘書的話）。什麼都沒設時就是 ch 自己，和以前一樣
+const noteCredit = ai => StandIn.creditTo(links, manifest.characters, ai, presentCharacters(), mainCharacter())
 function noteNotebookEvent(ch, s) {
   if (role !== 'main' || !ch || !s || !Number.isFinite(s.ts) || !manifest.characters?.[ch] || manifest.characters[ch].egg) return
   const ms = s.ts * 1000, ev = s.event || ''
@@ -2270,16 +2284,18 @@ function noteNotebookEvent(ch, s) {
     const start = noteOpenAt[ch]
     delete noteOpenAt[ch]
     if (start == null || ms < start) return
-    const store = noteStore(), rec = store.chars[ch]
-    if (rec && s.ts <= (rec.lastTs || 0)) return
-    let next = Notebook.recordRound(store, ch, start, ms)
-    next = { ...next, chars: { ...next.chars, [ch]: { ...next.chars[ch], lastTs: s.ts } } }
-    noteCommit(next, ch, ms)
-    // 剛乾完一輪大活（≥ 2 分鐘；重放的舊狀態不算）：朋友誇一句
-    if (ms - start >= BIG_ROUND_MS && Date.now() - ms < FRESH_MS) friendEvent(ch, 'done')
+    for (const who of noteCredit(ch)) {
+      const store = noteStore(), rec = store.chars[who]
+      if (rec && s.ts <= (rec.lastTs || 0)) continue
+      let next = Notebook.recordRound(store, who, start, ms)
+      next = { ...next, chars: { ...next.chars, [who]: { ...next.chars[who], lastTs: s.ts } } }
+      noteCommit(next, who, ms)
+      // 剛乾完一輪大活（≥ 2 分鐘；重放的舊狀態不算）：朋友誇一句
+      if (ms - start >= BIG_ROUND_MS && Date.now() - ms < FRESH_MS) friendEvent(who, 'done')
+    }
     return
   }
-  if (s.pose === 'oops' && Date.now() - ms < FRESH_MS) friendEvent(ch, 'oops')
+  if (s.pose === 'oops' && Date.now() - ms < FRESH_MS) for (const who of noteCredit(ch)) friendEvent(who, 'oops')
   if (noteOpenAt[ch] != null) return
   if (NOTE_START.has(ev) || (s.pose && !NOTE_RESTING.has(s.pose) && ev !== 'SessionEnd' && ev !== 'SessionStart')) noteOpenAt[ch] = ms
 }
