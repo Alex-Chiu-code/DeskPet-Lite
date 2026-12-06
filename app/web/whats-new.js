@@ -3,6 +3,11 @@
 // DeskPet-Lite 的版本號自己從 0.1.0 算起（原本 CrossPet 1.4.1 的那些更新內容已清掉）
 ;(function (root) {
   const LIST = [
+    { version: '0.4.0', items: [
+      { icon: '📐', title: '邊邊角角都能放', text: '對話框碰到螢幕邊會自己縮進來；她可以擺到任何角落，拖出螢幕外會滑回來。' },
+      { icon: '🧲', title: '貼邊檔位', text: '「要拉多外面才貼」有四檔：靠近就貼、碰到邊、超出 1/4、超出一半。', go: { tab: 'general', key: 'edgeDock' } },
+      { icon: '🪟', title: '站在工作列上', text: '腳可以踩到工作列，名牌退到工作列底下；全屏時腳踩螢幕底。' },
+    ] },
     { version: '0.3.0', items: [
       { icon: '💬', title: '角色風格對話框', text: '照 DeskPet 動畫版：每個角色自己的顏色、形狀和小裝飾，字多留久一點，時間到自己收起。可換回原版。', go: { tab: 'look' } },
       { icon: '🗂️', title: '設定重新分類', text: '「通用」分成基本、拖曳與丟出去、陪伴與提醒、效能、進階。' },
