@@ -619,15 +619,18 @@ function placeBubble(side, top) {
   if (!visArea) { if (cur[0] || cur[1]) { b.style.translate = ''; b._shift = [0, 0] } b.style.maxWidth = ''; return 0 }
   const cs = getComputedStyle(b)
   const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth)
-  const room = visArea.r - visArea.l - 4 - side * 2 - pad   // 看得到的寬度能放多寬的字
+  // 看得到的 = 螢幕 ∩ 窗口：對話框畫不出窗口，只看螢幕會挪到窗口外面被切掉
+  const cw = canvasW || innerWidth, ch = canvasH || innerHeight
+  const area = { l: Math.max(0, visArea.l), t: Math.max(0, visArea.t), r: Math.min(cw, visArea.r), b: Math.min(ch, visArea.b) }
+  const room = area.r - area.l - 4 - side * 2 - pad   // 看得到的寬度能放多寬的字
   const want = `min(calc(228px * var(--k)), ${Math.max(60, room).toFixed(1)}px)`
   if (b.style.maxWidth !== want) b.style.maxWidth = want
   const r = toCanvas(b.getBoundingClientRect())
   const L = r.left - cur[0] - side, R = r.left - cur[0] + r.width + side, T = r.top - cur[1] - top
   let dx = 0, dy = 0
-  if (R > visArea.r - 2) dx = visArea.r - 2 - R
-  if (L + dx < visArea.l + 2) dx = visArea.l + 2 - L
-  if (T < visArea.t + 2) dy = visArea.t + 2 - T
+  if (R > area.r - 2) dx = area.r - 2 - R
+  if (L + dx < area.l + 2) dx = area.l + 2 - L
+  if (T < area.t + 2) dy = area.t + 2 - T
   dx = Math.round(dx * 10) / 10; dy = Math.round(dy * 10) / 10
   if (dx !== cur[0] || dy !== cur[1]) { b._shift = [dx, dy]; b.style.translate = dx || dy ? `${dx}px ${dy}px` : '' }
   return dx
@@ -2642,23 +2645,36 @@ const TUMBLE = { spin: 0.34, minVx: 300, k: 100, c: 5 }   // 每 DIP/秒 轉幾�
 let tossTimer = null
 const tum = { on: false, vx: 0, sec: 0, at: 0, theta: 0, omega: 0, last: 0, raf: 0 }
 // 看得見的人物（去掉立繪的透明邊）在畫面上的範圍：照目前那張圖的不透明像素算，每張圖算一次記下來
-const artTrim = new Map()
-function trimOf(img) {
-  const key = img.currentSrc || img.src
-  if (artTrim.has(key)) return artTrim.get(key)
-  let box = [0, 0, 1, 1]
+const artTrim = new Map(), trimLoading = new Set()
+function trimPixels(img) {   // 讀不了像素（跨網域）回 null
   try {
     const nw = img.naturalWidth, nh = img.naturalHeight, k = Math.min(1, 128 / Math.max(nw, nh))
+    if (!nw || !nh) return null
     const w = Math.max(1, Math.round(nw * k)), h = Math.max(1, Math.round(nh * k))
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h
     const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h)
     const d = g.getImageData(0, 0, w, h).data
     let l = w, t = h, r = -1, b = -1
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 24) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y }
-    if (r >= 0) box = [l / w, t / h, (r + 1) / w, (b + 1) / h]
-  } catch {}
-  artTrim.set(key, box)
-  return box
+    return r >= 0 ? [l / w, t / h, (r + 1) / w, (b + 1) / h] : [0, 0, 1, 1]
+  } catch { return null }
+}
+// 立繪在另一個網域（deskpet-lite.data），<img> 沒帶 crossorigin，畫布讀不了它的像素（之前一直量成整張圖，碰撞框比人大一圈）。
+// 讀不了就另外用 CORS 載一份來量（外殼回應有 Access-Control-Allow-Origin），量好之前先用整張圖；外殼每秒會再問一次 tossBox
+function trimOf(img) {
+  const key = img.currentSrc || img.src
+  if (artTrim.has(key)) return artTrim.get(key)
+  const box = trimPixels(img)
+  if (box) { artTrim.set(key, box); return box }
+  if (key && !trimLoading.has(key)) {
+    trimLoading.add(key)
+    const cp = new Image()
+    cp.crossOrigin = 'anonymous'
+    cp.onload = () => { artTrim.set(key, trimPixels(cp) || [0, 0, 1, 1]); trimLoading.delete(key) }
+    cp.onerror = () => { artTrim.set(key, [0, 0, 1, 1]); trimLoading.delete(key) }
+    cp.src = key
+  }
+  return [0, 0, 1, 1]
 }
 function artRect() {   // 畫布座標
   const s = shownRect()

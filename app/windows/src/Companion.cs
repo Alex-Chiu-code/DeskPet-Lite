@@ -85,6 +85,7 @@ namespace CrossPet
             Every(250, () =>
             {
                 _ = UpdateHitRects();
+                if (++measureTick % 4 == 0 && !Toss.IsMoving(this)) _ = MeasureToss();   // 每秒量一次看得見的人物
                 if (ready && !closed && !concealedShown) { var js = Pet.VisibleAreaJs(hwnd, tossInsets, pageW); if (js != null && js != lastVisibleJs) { lastVisibleJs = js; Js(js); } }   // 對話框縮進螢幕裡
             });
             Every(80, UpdateDockHover);
@@ -339,11 +340,13 @@ namespace CrossPet
             var turn = 18 * Host.DpiScale;
             bool shook = false; double swingX = Host.Left, swingDir = 0; var swings = new List<DateTime>(); var lastShake = DateTime.MinValue;
             var trail = new List<(double t, double x, double y)>();   // 丟出去：記最近的移動，放手時算速度
+            var grab = Pet.GrabOffset(hwnd);   // 位置按滑鼠算（系統放手時會推窗口，見 GrabOffset）
             EventHandler onMove = (_, __) =>
             {
                 double x = Host.Left;
                 var now = Toss.Now;
-                trail.Add((now, Host.Left, Host.Top));
+                var at = Pet.DraggedTo(grab);
+                trail.Add((now, at.x, at.y));
                 if (trail.Count > 64) trail.RemoveAll(p => now - p.t > TossPhysics.SampleWindow * 2);
                 if (swingDir == 0) { if (Math.Abs(x - swingX) > turn) { swingDir = x > swingX ? 1 : -1; swingX = x; } }
                 else if ((x - swingX) * swingDir > 0) swingX = x;
@@ -360,12 +363,25 @@ namespace CrossPet
             Host.LocationChanged -= onMove;
             if (closed) return;
             // 放手時夠快：丟出去（滑到停才存位置，見 TossStopped）
-            trail.Add((Toss.Now, Host.Left, Host.Top));
+            Pet.UndoSystemNudge(hwnd, grab);
+            var end = Pet.DraggedTo(grab);
+            trail.Add((Toss.Now, end.x, end.y));
             var (vx, vy) = TossPhysics.ReleaseVelocity(trail, Toss.Now, TossPhysics.MaxSpeed * Host.DpiScale);
             if (Toss.Launch(this, vx, vy)) return;
             SaveOrigin(force: true);
             if (!shook) CheckDock();
+            if (dock == null) SnapIntoScreen();   // 拖到螢幕外又沒貼邊：滑回來
         }
+        void SnapIntoScreen()
+        {
+            Native.GetWindowRect(hwnd, out var r);
+            var (x, y) = Pet.SnapTarget(hwnd, tossInsets);
+            if (x == r.Left && y == r.Top) return;
+            Slide(x, y);
+            Store.Settings[OriginKey] = new Dictionary<string, object> { ["x"] = x, ["y"] = y };
+            Store.SaveSettings();
+        }
+        int measureTick;
 
         /// <summary>精簡菜單：換角色、彩蛋、集合、更新、退出只在主桌寵菜單裡</summary>
         void ShowMenu()

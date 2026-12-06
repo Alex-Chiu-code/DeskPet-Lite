@@ -82,7 +82,7 @@ namespace CrossPet
             };
             // 拖動 / 單擊 / 右鍵：網頁收到鼠標後交給外殼（pointer 消息，見 HandlePointer），外殼照舊處理（和 macOS 版的 DragView 一樣）
             // 鼠標只在桌寵本體、氣泡、名牌、額度上才接（hitRects），窗口其餘地方穿過去，點擊直接落到後面的窗口
-            Every(TimeSpan.FromMilliseconds(250), () => { _ = UpdateHitRects(); PushVisibleArea(); });   // PushVisibleArea：對話框縮進螢幕裡（DeskPet-Lite）
+            Every(TimeSpan.FromMilliseconds(250), () => { _ = UpdateHitRects(); PushVisibleArea(); MeasureNow(); });   // PushVisibleArea：對話框縮進螢幕裡（DeskPet-Lite）
             Every(TimeSpan.FromMilliseconds(80), UpdateDockHover);
             // 換了系統縮放（改了縮放、拖到縮放不同的另一塊屏幕）：窗口按新縮放重設物理像素大小，腳底不動
             Host.DpiChanged += (_, __) => ui.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>

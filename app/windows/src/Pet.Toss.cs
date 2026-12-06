@@ -51,6 +51,46 @@ namespace CrossPet
             return ((int)Math.Round(Math.Max(minX, Math.Min(x, maxX))), (int)Math.Round(Math.Max(minY, Math.Min(y, maxY))));
         }
 
+        /// <summary>拖完放手（沒丟出去、沒貼邊）人物有一截在螢幕外：滑回來，整個人看得到（DeskPet-Lite）。
+        /// 拖的時候系統讓窗口隨便放，以前往下拖可以整隻拖不見。回傳要停的位置（滑動是動畫，存位置要用這個）</summary>
+        internal static (int x, int y) SnapTarget(IntPtr window, double[] ins)
+        {
+            Native.GetWindowRect(window, out var r);
+            return ClampFigure(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, ins);
+        }
+        void SnapIntoScreen()
+        {
+            Native.GetWindowRect(hwnd, out var r);
+            var (x, y) = SnapTarget(hwnd, FigureInsets);
+            if (x == r.Left && y == r.Top) return;
+            Slide(x, y);
+            Store.Settings["position"] = new System.Collections.Generic.Dictionary<string, object> { ["x"] = x, ["y"] = y };
+            Store.SaveSettings();
+        }
+        /// <summary>拖的時候按滑鼠算窗口在哪（DeskPet-Lite）：拖動走的是系統的移窗口，放手時系統會把頂邊超出螢幕的窗口推回來
+        /// （窗口上面有一大截留給對話框，頭頂頂到上緣，放手就被推下來一截）。按下時記下滑鼠在窗口裡的哪裡，之後位置 = 滑鼠 − 這個偏移</summary>
+        internal static (int dx, int dy) GrabOffset(IntPtr window)
+        {
+            Native.GetWindowRect(window, out var r);
+            var c = System.Windows.Forms.Cursor.Position;
+            return (c.X - r.Left, c.Y - r.Top);
+        }
+        internal static (int x, int y) DraggedTo((int dx, int dy) grab)
+        {
+            var c = System.Windows.Forms.Cursor.Position;
+            return (c.X - grab.dx, c.Y - grab.dy);
+        }
+        /// <summary>放手後系統挪過窗口：挪回拖到的地方</summary>
+        internal static void UndoSystemNudge(IntPtr window, (int dx, int dy) grab)
+        {
+            var (x, y) = DraggedTo(grab);
+            Native.GetWindowRect(window, out var r);
+            if (x != r.Left || y != r.Top) Native.MoveTo(window, x, y);
+        }
+        int measureTick;
+        /// <summary>每秒量一次看得見的人物（換了圖、名牌開關、立繪剛量好）：夾位置、對話框、撞牆都用最新的</summary>
+        void MeasureNow() { if (++measureTick % 4 == 0 && !Toss.IsMoving(this)) _ = MeasureToss(); }
+
         /// <summary>網頁要知道窗口哪一塊在螢幕上看得到（畫布座標），對話框才能縮進來，不被螢幕邊切掉（和 DPA 一樣）。
         /// 用看得見的人物中心所在那塊螢幕的工作區；沒變就回 null（不用再呼叫網頁）</summary>
         internal static string VisibleAreaJs(IntPtr window, double[] ins, double pageW)

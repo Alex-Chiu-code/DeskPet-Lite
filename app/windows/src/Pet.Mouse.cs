@@ -59,11 +59,13 @@ namespace CrossPet
             var turn = 18 * Host.DpiScale;
             bool shook = false; double swingX = Host.Left, swingDir = 0; var swings = new List<DateTime>(); var lastShake = DateTime.MinValue;
             var trail = new List<(double t, double x, double y)>();   // 丟出去：記最近的移動，放手時算速度
+            var grab = GrabOffset(hwnd);   // 位置按滑鼠算（系統放手時會推窗口，見 GrabOffset）
             EventHandler onMove = (_, __) =>
             {
                 double x = Host.Left;
                 var now = Toss.Now;
-                trail.Add((now, Host.Left, Host.Top));
+                var at = DraggedTo(grab);
+                trail.Add((now, at.x, at.y));
                 if (trail.Count > 64) trail.RemoveAll(p => now - p.t > TossPhysics.SampleWindow * 2);
                 if (swingDir == 0) { if (Math.Abs(x - swingX) > turn) { swingDir = x > swingX ? 1 : -1; swingX = x; } }
                 else if ((x - swingX) * swingDir > 0) swingX = x;
@@ -79,11 +81,14 @@ namespace CrossPet
             try { Host.DragMove(); } catch { }
             Host.LocationChanged -= onMove;
             // 放手時夠快：丟出去（滑到停才存位置；丟出去不走「拖到邊貼邊」，撞到左右邊照「丟出去」的設定）
-            trail.Add((Toss.Now, Host.Left, Host.Top));
+            UndoSystemNudge(hwnd, grab);
+            var end = DraggedTo(grab);
+            trail.Add((Toss.Now, end.x, end.y));
             var (vx, vy) = TossPhysics.ReleaseVelocity(trail, Toss.Now, TossPhysics.MaxSpeed * Host.DpiScale);
             if (Toss.Launch(this, vx, vy)) return;
             SavePosition();
             if (!shook) CheckDock();   // 甩她的時候鬆手不貼邊
+            if (dock == null) SnapIntoScreen();   // 拖到螢幕外又沒貼邊：滑回來
         }
 
         void ShowMenu(bool shift)
