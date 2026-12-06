@@ -2682,7 +2682,7 @@ function artRect() {   // 畫布座標
   const [l, t, r, b] = trimOf(active)
   return { left: s.left + s.width * l, top: s.top + s.height * t, right: s.left + s.width * r, bottom: s.top + s.height * b }
 }
-// 外殼問：撞牆、互撞用的範圍 [左, 上, 右, 下]（畫布座標）= 看得見的人物，加上腳下的名牌、額度
+// 外殼問：撞牆、互撞用的範圍 [左, 上, 右, 下]（畫布座標）= 看得見的人物，左右加上腳下的名牌、額度；底邊是她的腳
 function tossBox() {
   const a = artRect()
   if (!a) return 'null'
@@ -2693,7 +2693,7 @@ function tossBox() {
     if (cs.display === 'none' || cs.visibility === 'hidden') continue
     const r = toCanvas(el.getBoundingClientRect())
     if (r.width < 1 || r.height < 1) continue
-    a.left = Math.min(a.left, r.left); a.top = Math.min(a.top, r.top); a.right = Math.max(a.right, r.left + r.width); a.bottom = Math.max(a.bottom, r.top + r.height)
+    a.left = Math.min(a.left, r.left); a.right = Math.max(a.right, r.left + r.width)   // 底邊不算名牌、額度：腳踩到工作列上緣為止，名牌被工作列蓋住沒關係（使用者要的）
   }
   return JSON.stringify([a.left, a.top, a.right, a.bottom].map(v => Math.round(v * 10) / 10))
 }
