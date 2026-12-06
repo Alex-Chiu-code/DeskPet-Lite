@@ -1,5 +1,5 @@
-// 久坐、喝水提醒在主桌宠页面里：到点演什么、演多久、睡着 / 干活 / 藏起来 / 额外那只时怎么办。
-// 跑 app/web/index.html 里整段真实脚本（tests/page_harness.cjs），假时钟从 2026-10-19 09:00（UTC）开始。
+// 久坐、喝水提醒在主桌寵頁面裡：到點演什麼、演多久、睡著 / 幹活 / 藏起來 / 額外那隻時怎麼辦。
+// 跑 app/web/index.html 裡整段真實腳本（tests/page_harness.cjs），假時鐘從 2026-10-19 09:00（UTC）開始。
 //   node tests/break_reminders_page_test.cjs
 'use strict'
 const { makePage, WEB } = require('./page_harness.cjs')
@@ -12,7 +12,7 @@ const manifest = { characters: { gpt: { name: 'GPT', greeting: 'hi', lines: {}, 
 
 async function fresh(role = 'main') {
   const e = makePage()
-  if (role === 'companion') e.run(`setRole('companion', { id: 'gpt@codex', key: 'gpt@codex', character: 'gpt', client: 'codex', label: '终端' })`)
+  if (role === 'companion') e.run(`setRole('companion', { id: 'gpt@codex', key: 'gpt@codex', character: 'gpt', client: 'codex', label: '終端' })`)
   e.run(`init(${JSON.stringify(manifest)})`)
   await e.advance(1000)
   e.run(`setCharacter('gpt', true)`)
@@ -23,10 +23,10 @@ async function fresh(role = 'main') {
 }
 const on = (sit, water) => `setBreakReminders({ sit: ${!!sit}, sitEvery: ${sit || 45}, water: ${!!water}, waterEvery: ${water || 60} })`
 const posesSeen = e => e.run('__poses')
-// 一次走太久假时钟会报 Timer loop：分成 5 分钟一段
+// 一次走太久假時鐘會報 Timer loop：分成 5 分鐘一段
 async function walk(e, ms) { for (; ms > 0; ms -= 5 * MIN) await e.advance(Math.min(ms, 5 * MIN)) }
 function assert(c, msg) { if (!c) throw Error(msg) }
-// 往前走到她换成 p 为止（最多 ms），返回用了多久
+// 往前走到她換成 p 為止（最多 ms），返回用了多久
 async function until(e, p, ms) {
   for (let t = 0; t <= ms; t += 1000) { if (e.state().pose === p) return t; await e.advance(1000) }
   throw Error(`never became ${p} within ${ms}ms; poses: ${posesSeen(e).join(',')}`)

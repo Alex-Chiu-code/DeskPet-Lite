@@ -1,17 +1,17 @@
-// 多桌宠的友谊记账：每对角色攒好感点，换算成 0–10 颗心。
-// 纯函数；只由主桌宠页面调用 award 并存进 localStorage（deskpet-lite-friendship），设置页只读 rows。
+// 多桌寵的友誼記賬：每對角色攢好感點，換算成 0–10 顆心。
+// 純函數；只由主桌寵頁面調用 award 並存進 localStorage（deskpet-lite-friendship），設置頁只讀 rows。
 ;(function (root) {
-  // 一起在场每 10 分钟记一次 together
+  // 一起在場每 10 分鐘記一次 together
   const TOGETHER_MS = 600_000
-  // 前后脚干完、分别摸头都按 5 分钟内算
+  // 前後腳幹完、分別摸頭都按 5 分鐘內算
   const COFINISH_MS = 300_000
   const PATS_MS = 300_000
-  // 同时干活：同一对 10 分钟内只算一次
+  // 同時幹活：同一對 10 分鐘內只算一次
   const COWORK_GAP = 600_000
-  // 每对每天（本地日期）最多加这么多，别涨太快：天天一起干活，约 1 个月满 10 颗心（11-03 从 25 降下来，以前 10 天就满了）
+  // 每對每天（本地日期）最多加這麼多，別漲太快：天天一起幹活，約 1 個月滿 10 顆心（11-03 從 25 降下來，以前 10 天就滿了）
   const DAILY_CAP = 15
   const POINTS = { together: 1, cowork: 2, cofinish: 2, pats: 2 }
-  // 第 1–10 颗心各要累计多少分：前面快、越往后越慢。天天拿满上限时大约第 1、3、5、7、10、14、17、21、26、30 天
+  // 第 1–10 顆心各要累計多少分：前面快、越往後越慢。天天拿滿上限時大約第 1、3、5、7、10、14、17、21、26、30 天
   const THRESHOLDS = [15, 35, 65, 105, 150, 200, 255, 315, 380, 450]
 
   function pairKey(a, b) {
@@ -35,7 +35,7 @@
       if (prev.lastCowork && nowMs - prev.lastCowork < COWORK_GAP) return store
       rec.lastCowork = nowMs
     }
-    // 只加不减；到上限的部分截掉
+    // 只加不減；到上限的部分截掉
     const gain = Math.max(0, Math.min(POINTS[kind], DAILY_CAP - rec.today))
     rec.points += gain
     rec.today += gain
@@ -45,7 +45,7 @@
   function hearts(points) {
     return THRESHOLDS.filter(t => points >= t).length
   }
-  // 正在攒的那颗心攒到几分之几：这颗心已经攒到的分 ÷ 这颗心一共要的分，往下取到四分之一（0 / 0.25 / 0.5 / 0.75）；满 10 颗是 0
+  // 正在攢的那顆心攢到幾分之幾：這顆心已經攢到的分 ÷ 這顆心一共要的分，往下取到四分之一（0 / 0.25 / 0.5 / 0.75）；滿 10 顆是 0
   function partial(points) {
     const h = hearts(points)
     if (h >= THRESHOLDS.length) return 0
@@ -53,7 +53,7 @@
     return Math.floor(Math.max(0, points - from) / (to - from) * 4) / 4
   }
 
-  // 关系：0 刚见面、1 认识了（1 颗心）、2 好朋友（4 颗）、3 挚友（8 颗）。升到新的一档时两只演一次「关系升级」（pair-chat.js）
+  // 關係：0 剛見面、1 認識了（1 顆心）、2 好朋友（4 顆）、3 摯友（8 顆）。升到新的一檔時兩隻演一次「關係升級」（pair-chat.js）
   const LEVEL_HEARTS = [1, 4, 8]
   function level(points) {
     const h = hearts(points)
@@ -71,9 +71,9 @@
       })
   }
 
-  // 外壳在数据目录存的备份（friendship.json）并回网页的存储：每一对取分数高的那份（同分留网页的），坏的记录不要。
-  // 网页的存储被清掉了靠它找回；备份旧了（比如换回了旧的数据文件夹）也不会把分数往回拉
-  // 两边任一边演过送礼（giftShown）就保留这个记号；不改入参，没变的那条原样返回
+  // 外殼在數據目錄存的備份（friendship.json）並回網頁的存儲：每一對取分數高的那份（同分留網頁的），壞的記錄不要。
+  // 網頁的存儲被清掉了靠它找回；備份舊了（比如換回了舊的數據文件夾）也不會把分數往回拉
+  // 兩邊任一邊演過送禮（giftShown）就保留這個記號；不改入參，沒變的那條原樣返回
   const valid = r => r && typeof r === 'object' && Number.isFinite(r.points) && r.points >= 0
   function merge(local, saved) {
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return local

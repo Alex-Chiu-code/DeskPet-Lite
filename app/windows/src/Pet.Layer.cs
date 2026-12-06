@@ -21,9 +21,9 @@ namespace CrossPet
 {
     sealed partial class Pet
     {
-        // ---------------- 显示层级 ----------------
-        // always：始终在最上层；ai：前台是 AI 应用、AI 等你回答、刚干完活时在最上层，其他时候是普通窗口（会被挡住）；
-        // normal：普通窗口。另外全屏程序（视频 / 游戏 / 演示）在前台时整个隐藏
+        // ---------------- 顯示層級 ----------------
+        // always：始終在最上層；ai：前臺是 AI 應用、AI 等你回答、剛乾完活時在最上層，其他時候是普通窗口（會被擋住）；
+        // normal：普通窗口。另外全屏程序（視頻 / 遊戲 / 演示）在前臺時整個隱藏
         static string LayerMode => Store.Settings.TryGetValue("layer", out var v) && v is string s && (s == "ai" || s == "normal") ? s : "always";
         static bool HideFullscreen => !(Store.Settings.TryGetValue("hideFullscreen", out var v) && v is bool b && !b);
         readonly Dictionary<string, (string pose, DateTime at)> lastPose = new Dictionary<string, (string, DateTime)>();
@@ -33,32 +33,32 @@ namespace CrossPet
         {
             if (frontIsAI) return true;
             var now = DateTime.UtcNow;
-            // 等你回答：一直等到你回答（最长 10 分钟）；刚干完活：浮上来一会儿。
-            // AI 在后台干活时不浮上来：选这个模式的人就是嫌挡路，干活时往往正是你切去忙别的
+            // 等你回答：一直等到你回答（最長 10 分鐘）；剛乾完活：浮上來一會兒。
+            // AI 在後臺幹活時不浮上來：選這個模式的人就是嫌擋路，幹活時往往正是你切去忙別的
             return lastPose.Values.Any(p => p.pose == "asking" ? (now - p.at).TotalMinutes < 10
                 : (now - p.at).TotalSeconds < 8 && (p.pose == "happy" || p.pose == "proud"));
         }
 
-        // ---- 藏起来 / 露出来 ----
-        // 不 Hide() / Show()：以前的 WPF 透明窗口反复藏和放有概率让渲染线程挂掉（1.3.2 用户反馈，0x88980406），
-        // 一直用「隐身」：窗口一直开着，不透明度 0、鼠标穿透、取消置顶（不压在全屏游戏 / 视频上面），网页动画暂停
+        // ---- 藏起來 / 露出來 ----
+        // 不 Hide() / Show()：以前的 WPF 透明窗口反覆藏和放有概率讓渲染線程掛掉（1.3.2 用戶反饋，0x88980406），
+        // 一直用「隱身」：窗口一直開著，不透明度 0、鼠標穿透、取消置頂（不壓在全屏遊戲 / 視頻上面），網頁動畫暫停
         bool concealed;
         void SetConcealed(bool c)
         {
             if (Host == null || concealed == c) return;
             concealed = c;
-            Host.ForcePassThrough = c;   // 藏着时鼠标穿过整个窗口
+            Host.ForcePassThrough = c;   // 藏著時鼠標穿過整個窗口
             if (c) { openMenu?.Close(); Host.SetVisible(false); if (hwnd != IntPtr.Zero) Native.DropFromTop(hwnd); }
             else { Host.SetVisible(true); Raise(); }
             UpdatePageHidden();
-            SyncCompanionWindows();   // 多桌宠：额外那几只一起藏 / 一起出来
+            SyncCompanionWindows();   // 多桌寵：額外那幾只一起藏 / 一起出來
         }
 
-        /// 置顶（层级要求置顶、又没在隐身时）
+        /// 置頂（層級要求置頂、又沒在隱身時）
         void Raise()
         {
             if (!concealed && Host.Topmost && hwnd != IntPtr.Zero) Native.BringToTop(hwnd);
-            foreach (var c in AllCompanions) c.Raise();   // 多桌宠：额外那几只也回到最上层
+            foreach (var c in AllCompanions) c.Raise();   // 多桌寵：額外那幾只也回到最上層
         }
         void UpdatePageHidden()
         {
@@ -66,7 +66,7 @@ namespace CrossPet
             foreach (var c in AllCompanions) c.UpdatePageHidden();
         }
 
-        /// <summary>多桌宠：额外那几只的层级、隐藏跟着主桌宠，每次对完层级（每 0.3 秒一次）同步一遍；没有额外窗口时什么都不做</summary>
+        /// <summary>多桌寵：額外那幾只的層級、隱藏跟著主桌寵，每次對完層級（每 0.3 秒一次）同步一遍；沒有額外窗口時什麼都不做</summary>
         void ApplyLayer()
         {
             ApplyMainLayer();
@@ -76,18 +76,18 @@ namespace CrossPet
         void ApplyMainLayer()
         {
             if (Host == null || hwnd == IntPtr.Zero) return;
-            if (userHidden) return;   // 你用快捷键藏起来了：什么都别把她翻出来
-            // 全屏时隐藏；全屏的是 AI 程序（对照表里有的，专心和 AI 干活）照常显示，和 macOS 一致
+            if (userHidden) return;   // 你用快捷鍵藏起來了：什麼都別把她翻出來
+            // 全屏時隱藏；全屏的是 AI 程序（對照表裡有的，專心和 AI 幹活）照常顯示，和 macOS 一致
             var hide = HideFullscreen && !fullscreenOverride && !frontIsAI && Native.InFullscreen(hwnd);
             if (hide != hiddenForFullscreen)
             {
                 hiddenForFullscreen = hide;
-                Store.Log(hide ? $"全屏中，先藏起来（前台 {Native.ForegroundExe()}）" : "退出全屏，出来了");
+                Store.Log(hide ? $"全屏中，先藏起來（前臺 {Native.ForegroundExe()}）" : "退出全屏，出來了");
                 SetConcealed(hide);
             }
-            var top = ZOrderRule.Top(LayerMode, LayerMode == "ai" && AIActive(), frontIsShell);   // 「跟着 AI」时前台是桌面也置顶（见 ZOrderRule.Top）
+            var top = ZOrderRule.Top(LayerMode, LayerMode == "ai" && AIActive(), frontIsShell);   // 「跟著 AI」時前臺是桌面也置頂（見 ZOrderRule.Top）
             if (Host.Topmost == top || surfacing) return;
-            // 原本被别的窗口挡着、要浮上来：先藏起来，换完层级再淡入（没被挡住就直接换，免得闪一下）
+            // 原本被別的窗口擋著、要浮上來：先藏起來，換完層級再淡入（沒被擋住就直接換，免得閃一下）
             if (top && !hiddenForFullscreen && Native.Covered(hwnd)) { _ = Surface(); return; }
             Host.Topmost = top;
             if (top) Raise();

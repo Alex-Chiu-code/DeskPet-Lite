@@ -7,13 +7,13 @@ using System.Text;
 
 namespace CrossPet
 {
-    /// <summary>小本子补算：从各 AI 程序在本机的对话记录里抽「精简事件」，只读时间和模型名，不读、不留对话内容。
-    /// 格式见 app/web/notebook-backfill.js：{ t, k: "p" } 你发了一句、{ t, k: "a", m } 她回了一句、{ t, k: "r", m, end } 一整轮（Codex）。
-    /// 规则照抄 app/mac/NotebookScan.swift，夹具 tests/fixtures/notebook 两边共用（tests/windows/LogicTests 比 expected.json）。
-    /// 只依赖 BCL：JSON 解析由调用方给（外壳用 JavaScriptSerializer，LogicTests 用 System.Text.Json 转成同样的形状）</summary>
+    /// <summary>小本子補算：從各 AI 程序在本機的對話記錄裡抽「精簡事件」，只讀時間和模型名，不讀、不留對話內容。
+    /// 格式見 app/web/notebook-backfill.js：{ t, k: "p" } 你發了一句、{ t, k: "a", m } 她回了一句、{ t, k: "r", m, end } 一整輪（Codex）。
+    /// 規則照抄 app/mac/NotebookScan.swift，夾具 tests/fixtures/notebook 兩邊共用（tests/windows/LogicTests 比 expected.json）。
+    /// 只依賴 BCL：JSON 解析由調用方給（外殼用 JavaScriptSerializer，LogicTests 用 System.Text.Json 轉成同樣的形狀）</summary>
     static class NotebookScan
     {
-        /// <summary>解析一行 JSON：对象 → Dictionary&lt;string, object&gt;，数组 → object[]，数字 → int / long / decimal；坏的行抛异常或返回别的</summary>
+        /// <summary>解析一行 JSON：對象 → Dictionary&lt;string, object&gt;，數組 → object[]，數字 → int / long / decimal；壞的行拋異常或返回別的</summary>
         public delegate object Parse(string json);
 
         static Dictionary<string, object> Obj(Parse parse, string line)
@@ -41,9 +41,9 @@ namespace CrossPet
             }
         }
 
-        // ---------------- Claude Code：~/.claude/projects/<项目>/<会话>.jsonl ----------------
+        // ---------------- Claude Code：~/.claude/projects/<項目>/<會話>.jsonl ----------------
 
-        /// <summary>你发的一句：文字（不以 &lt; 开头，那是命令、系统插进来的）；只有工具结果的不算。她回的一句：带模型名、不是 &lt;synthetic&gt;</summary>
+        /// <summary>你發的一句：文字（不以 &lt; 開頭，那是命令、系統插進來的）；只有工具結果的不算。她回的一句：帶模型名、不是 &lt;synthetic&gt;</summary>
         public static Dictionary<string, object> ClaudeEvent(Dictionary<string, object> d)
         {
             if (d == null || IsTrue(Get(d, "isSidechain")) || IsTrue(Get(d, "isMeta"))) return null;
@@ -56,7 +56,7 @@ namespace CrossPet
                     if (content is string s) return s.StartsWith("<", StringComparison.Ordinal) ? null : new Dictionary<string, object> { ["t"] = t.Value, ["k"] = "p" };
                     if (!(content is object[] arr)) return null;
                     var parts = arr.OfType<Dictionary<string, object>>().ToList();
-                    if (parts.Count != arr.Length) return null;   // Mac：不是对象数组就不算
+                    if (parts.Count != arr.Length) return null;   // Mac：不是對象數組就不算
                     if (parts.Any(p => Get(p, "type") as string == "tool_result")) return null;
                     var texts = parts.Where(p => Get(p, "type") as string == "text").Select(p => Get(p, "text") as string).Where(x => x != null);
                     return texts.Any(x => !x.StartsWith("<", StringComparison.Ordinal)) ? new Dictionary<string, object> { ["t"] = t.Value, ["k"] = "p" } : null;
@@ -68,7 +68,7 @@ namespace CrossPet
             }
         }
 
-        /// <summary>先按文字粗筛再解析 JSON：工具结果那几行又多又大，解析它们占了大半时间（同 Mac）</summary>
+        /// <summary>先按文字粗篩再解析 JSON：工具結果那幾行又多又大，解析它們佔了大半時間（同 Mac）</summary>
         public static bool ClaudeWanted(string line)
         {
             if (line.Contains("\"type\":\"assistant\"")) return true;
@@ -89,7 +89,7 @@ namespace CrossPet
 
         // ---------------- Codex：~/.codex/sessions/**/*.jsonl ----------------
 
-        /// <summary>turn_context 记下模型；task_complete / turn_aborted（被打断也算一轮）带 duration_ms 的是一整轮</summary>
+        /// <summary>turn_context 記下模型；task_complete / turn_aborted（被打斷也算一輪）帶 duration_ms 的是一整輪</summary>
         public static List<Dictionary<string, object>> CodexEvents(IEnumerable<string> lines, Parse parse)
         {
             var model = "";
@@ -112,7 +112,7 @@ namespace CrossPet
 
         // ---------------- 全部 ----------------
 
-        /// <summary>一行一行读（流式，大文件不整个读进内存）；AI 程序正写着的文件也能读</summary>
+        /// <summary>一行一行讀（流式，大文件不整個讀進內存）；AI 程序正寫著的文件也能讀</summary>
         static IEnumerable<string> Lines(string path)
         {
             using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -131,12 +131,12 @@ namespace CrossPet
                 if (!Directory.Exists(dir)) return out_;
                 if (recursive) out_.AddRange(Directory.EnumerateFiles(dir, "*.jsonl", SearchOption.AllDirectories));
                 else
-                    // projects/<项目>/<会话>.jsonl：只两层，不进子文件夹（子代理的记录在里面）
+                    // projects/<項目>/<會話>.jsonl：只兩層，不進子文件夾（子代理的記錄在裡面）
                     foreach (var p in Directory.EnumerateDirectories(dir))
                         out_.AddRange(Directory.EnumerateFiles(p, "*.jsonl", SearchOption.TopDirectoryOnly));
             }
             catch { }
-            // EnumerateFiles 的 *.jsonl 在 Windows 上也会配到 .jsonlx 这种（8.3 短名规则），再按扩展名筛一次
+            // EnumerateFiles 的 *.jsonl 在 Windows 上也會配到 .jsonlx 這種（8.3 短名規則），再按擴展名篩一次
             return out_.Where(f => string.Equals(Path.GetExtension(f), ".jsonl", StringComparison.OrdinalIgnoreCase))
                        .OrderBy(f => f, StringComparer.Ordinal).ToList();
         }
@@ -147,12 +147,12 @@ namespace CrossPet
             foreach (var f in files)
             {
                 try { out_.AddRange(parse(Lines(f))); }
-                catch { }   // 读到一半被删了、没权限：跳过这个文件
+                catch { }   // 讀到一半被刪了、沒權限：跳過這個文件
             }
             return out_;
         }
 
-        /// <summary>[{ source, events }]。CLAUDE_CONFIG_DIR / CODEX_HOME 设了就用它，没设用 home 下的 .claude / .codex；文件夹不存在就是空的</summary>
+        /// <summary>[{ source, events }]。CLAUDE_CONFIG_DIR / CODEX_HOME 設了就用它，沒設用 home 下的 .claude / .codex；文件夾不存在就是空的</summary>
         public static List<Dictionary<string, object>> ScanAll(string home, Parse parse, IDictionary<string, string> env = null)
         {
             string Env(string k)

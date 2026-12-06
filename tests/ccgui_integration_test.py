@@ -139,12 +139,12 @@ class CcguiIntegrationTests(unittest.TestCase):
         self.assertEqual(json.loads((self.state / 'deepseek@ccgui-state.json').read_text())['event'], 'Stop')
 
     def test_diagnostics_cover_every_integration_target(self):
-        # 反馈窗口会跑 integrate.py diagnose；它按 SEEN_KEY[target] 取心跳，少一个 key 就整段诊断变成报错。
-        # 这条对所有接入目标都成立，以后加接入时漏了 SEEN_KEY 会直接挂在这里，而不是等用户提反馈才发现。
+        # 反饋窗口會跑 integrate.py diagnose；它按 SEEN_KEY[target] 取心跳，少一個 key 就整段診斷變成報錯。
+        # 這條對所有接入目標都成立，以後加接入時漏了 SEEN_KEY 會直接掛在這裡，而不是等用戶提反饋才發現。
         missing = sorted(set(integrate.TARGETS) - set(integrate.SEEN_KEY))
-        self.assertEqual(missing, [], f'diagnose 会 KeyError：{missing}')
+        self.assertEqual(missing, [], f'diagnose 會 KeyError：{missing}')
         with mock.patch.object(integrate, 'STATE_DIR', self.state), contextlib.redirect_stdout(io.StringIO()):
-            integrate.diagnose()   # 不抛异常才算通过
+            integrate.diagnose()   # 不拋異常才算通過
 
     def test_untrusted_bridge_calls_do_not_write_state(self):
         integrate.ccgui(True)
@@ -175,7 +175,7 @@ class CcguiIntegrationTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == 'nt' and shutil.which('node') and shutil.which('powershell'), 'Windows, Node and PowerShell required')
     def test_generated_plugin_runs_bundled_python_and_revocation_blocks_old_commands(self):
-        self.support = self.root / "宠物's files"
+        self.support = self.root / "寵物's files"
         with mock.patch.object(integrate, 'SUPPORT', self.support):
             integrate.ccgui(True)
             (self.support / 'ai-autostart-off').write_text('test')

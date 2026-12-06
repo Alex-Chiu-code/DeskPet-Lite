@@ -1,7 +1,7 @@
-# 钩子按客户端记状态的回归测试：python3 -m unittest tests.hook_client_test -v
-# 多桌宠按「角色 + 客户端」各站一只：会话条目带 client，另外写一份 <角色>@<客户端>-state.json。
-# 设计见 docs/superpowers/specs/2026-10-31-multi-pets-design.md 第一节、第六节「接入层」。
-# 和 tests/hook_test.py 一样用沙箱数据 / 状态目录跑真的 deskpet-lite-hook.py，不碰本机配置，也不开桌宠
+# 鉤子按客戶端記狀態的迴歸測試：python3 -m unittest tests.hook_client_test -v
+# 多桌寵按「角色 + 客戶端」各站一隻：會話條目帶 client，另外寫一份 <角色>@<客戶端>-state.json。
+# 設計見 docs/superpowers/specs/2026-10-31-multi-pets-design.md 第一節、第六節「接入層」。
+# 和 tests/hook_test.py 一樣用沙箱數據 / 狀態目錄跑真的 deskpet-lite-hook.py，不碰本機配置，也不開桌寵
 import json
 import os
 import subprocess
@@ -12,7 +12,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 HOOK = REPO / 'integrations/deskpet-lite-hook.py'
-# 跑测试的终端本身可能就在 Claude Code / Grok Build 里，这些环境变量会被子进程继承，先清掉
+# 跑測試的終端本身可能就在 Claude Code / Grok Build 裡，這些環境變量會被子進程繼承，先清掉
 INHERITED = ('CLAUDE_CODE_ENTRYPOINT', 'GROK_HOOK_EVENT', 'ANTHROPIC_MODEL', 'ANTHROPIC_BASE_URL')
 
 
@@ -23,8 +23,8 @@ class HookClientTests(unittest.TestCase):
         self.state = Path(self.tmp.name) / 'state'
         self.data.mkdir()
         self.state.mkdir()
-        (self.data / 'ai-autostart-off').write_text('test')   # 不让钩子顺手打开真的桌宠
-        self.transcript = Path(self.tmp.name) / 'rollout.jsonl'   # Codex 的事件要有对话记录文件才算数
+        (self.data / 'ai-autostart-off').write_text('test')   # 不讓鉤子順手打開真的桌寵
+        self.transcript = Path(self.tmp.name) / 'rollout.jsonl'   # Codex 的事件要有對話記錄文件才算數
         self.transcript.write_text('')
     def tearDown(self):
         self.tmp.cleanup()
@@ -56,11 +56,11 @@ class HookClientTests(unittest.TestCase):
         self.assertIsNotNone(own)
         self.assertEqual(own['pose'], 'running')
         self.assertEqual(own['client'], 'claude-desktop')
-        # 原来的主文件照写，内容和按客户端那份一样（只是少个 client）
+        # 原來的主文件照寫，內容和按客戶端那份一樣（只是少個 client）
         main = self.read('claude-state.json')
         self.assertEqual(main['pose'], 'running')
         self.assertEqual({k: v for k, v in own.items() if k != 'client'}, main)
-        # 事件记录每行带上 client，反馈排查用
+        # 事件記錄每行帶上 client，反饋排查用
         self.assertEqual(self.ledger('claude-hooks')[-1]['client'], 'claude-desktop')
 
     def test_claude_cli_default(self):
@@ -68,7 +68,7 @@ class HookClientTests(unittest.TestCase):
         self.assertEqual(self.read('claude-sessions.json')['s1']['client'], 'claude-cli')
         self.assertEqual(self.read('claude@claude-cli-state.json')['pose'], 'running')
         self.assertIsNone(self.read('claude@claude-desktop-state.json'))
-        # 别的入口（IDE 插件、SDK）也算终端
+        # 別的入口（IDE 插件、SDK）也算終端
         self.fire('claude', {'hook_event_name': 'PreToolUse', 'session_id': 's2', 'tool_name': 'Read'},
                   entrypoint='claude-vscode')
         self.assertEqual(self.read('claude-sessions.json')['s2']['client'], 'claude-cli')
@@ -82,27 +82,27 @@ class HookClientTests(unittest.TestCase):
         (d / 'idle.webp').write_bytes(b'x')
 
     def test_session_moves_to_new_character_when_model_changes(self):
-        # ZCode 旧对话里把模型从 DeepSeek 换成 GLM：这个会话只能算 GLM 的，不能在 DeepSeek 名下还算「干活中」，
-        # 不然多桌宠同时冒出 GLM 和 DeepSeek 两只（用户反馈，1.3.10）
+        # ZCode 舊對話裡把模型從 DeepSeek 換成 GLM：這個會話只能算 GLM 的，不能在 DeepSeek 名下還算「幹活中」，
+        # 不然多桌寵同時冒出 GLM 和 DeepSeek 兩隻（用戶反饋，1.3.10）
         for c in ('deepseek', 'glm'):
             self.add_character(c)
         self.fire('zcode', {'hook_event_name': 'PreToolUse', 'session_id': 'z1', 'model': 'deepseek-v3', 'tool_name': 'Bash'})
         self.assertEqual(self.read('deepseek-sessions.json')['z1']['client'], 'zcode')
-        # 别的会话、别的客户端的同一角色不受影响
+        # 別的會話、別的客戶端的同一角色不受影響
         self.fire('zcode', {'hook_event_name': 'PreToolUse', 'session_id': 'z2', 'model': 'deepseek-v3', 'tool_name': 'Read'})
         self.fire('zcode', {'hook_event_name': 'PreToolUse', 'session_id': 'z1', 'model': 'glm-4.6', 'tool_name': 'Bash'})
         self.assertEqual(self.read('glm-sessions.json')['z1']['client'], 'zcode')
         self.assertNotIn('z1', self.read('deepseek-sessions.json'))
         self.assertIn('z2', self.read('deepseek-sessions.json'))
-        # 宿主自己记模型的表（zcode-sessions.json，值是模型名）原样留着
+        # 宿主自己記模型的表（zcode-sessions.json，值是模型名）原樣留著
         self.assertEqual(self.read('zcode-sessions.json')['z1'], 'glm-4.6')
-        # 换回来也一样
+        # 換回來也一樣
         self.fire('zcode', {'hook_event_name': 'PreToolUse', 'session_id': 'z1', 'model': 'deepseek-v3', 'tool_name': 'Bash'})
         self.assertNotIn('z1', self.read('glm-sessions.json'))
         self.assertIn('z1', self.read('deepseek-sessions.json'))
 
     def test_kimi_code_events(self):
-        # Kimi Code：多模型宿主，模型名只在 SessionStart 里给（真机收到的格式：kimi-code/<模型别名>），默认演 Kimi
+        # Kimi Code：多模型宿主，模型名只在 SessionStart 裡給（真機收到的格式：kimi-code/<模型別名>），默認演 Kimi
         for c in ('kimi', 'claude'):
             self.add_character(c)
         base = {'session_id': 'k1', 'cwd': '/tmp', 'client_type': 'kimi_code_cli'}
@@ -112,7 +112,7 @@ class HookClientTests(unittest.TestCase):
         self.fire('kimi', {**base, 'hook_event_name': 'PreToolUse', 'tool_name': 'Read', 'tool_input': {'path': 'a.txt'}, 'tool_call_id': 't1'})
         self.assertEqual(self.read('kimi-state.json')['pose'], 'reading')
         self.assertEqual(self.read('kimi-sessions.json')['k1']['client'], 'kimi')
-        self.assertEqual(self.read('kimi-models.json')['k1'], 'kimi-code/kimi-for-coding-highspeed')   # 不和会话状态抢同一个文件
+        self.assertEqual(self.read('kimi-models.json')['k1'], 'kimi-code/kimi-for-coding-highspeed')   # 不和會話狀態搶同一個文件
         self.fire('kimi', {**base, 'hook_event_name': 'PermissionRequest', 'tool_name': 'Bash'})
         self.assertEqual(self.read('kimi-state.json')['pose'], 'asking')
         self.fire('kimi', {**base, 'hook_event_name': 'PermissionResult', 'tool_name': 'Bash'})
@@ -121,7 +121,7 @@ class HookClientTests(unittest.TestCase):
         self.assertEqual(self.read('kimi-state.json')['pose'], 'compact')
         self.fire('kimi', {**base, 'hook_event_name': 'StopFailure', 'error_type': 'APIStatusError', 'error_message': 'x'})
         self.assertEqual(self.read('kimi-state.json')['pose'], 'oops')
-        # 同一个 Kimi Code 里换成 Claude 的模型：新会话由 Claude 来演
+        # 同一個 Kimi Code 裡換成 Claude 的模型：新會話由 Claude 來演
         self.fire('kimi', {**base, 'session_id': 'k2', 'hook_event_name': 'SessionStart', 'source': 'startup', 'model': 'my-anthropic/claude-sonnet-5'})
         self.fire('kimi', {**base, 'session_id': 'k2', 'hook_event_name': 'PreToolUse', 'tool_name': 'Bash', 'tool_input': {'command': 'ls'}})
         self.assertEqual(self.read('claude-state.json')['pose'], 'running')
@@ -156,7 +156,7 @@ class HookClientTests(unittest.TestCase):
         self.assertEqual(self.ledger('codex')[-1]['client'], 'codex')
 
     def test_after_carried_per_client(self):
-        # 同一客户端：工具开始后马上结束，按客户端那份也捎带上刚才的动作
+        # 同一客戶端：工具開始後馬上結束，按客戶端那份也捎帶上剛才的動作
         self.fire('claude', {'hook_event_name': 'PreToolUse', 'session_id': 'd1', 'tool_name': 'Read'},
                   entrypoint='claude-desktop')
         self.fire('claude', {'hook_event_name': 'PostToolUse', 'session_id': 'd1', 'tool_name': 'Read'},
@@ -164,8 +164,8 @@ class HookClientTests(unittest.TestCase):
         own = self.read('claude@claude-desktop-state.json')
         self.assertEqual((own['pose'], own.get('after')), ('thinking', 'reading'))
 
-        # 两边交错：桌面开始读文件 → 终端开始跑命令（主文件被终端盖掉）→ 桌面工具结束。
-        # 桌面那份要从自己的上一条捎带 reading；终端的 PostToolUse 只捎带自己的 running，不捎带桌面的
+        # 兩邊交錯：桌面開始讀文件 → 終端開始跑命令（主文件被終端蓋掉）→ 桌面工具結束。
+        # 桌面那份要從自己的上一條捎帶 reading；終端的 PostToolUse 只捎帶自己的 running，不捎帶桌面的
         self.fire('claude', {'hook_event_name': 'PreToolUse', 'session_id': 'd1', 'tool_name': 'Read'},
                   entrypoint='claude-desktop')
         self.fire('claude', {'hook_event_name': 'PreToolUse', 'session_id': 'c1', 'tool_name': 'Bash'})
@@ -175,11 +175,11 @@ class HookClientTests(unittest.TestCase):
         self.fire('claude', {'hook_event_name': 'PostToolUse', 'session_id': 'c1', 'tool_name': 'Bash'})
         cli = self.read('claude@claude-cli-state.json')
         self.assertEqual((cli['pose'], cli.get('after')), ('thinking', 'running'))
-        # 桌面那份没被终端的事件改动
+        # 桌面那份沒被終端的事件改動
         self.assertEqual(self.read('claude@claude-desktop-state.json')['session'], 'd1')
 
     def test_other_client_post_does_not_carry_this_after(self):
-        # 终端还没写过自己那份（退回读主文件）：主文件里是桌面的工具动作，会话不同，不能捎带
+        # 終端還沒寫過自己那份（退回讀主文件）：主文件裡是桌面的工具動作，會話不同，不能捎帶
         self.fire('claude', {'hook_event_name': 'PreToolUse', 'session_id': 'd1', 'tool_name': 'Read'},
                   entrypoint='claude-desktop')
         self.fire('claude', {'hook_event_name': 'PostToolUse', 'session_id': 'c1', 'tool_name': 'Bash'})

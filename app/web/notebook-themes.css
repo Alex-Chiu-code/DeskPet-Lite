@@ -1,6 +1,6 @@
-/* 小本子面板：七套角色主题。定稿原型 build/notebook-preview.html（不入库）。
-   角色字体只用在标题、分隔标题、批注、落款；正文和数字用系统字体。字体是按用到的字子集化的（tools/build-notebook-fonts.py），
-   子集里没有的字自动回退到后面的系统字体。 */
+/* 小本子面板：七套角色主題。定稿原型 build/notebook-preview.html（不入庫）。
+   角色字體只用在標題、分隔標題、批註、落款；正文和數字用系統字體。字體是按用到的字子集化的（tools/build-notebook-fonts.py），
+   子集裡沒有的字自動回退到後面的系統字體。 */
 @font-face { font-family: "Notebook Kai"; src: local("LXGW WenKai"), url("fonts/notebook/notebook-kai.woff2") format("woff2"); font-display: block; }
 @font-face { font-family: "ZCOOL KuaiLe"; src: local("ZCOOL KuaiLe"), url("fonts/notebook/zcool-kuaile.woff2") format("woff2"); font-display: block; }
 @font-face { font-family: "ZCOOL XiaoWei"; src: local("ZCOOL XiaoWei"), url("fonts/notebook/zcool-xiaowei.woff2") format("woff2"); font-display: block; }
@@ -9,14 +9,26 @@
 @font-face { font-family: "Long Cang"; src: local("Long Cang"), url("fonts/notebook/long-cang.woff2") format("woff2"); font-display: block; }
 @font-face { font-family: "Xiaolai"; src: local("Xiaolai"), url("fonts/notebook/xiaolai.woff2") format("woff2"); font-display: block; }
 @font-face { font-family: "Zhi Mang Xing"; src: local("Zhi Mang Xing"), url("fonts/notebook/zhi-mang-xing.woff2") format("woff2"); font-display: block; }
+/* DeskPet-Lite：繁體（預設）用的字型，子集由 tools/build-notebook-fonts.py --tc 產生；上面那組是简体模式用的原字型 */
+@font-face { font-family: "Notebook Kai TC"; src: url("fonts/notebook/notebook-kai-tc.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Notebook Round TC"; src: url("fonts/notebook/notebook-round-tc.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Notebook Sung TC"; src: url("fonts/notebook/notebook-sung-tc.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Notebook GoRound TC"; src: url("fonts/notebook/notebook-goround-tc.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Notebook Hand TC"; src: url("fonts/notebook/notebook-hand-tc.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Notebook Jason TC"; src: url("fonts/notebook/notebook-jason-tc.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Notebook Xiaolai TC"; src: url("fonts/notebook/notebook-xiaolai-tc.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Notebook Luoyan TC"; src: url("fonts/notebook/notebook-luoyan-tc.woff2") format("woff2"); font-display: block; }
+/* 各角色的字：預設繁體字型；介面切到简体（lang.js 把 <html lang> 設成 zh-Hans）時換回原本的简体字型 */
+:root { --f-kai: "Notebook Kai TC"; --f-kuaile: "Notebook Round TC"; --f-xiaowei: "Notebook Sung TC"; --f-huangyou: "Notebook GoRound TC"; --f-mashanzheng: "Notebook Hand TC"; --f-longcang: "Notebook Jason TC"; --f-xiaolai: "Notebook Xiaolai TC"; --f-zhimangxing: "Notebook Luoyan TC"; }
+html[lang="zh-Hans"] { --f-kai: "Notebook Kai"; --f-kuaile: "ZCOOL KuaiLe"; --f-xiaowei: "ZCOOL XiaoWei"; --f-huangyou: "ZCOOL QingKe HuangYou"; --f-mashanzheng: "Ma Shan Zheng"; --f-longcang: "Long Cang"; --f-xiaolai: "Xiaolai"; --f-zhimangxing: "Zhi Mang Xing"; }
 
 html, body { margin: 0; background: transparent; }
-body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * var(--z, 1)); font-family: -apple-system, "PingFang SC", "Microsoft YaHei UI", "Segoe UI", sans-serif; color: #333;
+body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * var(--z, 1)); font-family: -apple-system, var(--cjk-ui, "PingFang TC", "Microsoft JhengHei UI"), "Segoe UI", sans-serif; color: #333;
   overflow: hidden; -webkit-user-select: none; user-select: none; cursor: default; }
 * { box-sizing: border-box; }
-/* 拖窗口右边、下边、右下角整本缩放（notebook.html 的 setZoom）：排版不变，只放大画面；页边距跟着放大，窗口按放大后的量 */
+/* 拖窗口右邊、下邊、右下角整本縮放（notebook.html 的 setZoom）：排版不變，只放大畫面；頁邊距跟著放大，窗口按放大後的量 */
 #root { transform: var(--zt, none); transform-origin: 0 0; }
-.rz { position: fixed; z-index: 50; background: rgba(128,128,128,.02); }   /* 不能全透明：macOS 上全透明的地方鼠标会穿过去 */
+.rz { position: fixed; z-index: 50; background: rgba(128,128,128,.02); }   /* 不能全透明：macOS 上全透明的地方鼠標會穿過去 */
 .rz:hover, .rz.on { background: rgba(128,128,128,.14); }
 .rz-r { top: 40px; right: 0; bottom: 20px; width: 12px; cursor: ew-resize; border-radius: 6px 0 0 6px; }
 .rz-b { left: 30px; right: 20px; bottom: 0; height: 12px; cursor: ns-resize; border-radius: 6px 6px 0 0; }
@@ -45,7 +57,7 @@ body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * va
 .nb .stats { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin: 16px 0 14px; }
 .nb .stat { position: relative; padding: 10px 10px 9px; border-radius: 12px; background: var(--tile); border: 1px solid var(--line); }
 .nb .stat .n { font-family: var(--num-font, inherit); font-size: 23px; font-weight: 700; line-height: 1.1; color: var(--num, var(--ink)); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-.nb .stat .n small { font-size: 11px; font-weight: 600; margin-left: 2px; color: var(--muted); letter-spacing: 0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei UI", sans-serif; }
+.nb .stat .n small { font-size: 11px; font-weight: 600; margin-left: 2px; color: var(--muted); letter-spacing: 0; font-family: -apple-system, var(--cjk-ui, "PingFang TC", "Microsoft JhengHei UI"), sans-serif; }
 .nb .stat .l { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
 .nb dl { margin: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; row-gap: 6px; }
@@ -59,8 +71,8 @@ body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * va
 
 .nb .friend { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: 12px; background: var(--tile); border: 1px solid var(--line); }
 .nb .av { position: relative; display: block; flex: none; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; background: var(--paper-solid, #fff); border: 2px solid var(--avatar-ring, #fff); box-shadow: 0 1px 3px #0002; }
-.nb .av img { position: absolute; left: -25%; top: -50%; width: 150%; height: 150%; object-fit: cover; }   /* 放大到探头头像的脸上 */
-.nb .av.full img { left: 0; top: 0; width: 100%; height: 100%; object-position: top; }   /* 退回全身待机图：从头顶显示 */
+.nb .av img { position: absolute; left: -25%; top: -50%; width: 150%; height: 150%; object-fit: cover; }   /* 放大到探頭頭像的臉上 */
+.nb .av.full img { left: 0; top: 0; width: 100%; height: 100%; object-position: top; }   /* 退回全身待機圖：從頭頂顯示 */
 .nb .friend .av { width: 44px; height: 44px; }
 .nb .friend .who { font-weight: 600; }
 .nb .friend .rel { font-size: 11px; color: var(--muted); }
@@ -87,8 +99,8 @@ body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * va
 @keyframes tw { 50% { opacity: .15; } }
 .tw { animation: tw 2.6s ease-in-out infinite; }
 
-/* ======================= Claude：皮面手账 ======================= */
-.t-claude { --title-font: "Notebook Kai", "Kaiti SC", serif; --hand: "Notebook Kai", "Kaiti SC", serif; --label-font: "Notebook Kai", serif; --label-size: 12.5px; --title-size: 20px; --hd-pad: 92px; --note: #8d6a50; --radius: 16px; --paper: radial-gradient(140% 80% at 30% 0%, #9a6440, #6d3f26 70%, #5e351f); --paper-solid: #fbf3e2;
+/* ======================= Claude：皮面手賬 ======================= */
+.t-claude { --title-font: var(--f-kai), "Kaiti SC", serif; --hand: var(--f-kai), "Kaiti SC", serif; --label-font: var(--f-kai), serif; --label-size: 12.5px; --title-size: 20px; --hd-pad: 92px; --note: #8d6a50; --radius: 16px; --paper: radial-gradient(140% 80% at 30% 0%, #9a6440, #6d3f26 70%, #5e351f); --paper-solid: #fbf3e2;
   --ink: #4c3122; --muted: #977a63; --accent: #b25a32; --num: #8d4524; --title: #5a321f;
   --tile: #fffaf0; --line: #e4d0ab; --line-strong: #d6bb8e; --tint: #f1e1c2; --num-font: "Iowan Old Style", "Palatino", Georgia, serif; 
   --badge-bg: #ecd7b4; --rule: linear-gradient(90deg, transparent, #cfae7a 30%, #cfae7a 70%, transparent); padding: 10px; }
@@ -103,8 +115,8 @@ body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * va
 .t-claude .ribbon { position: absolute; top: -22px; left: -30px; width: 14px; height: 74px; z-index: 2; background: linear-gradient(90deg, #a8462a, #d06a3f 55%, #a8462a); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 86%, 0 100%); filter: drop-shadow(0 2px 2px #5a2a1460); }
 .t-claude .title { padding-bottom: 7px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='8'%3E%3Cpath d='M2 4c20-5 36 5 56 0s38-5 60 0' fill='none' stroke='%23c98a5a' stroke-width='1.2'/%3E%3C/svg%3E") 0 100% no-repeat; }
 
-/* ======================= DeepSeek：浅海 ======================= */
-.t-deepseek { --title-font: "ZCOOL KuaiLe", sans-serif; --hand: "ZCOOL KuaiLe", sans-serif; --label-font: "ZCOOL KuaiLe", sans-serif; --label-size: 13px; --title-size: 23px; --title-weight: 400; --note: #2c7fc0; --radius: 24px; --paper: linear-gradient(180deg, #f1fbff 0%, #dcf2fb 55%, #c5e7f6 100%); --paper-solid: #f3fbff;
+/* ======================= DeepSeek：淺海 ======================= */
+.t-deepseek { --title-font: var(--f-kuaile), sans-serif; --hand: var(--f-kuaile), sans-serif; --label-font: var(--f-kuaile), sans-serif; --label-size: 13px; --title-size: 23px; --title-weight: 400; --note: #2c7fc0; --radius: 24px; --paper: linear-gradient(180deg, #f1fbff 0%, #dcf2fb 55%, #c5e7f6 100%); --paper-solid: #f3fbff;
   --ink: #1b4864; --muted: #5f8ca5; --accent: #2582b6; --num: #1a6596; --title: #134a6e;
   --tile: #ffffffa8; --line: #c6e5f3; --line-strong: #a9d6ec; --tint: #d5eff9; --avatar-ring: #bfe3f3;
   --rule: radial-gradient(circle, #8fcbe6 1.6px, transparent 2.2px) 0 50% / 9px 6px repeat-x; --rule-h: 6px; }
@@ -117,19 +129,19 @@ body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * va
 .t-deepseek .ms .badge { background: radial-gradient(circle at 32% 30%, #fff, #cdeaf7 70%); }
 
 /* ======================= GPT：冰晶 ======================= */
-.t-gpt { --title-font: "ZCOOL XiaoWei", serif; --hand: "ZCOOL XiaoWei", serif; --label-font: "ZCOOL XiaoWei", serif; --label-size: 13px; --title-size: 22px; --title-weight: 400; --note: #6880aa; --note-size: 14px; --radius: 0; --paper: linear-gradient(155deg, #ffffff 0%, #f1f6fc 45%, #e3edf8 100%); --paper-solid: #fff;
+.t-gpt { --title-font: var(--f-xiaowei), serif; --hand: var(--f-xiaowei), serif; --label-font: var(--f-xiaowei), serif; --label-size: 13px; --title-size: 22px; --title-weight: 400; --note: #6880aa; --note-size: 14px; --radius: 0; --paper: linear-gradient(155deg, #ffffff 0%, #f1f6fc 45%, #e3edf8 100%); --paper-solid: #fff;
   --ink: #2f4566; --muted: #7b90ad; --accent: #5577b2; --num: #33558c; --title: #263f68;
   --tile: linear-gradient(160deg, #ffffffe6, #e9f1fae6); --line: #d3e0ef; --line-strong: #c3d4e8; --tint: #e3edf9;
   --badge-clip: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); --badge-bg: #dfe9f6;
   --rule: linear-gradient(90deg, transparent, #b9cce4, transparent);
   clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% calc(100% - 18px), calc(100% - 18px) 100%, 18px 100%, 0 calc(100% - 18px), 0 18px); }
-/* 六边形只剪背景层（::before）：剪格子本身会把伸出上沿的批注（.note）一起切掉半截 */
+/* 六邊形只剪背景層（::before）：剪格子本身會把伸出上沿的批註（.note）一起切掉半截 */
 .t-gpt .stat { border: 0; border-radius: 0; text-align: center; padding: 11px 6px 10px; background: none; isolation: isolate; }
 .t-gpt .stat::before { content: ""; position: absolute; inset: 0; z-index: -1;
   clip-path: polygon(14% 0, 86% 0, 100% 50%, 86% 100%, 14% 100%, 0 50%); background: linear-gradient(160deg, #fff 10%, #d6e2f3); }
 
 /* ======================= Gemini：星夜 ======================= */
-.t-gemini { --title-font: "ZCOOL QingKe HuangYou", sans-serif; --hand: "ZCOOL QingKe HuangYou", sans-serif; --label-font: "ZCOOL QingKe HuangYou", sans-serif; --label-size: 14px; --title-size: 24px; --title-weight: 400; --note: #ffd88f; --radius: 20px; --paper: radial-gradient(90% 60% at 100% 0%, #6a4bb0 0%, transparent 60%), radial-gradient(80% 50% at 0% 100%, #6b3d8f88 0%, transparent 70%), linear-gradient(170deg, #2e2763, #1f1b48 60%, #1a1640);
+.t-gemini { --title-font: var(--f-huangyou), sans-serif; --hand: var(--f-huangyou), sans-serif; --label-font: var(--f-huangyou), sans-serif; --label-size: 14px; --title-size: 24px; --title-weight: 400; --note: #ffd88f; --radius: 20px; --paper: radial-gradient(90% 60% at 100% 0%, #6a4bb0 0%, transparent 60%), radial-gradient(80% 50% at 0% 100%, #6b3d8f88 0%, transparent 70%), linear-gradient(170deg, #2e2763, #1f1b48 60%, #1a1640);
   --paper-solid: #241f52; --ink: #efeaff; --muted: #aea4d8; --accent: #f4cb7f; --num: #fff;
   --tile: linear-gradient(180deg, #ffffff17, #ffffff08); --line: #ffffff22; --line-strong: #ffffff30; --tint: #ffffff1c; --avatar-ring: #f4cb7f;
   --badge-clip: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); --badge-bg: #ffffff2a;
@@ -139,8 +151,8 @@ body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * va
 .t-gemini .stat:after { content: ""; position: absolute; top: 7px; right: 8px; width: 7px; height: 7px; background: #f4cb7f; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
 .t-gemini .ms li.new .badge { color: #2a2358; }
 
-/* ======================= 豆包：备忘录（站酷快乐体，紫到青的渐变，像她的头发） ======================= */
-.t-doubao { --title-font: "ZCOOL KuaiLe", sans-serif; --hand: "ZCOOL KuaiLe", sans-serif; --label-font: "ZCOOL KuaiLe", sans-serif; --label-size: 13px; --title-size: 22px; --title-weight: 400; --note: #6a5ad8; --note-size: 15px; --radius: 22px;
+/* ======================= 豆包：備忘錄（站酷快樂體，紫到青的漸變，像她的頭髮） ======================= */
+.t-doubao { --title-font: var(--f-kuaile), sans-serif; --hand: var(--f-kuaile), sans-serif; --label-font: var(--f-kuaile), sans-serif; --label-size: 13px; --title-size: 22px; --title-weight: 400; --note: #6a5ad8; --note-size: 15px; --radius: 22px;
   --paper: radial-gradient(80% 40% at 100% 0%, #e4f6f8, transparent 70%), linear-gradient(180deg, #fbfaff, #f2f0fd 60%, #ebe8fb); --paper-solid: #fbfaff;
   --ink: #33305a; --muted: #8b88ad; --accent: #6a5ad8; --num: #5848c4; --title: #4b3fb0;
   --tile: #ffffff; --line: #e2def6; --line-strong: #cfc9f0; --tint: #ecebfb; --badge-bg: #e5e2fa; --avatar-ring: #8fd3dc;
@@ -148,8 +160,8 @@ body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * va
 .t-doubao .stat { border-color: #e2def6; background: #fff; box-shadow: 0 1px 0 #ecebfb; }
 .t-doubao .ms li.new .badge { background: #6a5ad8; color: #fff; }
 
-/* ======================= Kimi：月光琴谱（小赖字体） ======================= */
-.t-kimi { --title-font: "Xiaolai", "Kaiti SC", serif; --hand: "Xiaolai", "Kaiti SC", serif; --label-font: "Xiaolai", serif; --label-size: 13px; --title-size: 22px; --note: #6b5bb5; --note-size: 15px; --radius: 18px;
+/* ======================= Kimi：月光琴譜（小賴字體） ======================= */
+.t-kimi { --title-font: var(--f-xiaolai), "Kaiti SC", serif; --hand: var(--f-xiaolai), "Kaiti SC", serif; --label-font: var(--f-xiaolai), serif; --label-size: 13px; --title-size: 22px; --note: #6b5bb5; --note-size: 15px; --radius: 18px;
   --paper: radial-gradient(70% 40% at 90% 0%, #dfe4fb, transparent 70%), linear-gradient(180deg, #f7f8fe, #eef0fb 60%, #e6e9f8); --paper-solid: #f7f8fe;
   --ink: #2f3558; --muted: #8a90b0; --accent: #3a4a9c; --num: #34428f; --title: #2b3577;
   --tile: #fbfcff; --line: #dde1f2; --line-strong: #c9cfea; --tint: #e6e9f7; --badge-bg: #e3e7f7; --avatar-ring: #9aa6dc;
@@ -158,8 +170,8 @@ body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * va
 .t-kimi .stat { border-color: #d6dbf1; background: #fbfcff; box-shadow: 0 1px 0 #e3e7f7; }
 .t-kimi .ms li.new .badge { background: #3a4a9c; color: #fff; }
 
-/* ======================= GLM：狐狸掌柜的流水账 ======================= */
-.t-glm { --title-font: "Ma Shan Zheng", "Kaiti SC", serif; --hand: "Ma Shan Zheng", "Kaiti SC", serif; --label-font: "Ma Shan Zheng", serif; --label-size: 15px; --title-size: 23px; --hd-pad: 100px; --title-weight: 400; --note: #b8322a; --note-size: 17px;
+/* ======================= GLM：狐狸掌櫃的流水賬 ======================= */
+.t-glm { --title-font: var(--f-mashanzheng), "Kaiti SC", serif; --hand: var(--f-mashanzheng), "Kaiti SC", serif; --label-font: var(--f-mashanzheng), serif; --label-size: 15px; --title-size: 23px; --hd-pad: 100px; --title-weight: 400; --note: #b8322a; --note-size: 17px;
   --radius: 6px; --paper: repeating-linear-gradient(180deg, transparent 0 25px, #f0d9cf 25px 26px), linear-gradient(180deg, #fdf8ec, #f8efdc); --paper-solid: #fdf8ec;
   --ink: #2c3150; --muted: #8a8296; --accent: #b8322a; --num: #2c3a6e; --title: #2c3150;
   --tile: #fffdf6; --line: #e8cfc3; --line-strong: #dcb8a8; --tint: #f6e6dc; --badge-bg: #f3e2c0; --avatar-ring: #b8322a;
@@ -174,7 +186,7 @@ body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * va
 .t-grok { --radius: 12px; --paper: radial-gradient(circle, #ffffff12 1px, transparent 1.3px) 0 0 / 14px 14px, linear-gradient(175deg, #1d1c21, #141317);
   --paper-solid: #17161a; --ink: #ecebef; --muted: #98969f; --accent: #ef4a4a; --num: #fff; --title: #fff;
   --tile: #ffffff08; --line: #ffffff1c; --line-strong: #ffffff2c; --tint: #ffffff14; --avatar-ring: #ef4a4a; --badge-bg: transparent;
-  --num-font: "SF Mono", "Menlo", "Consolas", monospace; --hand: "Long Cang", "Kaiti SC", cursive; --note: #ff5a5a; --note-size: 17px;
+  --num-font: "SF Mono", "Menlo", "Consolas", monospace; --hand: var(--f-longcang), "Kaiti SC", cursive; --note: #ff5a5a; --note-size: 17px;
   --rule: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='6'%3E%3Cpath d='M0 3q3-3 6 0t6 0 6 0 6 0' fill='none' stroke='%23ef4a4a' stroke-width='1.2' opacity='.75'/%3E%3C/svg%3E") repeat-x 0 50% / 24px 6px; --rule-h: 6px; }
 .wrap:has(.t-grok) { --drop: drop-shadow(0 14px 18px rgba(0,0,0,.35)) drop-shadow(0 2px 3px rgba(0,0,0,.2)); }
 .t-grok .title { text-decoration: underline wavy #ef4a4a; text-decoration-thickness: 1.5px; text-underline-offset: 6px; text-decoration-skip-ink: none; }
@@ -184,11 +196,11 @@ body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * va
 .t-grok .ms li.new .badge { background: #ef4a4a; color: #fff; }
 .t-grok .tape { position: absolute; width: 74px; height: 18px; background: repeating-linear-gradient(-45deg, #e8c46a8c 0 6px, #e8c46a55 6px 12px); box-shadow: 0 1px 2px #0005; }
 
-/* ======================= 千问：扇面 ======================= */
-.t-qwen { --hand: "Zhi Mang Xing", "Kaiti SC", serif; --label-font: "Zhi Mang Xing", serif; --label-size: 15px; --title-size: 28px; --title-weight: 400; --note: #c23b2e; --note-size: 18px; --radius: 8px; --paper: linear-gradient(180deg, #fdfaf2, #f7f0e1); --paper-solid: #fdfaf2;
+/* ======================= 千問：扇面 ======================= */
+.t-qwen { --hand: var(--f-zhimangxing), "Kaiti SC", serif; --label-font: var(--f-zhimangxing), serif; --label-size: 15px; --title-size: 28px; --title-weight: 400; --note: #c23b2e; --note-size: 18px; --radius: 8px; --paper: linear-gradient(180deg, #fdfaf2, #f7f0e1); --paper-solid: #fdfaf2;
   --ink: #2f3557; --muted: #8d8a9c; --accent: #3e4c9c; --num: #2d3b8a; --title: #26306b;
   --tile: #fffdf7; --line: #e7dcc3; --line-strong: #d9c79e; --tint: #ecebf6; --badge-bg: #e9eaf6;
-  --badge-clip: inset(0 round 3px); --title-font: "Zhi Mang Xing", "Kaiti SC", serif; --num-font: "Iowan Old Style", Georgia, serif;
+  --badge-clip: inset(0 round 3px); --title-font: var(--f-zhimangxing), "Kaiti SC", serif; --num-font: "Iowan Old Style", Georgia, serif;
   --rule: linear-gradient(90deg, transparent, #c9a24a, transparent); }
 .t-qwen .sheet { padding-top: 12px; }
 .t-qwen .hd { text-align: center; }
@@ -201,11 +213,11 @@ body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * va
 .t-qwen .ms li.new .badge { background: #c23b2e; }
 .t-qwen .frame { position: absolute; inset: 6px; border: 1px solid #d9c79e; border-radius: 4px; }
 
-/* ================= 没有小成就 / 补算说明 ================= */
+/* ================= 沒有小成就 / 補算說明 ================= */
 .nb .empty { margin: 2px 0 0; text-align: center; color: var(--muted); font-family: var(--hand, inherit); font-size: 13px; }
 
-/* ================= 翻书：打开时封面和两页纸绕左边翻过去，收起时翻回来 =================
-   body.shut 合着（外壳摆好窗口前）；openBook() → body.opening；翻完 → body.open；closeBook() → body.closing */
+/* ================= 翻書：打開時封面和兩頁紙繞左邊翻過去，收起時翻回來 =================
+   body.shut 合著（外殼擺好窗口前）；openBook() → body.opening；翻完 → body.open；closeBook() → body.closing */
 
 .nb .turn { position: absolute; inset: 0; z-index: 6; pointer-events: none; display: none; border-radius: inherit; perspective: 760px; perspective-origin: 0 50%; }
 .shut .nb .turn, .opening .nb .turn, .closing .nb .turn { display: block; }
@@ -274,8 +286,8 @@ body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * va
 .t-doubao .cv-label { top: 50%; }
 .t-doubao .cv-title { text-shadow: 0 2px 0 #3b2f9a55; }
 
-/* ================= 第二页「朋友们的留言」 =================
-   两页叠在同一个格子里（高度取高的那页，翻页时窗口不跳）；#root.p2 显示第二页。翻页时一张纸从右往左翻过去（.flip，同打开时的纸） */
+/* ================= 第二頁「朋友們的留言」 =================
+   兩頁疊在同一個格子裡（高度取高的那頁，翻頁時窗口不跳）；#root.p2 顯示第二頁。翻頁時一張紙從右往左翻過去（.flip，同打開時的紙） */
 .nb .pages { display: grid; }
 .nb .pages > .pg { grid-area: 1 / 1; }
 .nb .pg2 { visibility: hidden; }
@@ -283,15 +295,15 @@ body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * va
 .p2 .nb .pg2 { visibility: visible; }
 .nb .hd2 { min-height: 0; padding-right: 30px; margin-bottom: 12px; }
 
-/* 书签：本子右边两张，当前页的那张颜色深 */
+/* 書籤：本子右邊兩張，當前頁的那張顏色深 */
 .nb .tabs { position: absolute; right: 0; top: 58px; z-index: 5; display: flex; flex-direction: column; gap: 4px; }
-.nb .tab { display: block; width: 19px; padding: 7px 0; border: 0; border-radius: 6px 0 0 6px; writing-mode: vertical-rl; font: 600 10.5px/1 -apple-system, "PingFang SC", "Microsoft YaHei UI", sans-serif; letter-spacing: .1em;
+.nb .tab { display: block; width: 19px; padding: 7px 0; border: 0; border-radius: 6px 0 0 6px; writing-mode: vertical-rl; font: 600 10.5px/1 -apple-system, var(--cjk-ui, "PingFang TC", "Microsoft JhengHei UI"), sans-serif; letter-spacing: .1em;
   background: var(--tint); color: var(--muted); cursor: pointer; box-shadow: inset -2px 0 3px -2px #0003; }
 .nb .tab:hover { color: var(--ink); }
 #root:not(.p2) .nb .t1, .p2 .nb .t2 { background: var(--accent); color: var(--paper-solid, #fff); }
 .t-claude .tabs { right: 10px; }
-/* 翻页角：右下角折起来的一角 */
-/* 11-18：以前 26px、和纸一个颜色，看不出能点。加大、用本子的主色、带箭头，翻开时轻轻掀两下 */
+/* 翻頁角：右下角折起來的一角 */
+/* 11-18：以前 26px、和紙一個顏色，看不出能點。加大、用本子的主色、帶箭頭，翻開時輕輕掀兩下 */
 .nb .corner { position: absolute; right: 0; bottom: 0; z-index: 4; width: 38px; height: 38px; border: 0; padding: 0; cursor: pointer;
   background: linear-gradient(135deg, transparent 50%, var(--accent) 50%, color-mix(in srgb, var(--accent) 65%, #fff) 100%);
   border-radius: 0 0 var(--radius, 18px) 0; opacity: .92; filter: drop-shadow(-2px -2px 2px rgba(0,0,0,.18)); transition: width .15s, height .15s; }
@@ -304,7 +316,7 @@ body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * va
 .t-claude .corner { border-radius: 0 0 9px 0; }
 .nb .pn { text-align: center; margin-top: 12px; color: var(--muted); font-size: 11px; letter-spacing: .2em; }
 
-/* 一个朋友的留言 */
+/* 一個朋友的留言 */
 .nb .msg { position: relative; display: flex; gap: 9px; margin: 0 0 13px; }
 .nb .msg .body { flex: 1; min-width: 0; padding-right: 18px; }
 .nb .msg .who { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); white-space: nowrap; }
@@ -316,32 +328,32 @@ body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * va
 .nb .ln.reply:before { content: "↳ "; color: var(--muted); font-family: -apple-system, sans-serif; font-size: 11px; }
 .nb .locked { margin-top: 7px; padding: 5px 8px; border: 1.5px dashed var(--line-strong, var(--line)); border-radius: 9px; font-size: 11px; color: var(--muted); text-align: center; }
 .nb .sticker { position: absolute; right: -2px; top: 16px; font-size: 22px; transform: rotate(12deg); filter: drop-shadow(0 1px 1px #0003); pointer-events: none; }
-/* 合照：两只的待机图并排，下面写第一次一起站在桌面上的日子 */
+/* 合照：兩隻的待機圖並排，下面寫第一次一起站在桌面上的日子 */
 .nb .photo { position: relative; width: 168px; margin: 6px 0 8px 2px; padding: 7px 7px 24px; background: #fff; box-shadow: 0 3px 9px #0003; transform: rotate(-3deg); }
 .nb .photo:before { content: ""; position: absolute; left: 56px; top: -8px; width: 54px; height: 15px; background: #f3d98a99; transform: rotate(-6deg); }
 .nb .photo .pics { display: flex; justify-content: center; align-items: flex-end; height: 74px; overflow: hidden; background: linear-gradient(#cfe8f5, #f8eed8); }
 .nb .photo .pics img { height: 70px; }
-.nb .photo .cap { position: absolute; left: 0; right: 0; bottom: 5px; text-align: center; font-size: 12px; white-space: nowrap; font-family: var(--wf); color: var(--wc); }   /* 合照纸是白的：深色本子上也用原色 */
-/* 路过插一嘴：说一句，或者盖个章 */
+.nb .photo .cap { position: absolute; left: 0; right: 0; bottom: 5px; text-align: center; font-size: 12px; white-space: nowrap; font-family: var(--wf); color: var(--wc); }   /* 合照紙是白的：深色本子上也用原色 */
+/* 路過插一嘴：說一句，或者蓋個章 */
 .nb .cameo { margin: -4px 0 10px; text-align: right; font-size: 13px; }
 .nb .cameo span, .nb .stamp { font-family: var(--wf); color: var(--wc); }
 .nb .stamp { position: absolute; right: 34px; top: 22px; z-index: 2; padding: 1px 8px; border: 2px solid currentColor; border-radius: 4px; font-size: 17px; transform: rotate(12deg); opacity: .85; pointer-events: none; }
-/* 最近她们聊了什么 */
+/* 最近她們聊了什麼 */
 .nb .chats { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .nb .chat { display: flex; flex-wrap: wrap; column-gap: 8px; row-gap: 1px; align-items: baseline; font-size: 12.5px; line-height: 1.4; }
 .nb .chat .when { flex: none; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .nb .chat > span:not(.when) { font-family: var(--wf); color: var(--wc); font-size: calc(var(--ws, 15px) - 2px); }
 
-/* 每个人的字：她自己本子用的那款字体、批注色（--wf 字体、--wc 颜色、--ws 字号）。深色的本子（Gemini、Grok）上调亮一点 */
-.w-claude { --wf: "Notebook Kai", "Kaiti SC", serif; --wc: #8d6a50; --ws: 15px; }
-.w-deepseek { --wf: "ZCOOL KuaiLe", sans-serif; --wc: #2c7fc0; --ws: 15px; }
-.w-gpt { --wf: "ZCOOL XiaoWei", serif; --wc: #4f6890; --ws: 14.5px; }
-.w-gemini { --wf: "ZCOOL QingKe HuangYou", sans-serif; --wc: #b0418e; --ws: 15.5px; }
-.w-glm { --wf: "Ma Shan Zheng", "Kaiti SC", serif; --wc: #b8322a; --ws: 16.5px; }
-.w-grok { --wf: "Long Cang", "Kaiti SC", cursive; --wc: #d63c3c; --ws: 17.5px; }
-.w-qwen { --wf: "Zhi Mang Xing", "Kaiti SC", serif; --wc: #3e4c9c; --ws: 17px; }
-.w-kimi { --wf: "Xiaolai", "Kaiti SC", serif; --wc: #5a4fb0; --ws: 15px; }
-.w-doubao { --wf: "ZCOOL KuaiLe", sans-serif; --wc: #6a5ad8; --ws: 15px; }
+/* 每個人的字：她自己本子用的那款字體、批註色（--wf 字體、--wc 顏色、--ws 字號）。深色的本子（Gemini、Grok）上調亮一點 */
+.w-claude { --wf: var(--f-kai), "Kaiti SC", serif; --wc: #8d6a50; --ws: 15px; }
+.w-deepseek { --wf: var(--f-kuaile), sans-serif; --wc: #2c7fc0; --ws: 15px; }
+.w-gpt { --wf: var(--f-xiaowei), serif; --wc: #4f6890; --ws: 14.5px; }
+.w-gemini { --wf: var(--f-huangyou), sans-serif; --wc: #b0418e; --ws: 15.5px; }
+.w-glm { --wf: var(--f-mashanzheng), "Kaiti SC", serif; --wc: #b8322a; --ws: 16.5px; }
+.w-grok { --wf: var(--f-longcang), "Kaiti SC", cursive; --wc: #d63c3c; --ws: 17.5px; }
+.w-qwen { --wf: var(--f-zhimangxing), "Kaiti SC", serif; --wc: #3e4c9c; --ws: 17px; }
+.w-kimi { --wf: var(--f-xiaolai), "Kaiti SC", serif; --wc: #5a4fb0; --ws: 15px; }
+.w-doubao { --wf: var(--f-kuaile), sans-serif; --wc: #6a5ad8; --ws: 15px; }
 .w-other { --wf: "Kaiti SC", "STKaiti", "KaiTi", cursive; --wc: var(--ink); --ws: 15px; }
 .t-gemini [class*="w-"], .t-grok [class*="w-"] { --wc-dark: color-mix(in srgb, var(--wc) 45%, #fff); }
 .t-gemini .ln, .t-gemini .chat > span:not(.when), .t-gemini .cameo span, .t-gemini .stamp,
@@ -350,7 +362,7 @@ body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * va
 .t-grok .w-grok { --wc-dark: #ff5a5a; }
 .t-gemini .w-other, .t-grok .w-other { --wc-dark: var(--ink); }
 
-/* 翻页 */
+/* 翻頁 */
 .nb .flip { position: absolute; inset: 0; z-index: 6; pointer-events: none; display: none; perspective: 900px; perspective-origin: 0 50%; border-radius: inherit; }
 .flipping .nb .flip, .flipping-back .nb .flip { display: block; }
 .nb .flip .leaf { position: absolute; inset: 0; transform-origin: 0 50%; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: inherit;
@@ -360,7 +372,7 @@ body { padding: calc(36px * var(--z, 1)) calc(22px * var(--z, 1)) calc(30px * va
 .flipping-back .nb .flip .leaf { animation: nb-turn .52s cubic-bezier(.45,.05,.3,1) reverse both; }
 @media (prefers-reduced-motion: reduce) { .nb .flip { display: none !important; } }
 
-/* 第二页的分页：第 0 张今天，往回翻有事的那几天（.sub，notebook-themes.js 的 friendsPage） */
+/* 第二頁的分頁：第 0 張今天，往回翻有事的那幾天（.sub，notebook-themes.js 的 friendsPage） */
 .nb .pg2 .sub { display: none; }
 .nb .pg2 .sub.on { display: block; }
 .nb .sub-date { margin: 2px 0 12px; font-size: 15px; color: var(--ink); }

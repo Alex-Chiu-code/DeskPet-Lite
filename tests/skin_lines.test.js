@@ -1,5 +1,5 @@
-// 性格不一样的皮肤用自己的小本子和互动文字（docs/superpowers/specs/2026-11-16-notebook-skin-lines-design.md）：
-// 先按皮肤 id 找，没写的那一项退回原角色；只是换衣服的皮肤（睡衣、冬装、毛衣）照旧用原版
+// 性格不一樣的皮膚用自己的小本子和互動文字（docs/superpowers/specs/2026-11-16-notebook-skin-lines-design.md）：
+// 先按皮膚 id 找，沒寫的那一項退回原角色；只是換衣服的皮膚（睡衣、冬裝、毛衣）照舊用原版
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const L = require('../app/web/notebook-lines.js')
@@ -11,16 +11,16 @@ const zero = () => 0
 const view = { rounds: 300, workMs: 20 * 3_600_000, pats: 50, daysKnown: 5 }
 const noon = new Date(2026, 10, 16, 12).getTime()
 
-test('第一页批注、落款：穿魔术师用她的，原皮用 Gemini 的，换衣服皮肤用原版', () => {
-  assert.deepEqual(L.notesFor('gemini', view, zero, MG), ['几百场了喵！', '好久的演出', '摸头是魔法吗'])
+test('第一頁批註、落款：穿魔術師用她的，原皮用 Gemini 的，換衣服皮膚用原版', () => {
+  assert.deepEqual(L.notesFor('gemini', view, zero, MG), ['幾百場了喵！', '好久的演出', '摸頭是魔法嗎'])
   assert.deepEqual(L.notesFor('gemini', view, zero), L.notesFor('gemini', view, zero, ''))
   assert.equal(L.notesFor('gemini', view, zero)[0], L.NOTES.gemini.rounds[3][0])
   assert.deepEqual(L.notesFor('deepseek', view, zero, 'deepseek-knit'), L.notesFor('deepseek', view, zero))
-  assert.equal(L.signFor('gemini', view, noon, zero, MG), '✦ 魔术师 Gemini')
+  assert.equal(L.signFor('gemini', view, noon, zero, MG), '✦ 魔術師 Gemini')
   assert.equal(L.signFor('gemini', view, noon, zero), L.SIGNS.gemini.normal[0])
 })
 
-test('第二页留言：写的人穿魔术师换她写的话，主人穿魔术师换写给她的和她的回复；说话的人照样记 gemini', () => {
+test('第二頁留言：寫的人穿魔術師換她寫的話，主人穿魔術師換寫給她的和她的回覆；說話的人照樣記 gemini', () => {
   const facts = { first: 1, minutes: 120, days: 40, rounds: 10, pats: 5 }
   const texts = b => b.lines.map(l => l.text)
   const all = (o, w) => new Set([2, 3].flatMap(lv => NF.MSG[w][o][lv].flatMap(m => [...m.t.map(([, t]) => t), m.r].filter(Boolean))))
@@ -37,11 +37,11 @@ test('第二页留言：写的人穿魔术师换她写的话，主人穿魔术�
   const mine = all('claude', MG), toMe = all(MG, 'claude')
   assert.ok([...wrote].every(t => mine.has(t)), [...wrote].join())
   assert.ok([...got].some(t => toMe.has(t)), [...got].join())
-  // 穿换衣服皮肤的：照旧用原版
+  // 穿換衣服皮膚的：照舊用原版
   const day = '2026-11-03'
   assert.deepEqual(NF.block({ owner: 'claude', friend: 'deepseek', level: 3, facts, day, friendSkin: 'deepseek-knit' }),
     NF.block({ owner: 'claude', friend: 'deepseek', level: 3, facts, day }))
-  // 魔术师写给每个别的角色、每个别的角色写给魔术师，好朋友和挚友都至少 4 条
+  // 魔術師寫給每個別的角色、每個別的角色寫給魔術師，好朋友和摯友都至少 4 條
   for (const o of NF.SEVEN.filter(c => c !== 'gemini')) for (const lv of [2, 3]) {
     assert.ok(NF.MSG[MG][o]?.[lv]?.length >= 4, `${MG}→${o} ${lv}`)
     assert.ok(NF.MSG[o][MG]?.[lv]?.length >= 4, `${o}→${MG} ${lv}`)
@@ -49,7 +49,7 @@ test('第二页留言：写的人穿魔术师换她写的话，主人穿魔术�
   assert.ok(NF.GREET[MG] && NF.DATA_MSG[MG] && NF.STICKER[MG] && NF.CAMEO[MG])
 })
 
-test('互动：看数字、群聊、接话都按穿的挑，说话的人还是原角色', () => {
+test('互動：看數字、群聊、接話都按穿的挑，說話的人還是原角色', () => {
   const wear = ch => ch === 'gemini' ? MG : ''
   const facts = { today: { gemini: 9, claude: 3 }, pats: {}, togetherMin: 0, knownDays: 0 }
   const x = T.dataExchanges('claude', 'gemini', facts, wear)[0]
@@ -67,11 +67,11 @@ test('互动：看数字、群聊、接话都按穿的挑，说话的人还是�
   for (const kind of Object.keys(T.REACT)) assert.ok(T.REACT[kind][MG], kind)
 })
 
-test('四套性格皮肤（降智龙崽、Claude 卫衣、圣女、魔术师）每张表都有自己的', () => {
+test('四套性格皮膚（降智龍崽、Claude 衛衣、聖女、魔術師）每張表都有自己的', () => {
   const PC = require('../app/web/pair-chat.js')
   const SKINS = { 'gpt-onesie': 'gpt', 'deepseek-hoodie': 'deepseek', 'claude-saint': 'claude', [MG]: 'gemini' }
   for (const [skin, base] of Object.entries(SKINS)) {
-    assert.ok(L.NOTES[skin] && L.SIGNS[skin], `${skin} 批注/落款`)
+    assert.ok(L.NOTES[skin] && L.SIGNS[skin], `${skin} 批註/落款`)
     assert.ok(NF.GREET[skin] && NF.DATA_MSG[skin] && NF.STICKER[skin] && NF.CAMEO[skin], `${skin} 留言表`)
     for (const o of NF.SEVEN.filter(c => c !== base)) for (const lv of [2, 3]) {
       assert.ok(NF.MSG[skin][o]?.[lv]?.length >= 4, `${skin}→${o} ${lv}`)
@@ -81,6 +81,6 @@ test('四套性格皮肤（降智龙崽、Claude 卫衣、圣女、魔术师）�
     for (const t of T.TOPICS) for (const pos of ['open', 'follow', 'close']) assert.ok(t[pos][skin], `${skin} ${t.id}/${pos}`)
     for (const kind of Object.keys(T.REACT)) assert.ok(T.REACT[kind][skin], `${skin} REACT ${kind}`)
     for (const kind of Object.keys(T.REACT_BACK)) assert.ok(T.REACT_BACK[kind][skin], `${skin} BACK ${kind}`)
-    assert.ok(PC.SKIN_PAIRS[skin], `${skin} 两只闲聊`)
+    assert.ok(PC.SKIN_PAIRS[skin], `${skin} 兩隻閒聊`)
   }
 })

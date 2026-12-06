@@ -1,5 +1,5 @@
-// 迷你小帮手接进桌宠页面：谁出来（好感度到好朋友的）、开关、每分钟重算、贴边 / 彩蛋收起、送礼那一幕。
-// 跑的是 app/web/index.html 里整段真实脚本（加上 mini-helper.js 等辅助脚本），DOM 和时钟是假的；不开窗口、不联网。
+// 迷你小幫手接進桌寵頁面：誰出來（好感度到好朋友的）、開關、每分鐘重算、貼邊 / 彩蛋收起、送禮那一幕。
+// 跑的是 app/web/index.html 裡整段真實腳本（加上 mini-helper.js 等輔助腳本），DOM 和時鐘是假的；不開窗口、不聯網。
 //   node tests/mini_page_test.cjs
 'use strict'
 const { makePage, START, WEB } = require('./page_harness.cjs')
@@ -8,7 +8,7 @@ const path = require('path')
 const POSES = ['idle', 'thinking', 'listening', 'reading', 'writing', 'happy', 'oops', 'surprised', 'pat', 'sleeping',
   'edge_left', 'edge_right', 'friend_up', 'mini']
 const frames = id => Object.fromEntries(POSES.map(p => [p, [p === 'mini' ? `/characters/${id}/mini.webp` : `/characters/${id}/${p}.webp`]]))
-const EXTRA = ['ava', 'bob', 'cat', 'dan', 'eve', 'fay', 'gus']   // 跨午夜轮换用：好友超过 5 个
+const EXTRA = ['ava', 'bob', 'cat', 'dan', 'eve', 'fay', 'gus']   // 跨午夜輪換用：好友超過 5 個
 function manifest() {
   const ids = ['claude', 'gemini', ...EXTRA]
   return { characters: Object.fromEntries(ids.map(id => [id, { name: id, greeting: id + ' hello', lines: {}, poses: frames(id) }])) }
@@ -17,7 +17,7 @@ const FRIEND_KEY = 'deskpet-lite-friendship'
 async function fresh(store, startMs = START) {
   const e = makePage(startMs)
   e.run(`
-    // 页面里的小帮手：#figure（只装她身子和小帮手的那层）下的 .mini，带上她用的图和 class
+    // 頁面裡的小幫手：#figure（只裝她身子和小幫手的那層）下的 .mini，帶上她用的圖和 class
     function __minis() {
       const spr = el => el.classList.contains('spr') ? el : el.children.map(spr).find(Boolean)
       return $('figure').children.filter(c => c.classList.contains('mini')).map(c => {
@@ -36,13 +36,13 @@ const minis = e => e.run('__minis()')
 const ids = e => minis(e).map(m => m.id).sort().join(',')
 const store = e => JSON.parse(e.run(`localStorage.getItem('${FRIEND_KEY}')`) || '{}')
 function assert(c, msg) { if (!c) throw Error(msg) }
-// 主桌宠 claude + 额外那只 gemini 都在：手搭 companionsState（companionsReadyAt 推到无穷远，updateCompanions 不再重算，免得没有会话把她算走）
+// 主桌寵 claude + 額外那隻 gemini 都在：手搭 companionsState（companionsReadyAt 推到無窮遠，updateCompanions 不再重算，免得沒有會話把她算走）
 function withGemini(e) {
   e.run(`setMultiPets({ on: true, rest: 'auto', mainPet: '' }); companionsReadyAt = Infinity
     companionsState = { pets: [{ id: 'gemini@gather', key: 'gemini@gather', character: 'gemini' }] }; pageHidden = false`)
 }
 const giftCalls = e => e.msgs().filter(m => m.companionCall && m.companionCall.fn === 'miniGift').map(m => m.companionCall)
-// 一边推进一边看：期间谁演过 f-gift
+// 一邊推進一邊看：期間誰演過 f-gift
 async function watchGift(e, ms) {
   const seen = new Set()
   for (let t = 0; t < ms; t += 100) { await e.advance(100); for (const m of minis(e)) if (m.cls.split(' ').includes('f-gift')) seen.add(m.id) }
@@ -54,8 +54,8 @@ const cases = [
     const e = await fresh({ 'claude+gemini': { points: 200, shown: 2 } })
     assert(minis(e).length === 2 && ids(e) === 'claude,gemini', `crew: ${JSON.stringify(minis(e))}`)
   }],
-  // 后半圈 z-index: -1 只沉到她身后：隔开的是只装她身子和小帮手的 #figure，不是整个 #stage
-  // （#stage 隔开的话，里面的「新功能」卡片 z-index 4 只在 #stage 里算，前面的气泡 z-index 3 会盖住它、还挡住卡片上的按钮）
+  // 後半圈 z-index: -1 只沉到她身後：隔開的是隻裝她身子和小幫手的 #figure，不是整個 #stage
+  // （#stage 隔開的話，裡面的「新功能」卡片 z-index 4 只在 #stage 裡算，前面的氣泡 z-index 3 會蓋住它、還擋住卡片上的按鈕）
   ['minis_isolated_in_figure_not_stage', async () => {
     const e = await fresh({ 'claude+gemini': { points: 200, shown: 2 } })
     assert(minis(e).length === 2, `minis not in #figure: ${JSON.stringify(minis(e))}`)
@@ -73,7 +73,7 @@ const cases = [
     e.run(`setShowMinis(true)`)
     assert(minis(e).length === 2 && minis(e).every(m => !m.cls.split(' ').includes('off')), `back: ${JSON.stringify(minis(e))}`)
   }],
-  // 设置「只显示她自己的」：朋友送的收起来；切回来又出来
+  // 設置「只顯示她自己的」：朋友送的收起來；切回來又出來
   ['minis_from_own_hides_friends', async () => {
     const e = await fresh({ 'claude+gemini': { points: 200, shown: 2 } })
     e.run(`setMinisFrom('own')`)
@@ -93,7 +93,7 @@ const cases = [
     const e = await fresh(all, Date.UTC(2026, 9, 19, 23, 58, 0))
     const before = ids(e)
     assert(minis(e).length === 6, `6 at most: ${before}`)
-    await e.advance(3 * 60000)   // 23:58 → 00:01（中间过午夜）
+    await e.advance(3 * 60000)   // 23:58 → 00:01（中間過午夜）
     const after = ids(e)
     assert(minis(e).length === 6 && after !== before, `same crew after midnight: ${before} / ${after}`)
   }],
@@ -103,11 +103,11 @@ const cases = [
     assert(minis(e).every(m => m.cls.split(' ').includes('off')), `edge: ${JSON.stringify(minis(e))}`)
     e.run(`setPose('idle')`)
     assert(minis(e).every(m => !m.cls.split(' ').includes('off')), `back: ${JSON.stringify(minis(e))}`)
-    // 真的贴边：tucked 时 syncMini 收起
+    // 真的貼邊：tucked 時 syncMini 收起
     e.run(`tucked = 'left'; syncMini()`)
     assert(minis(e).every(m => m.cls.split(' ').includes('off')), `tucked: ${JSON.stringify(minis(e))}`)
     e.run(`tucked = null; syncMini()`)
-    // 演彩蛋：egg 在时收起
+    // 演彩蛋：egg 在時收起
     e.run(`egg = { host: 'claude', timers: [] }; syncMini()`)
     assert(minis(e).every(m => m.cls.split(' ').includes('off')), `egg: ${JSON.stringify(minis(e))}`)
     e.run(`egg = null; syncMini()`)
@@ -123,10 +123,10 @@ const cases = [
       assert(minis(e).every(m => !m.cls.split(' ').includes('f-gift')), `f-gift while off: ${JSON.stringify(minis(e))}`)
     }
   }],
-  // Task 4 的两条：关了以后没有在演送礼的、没有在绕圈的
+  // Task 4 的兩條：關了以後沒有在演送禮的、沒有在繞圈的
   ['off_stops_gift_and_laps', async () => {
     const e = await fresh({ 'claude+gemini': { points: 200, shown: 2 } })
-    e.run(`setPose('writing')`)   // 干活：有人绕圈
+    e.run(`setPose('writing')`)   // 幹活：有人繞圈
     await e.advance(500)
     e.run(`miniGift('gemini')`)
     assert(minis(e).some(m => m.cls.split(' ').includes('lap')), `nobody laps while busy: ${JSON.stringify(minis(e))}`)
@@ -135,8 +135,8 @@ const cases = [
     await e.advance(5000)
     assert(minis(e).every(m => !m.cls.split(' ').includes('f-gift') && !m.cls.split(' ').includes('lap')), `off later: ${JSON.stringify(minis(e))}`)
   }],
-  // 两只的站位正好在跑道两端（x = ±88 = 绕圈半宽）：只让一只跑，另一只站着看书，跑的那只每圈都要穿过她。
-  // 干活时大家一起跑，在圈上均匀错开（两只就差半圈），谁也不站在跑道上挡路
+  // 兩隻的站位正好在跑道兩端（x = ±88 = 繞圈半寬）：只讓一隻跑，另一隻站著看書，跑的那隻每圈都要穿過她。
+  // 幹活時大家一起跑，在圈上均勻錯開（兩隻就差半圈），誰也不站在跑道上擋路
   ['busy_everyone_laps_evenly', async () => {
     for (const friends of [['gemini'], ['gemini', 'ava', 'bob']]) {
       const e = await fresh(Object.fromEntries(friends.map(f => [`claude+${f}`, { points: 200, shown: 2 }])))
@@ -154,12 +154,12 @@ const cases = [
       }
     }
   }],
-  // 待机时有人想跑一圈，站在跑道上的（前四个站位，|x| ≤ 绕圈半宽）一起从各自的位置跑一圈、跑回原位，
-  // 不会一只跑、另一只站在跑道上挡路；身后两侧那两个（|x| = 104，在跑道外）不跑：从她们的位置起跑会和最前面那只叠在一起
+  // 待機時有人想跑一圈，站在跑道上的（前四個站位，|x| ≤ 繞圈半寬）一起從各自的位置跑一圈、跑回原位，
+  // 不會一隻跑、另一隻站在跑道上擋路；身後兩側那兩個（|x| = 104，在跑道外）不跑：從她們的位置起跑會和最前面那隻疊在一起
   ['idle_laps_together', async () => {
     for (const friends of [['gemini'], ['gemini', ...EXTRA.slice(0, 4)]]) {
       const e = await fresh(Object.fromEntries(friends.map(id => [id < 'claude' ? `${id}+claude` : `claude+${id}`, { points: 200, shown: 2 }])))
-      // 小人自己找事时总挑「跑一圈」（随机数取 0）；页面别的随机事（彩蛋、闲时小动作）不看这里，结尾查一下没演彩蛋
+      // 小人自己找事時總挑「跑一圈」（隨機數取 0）；頁面別的隨機事（彩蛋、閒時小動作）不看這裡，結尾查一下沒演彩蛋
       e.run(`Math.random = () => 0`)
       e.run(`setPose('idle')`)
       const n = friends.length + 1, track = Math.min(n, 4)
@@ -181,7 +181,7 @@ const cases = [
     withGemini(e)
     assert(ids(e) === 'claude', `start: ${ids(e)}`)
     e.run(`localStorage.setItem('${FRIEND_KEY}', JSON.stringify({ 'claude+gemini': { points: 200, shown: 1 } }))`)
-    e.run(`syncMini()`)   // 分数过线了、升级那段对话还没演：送的小帮手先不出来
+    e.run(`syncMini()`)   // 分數過線了、升級那段對話還沒演：送的小幫手先不出來
     assert(ids(e) === 'claude', `before the talk: ${ids(e)}`)
     e.run(`pairChatAt = 0; tryPairChat()`)
     const until = e.run('speakingUntil') - e.clk.now()
@@ -211,7 +211,7 @@ const cases = [
     e.run(`setShowMinis(false); pairChatAt = 0; tryPairChat()`)
     const hidden = await watchGift(e, 2000)
     assert(hidden.size === 0 && giftCalls(e).length === 0 && !store(e)['claude+gemini'].giftShown, `gift while off: ${[...hidden]} ${JSON.stringify(store(e))}`)
-    // 升级那条路也一样：shown 照写，giftShown 不写
+    // 升級那條路也一樣：shown 照寫，giftShown 不寫
     e.run(`localStorage.setItem('${FRIEND_KEY}', JSON.stringify({ 'claude+gemini': { points: 200, shown: 1 } }))`)
     e.run(`pairChatAt = 0; tryPairChat()`)
     const talk = e.run('speakingUntil') - e.clk.now()
@@ -232,7 +232,7 @@ const cases = [
     e.run(`friendWorking.gemini = true; pairChatAt = 0; tryPairChat()`)
     await e.advance(1000)
     assert(giftCalls(e).length === 0 && !store(e)['claude+gemini'].giftShown, 'retro gift while gemini is busy')
-    e.run(`friendWorking.gemini = false; pairChatAt = Date.now(); tryPairChat()`)   // 刚说过：隔 30 秒
+    e.run(`friendWorking.gemini = false; pairChatAt = Date.now(); tryPairChat()`)   // 剛說過：隔 30 秒
     await e.advance(1000)
     assert(giftCalls(e).length === 0, 'retro gift ignored LEVEL_UP_GAP')
   }],

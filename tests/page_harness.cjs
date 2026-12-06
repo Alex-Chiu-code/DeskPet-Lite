@@ -1,10 +1,10 @@
-// 页面测试共用：假的 DOM、假的时钟，跑 app/web/index.html 里整段真实脚本（加上几个辅助脚本）；不开窗口、不联网。
+// 頁面測試共用：假的 DOM、假的時鐘，跑 app/web/index.html 裡整段真實腳本（加上幾個輔助腳本）；不開窗口、不聯網。
 // page_switch_test.cjs、notebook_page_test.cjs 用
 'use strict'
 process.env.TZ = 'UTC'
 const fs = require('fs'), path = require('path'), vm = require('vm')
 const WEB = path.join(__dirname, '..', 'app', 'web')
-const START = Date.UTC(2026, 9, 19, 9, 0, 0)   // 平常的上午，不是节日
+const START = Date.UTC(2026, 9, 19, 9, 0, 0)   // 平常的上午，不是節日
 
 function makeClock(start) {
   let now = start, next = 1
@@ -14,7 +14,7 @@ function makeClock(start) {
     setTimeout: (cb, delay, ...args) => { const id = next++; timers.set(id, { at: now + Math.max(0, Number(delay) || 0), cb, args, interval: 0 }); return id },
     setInterval: (cb, delay, ...args) => { const id = next++; const d = Math.max(1, Number(delay) || 0); timers.set(id, { at: now + d, cb, args, interval: d }); return id },
     clear: id => { timers.delete(id) },
-    // 按时间顺序一个一个跑；每跑一个让 Promise 也走一步
+    // 按時間順序一個一個跑；每跑一個讓 Promise 也走一步
     async advance(ms) {
       const target = now + ms
       for (let count = 0; count < 500000; count++) {
@@ -104,13 +104,13 @@ function makePage(startMs = START) {
     fetch: () => new Promise(() => {}), AbortController: class { constructor() { this.signal = {} } abort() {} },
     addEventListener() {},
   }
-  // 页面发给外壳的消息（toShell 走 macOS 的 pet 通道）都记下来
+  // 頁面發給外殼的消息（toShell 走 macOS 的 pet 通道）都記下來
   const shellMsgs = []
   ctx.webkit = { messageHandlers: { pet: { postMessage: m => shellMsgs.push({ at: clk.now(), msg: JSON.parse(JSON.stringify(m)) }) } } }
   ctx.window = ctx
   ctx.globalThis = ctx
   vm.createContext(ctx)
-  vm.runInContext('Math.random = () => 0.99', ctx)   // 不随机出闲时小动作、彩蛋
+  vm.runInContext('Math.random = () => 0.99', ctx)   // 不隨機出閒時小動作、彩蛋
   for (const f of ['effects.js', 'text-size.js', 'codex-quota.js', 'quota-aggregate.js', 'agy-quota.js', 'quota-bars.js', 'plugin-update.js', 'stand-in.js', 'follow-policy.js', 'codex-resets.js', 'break-reminders.js', 'peak-hours.js', 'whats-new.js', 'companions.js', 'friendship.js', 'pair-chat.js', 'pet-talk.js', 'notebook-diary.js', 'notebook.js', 'notebook-lines.js', 'notebook-friends.js', 'notebook-events.js', 'notebook-backfill.js', 'mini-helper.js'])
     vm.runInContext(fs.readFileSync(path.join(WEB, f), 'utf8'), ctx, { filename: f })
   const html = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8').replace(/\r\n/g, '\n')
@@ -127,13 +127,13 @@ function makePage(startMs = START) {
         cards: cards.length, bubble: $('bubble').classList.contains('hide') ? '' : $('bubble').textContent, caption: $('caption').textContent,
         stageHidden: $('stage').classList.contains('swap'), fxHidden: $('fx').classList.contains('hide') }
     }
-    // 钩子写的时间：外壳下一次 0.3 秒轮询才交过来，比现在略早一点
+    // 鉤子寫的時間：外殼下一次 0.3 秒輪詢才交過來，比現在略早一點
     function hook(id, p, event, extra = {}) { applyCharState(id, { pose: p, event, ts: (Date.now() - 150) / 1000, ...extra }) }
-    // 带客户端的会话：[会话id, 姿态, 客户端, 事件]
+    // 帶客戶端的會話：[會話id, 姿態, 客戶端, 事件]
     function csess(...entries) { const o = {}; entries.forEach(([sid, p, client, ev]) => o[sid] = { pose: p, event: ev || 'PreToolUse', ts: (Date.now() - 150) / 1000, ...(client ? { client } : {}) }); return o }
     function sess(...entries) { const o = {}; entries.forEach(([sid, p, ev]) => o[sid] = { pose: p, event: ev || 'PreToolUse', ts: (Date.now() - 150) / 1000 }); return o }
   `)
-  run('setPageHidden(true)')   // 特效的逐帧刷新不在这里测
+  run('setPageHidden(true)')   // 特效的逐幀刷新不在這裡測
   return { run, clk, advance: ms => clk.advance(ms), state: () => run('__state()'), says: () => run('__says'), errors: clk.errors,
     msgs: () => shellMsgs.map(x => x.msg), shellMsgs }
 }

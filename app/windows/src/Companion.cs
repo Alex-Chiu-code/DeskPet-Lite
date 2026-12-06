@@ -10,50 +10,50 @@ using Forms = System.Windows.Forms;
 namespace CrossPet
 {
     /// <summary>
-    /// 多桌宠：额外那一只的窗口。和主桌宠同一个进程、同一个 CoreWebView2Environment、同一套网页（index.html，同源、同一份 localStorage），
-    /// 页面先 setRole('companion') 再 init：只显示，不做只该做一次的事（那些在主桌宠页面里做）。
-    /// 状态、会话（按她的客户端过滤）、额度都由 Pet 转发，她自己不读文件（见 Pet.Companions.cs）。
-    /// 拖动、贴边、能点到的区域各自管；位置记在 origin-&lt;key&gt;、贴边记在 dock-&lt;key&gt;（key = &lt;角色&gt;@&lt;客户端&gt;），主桌宠原来的键不动。
-    /// 贴边的计算和主桌宠共用 Pet.Dock.cs 里的纯函数；这里只放她自己的状态。和 macOS 的 Companion.swift 一一对应。
-    /// 窗口是 DirectHost（系统直接合成网页，开窗口不卡；见那个文件），鼠标由网页交过来（pointer 消息）
+    /// 多桌寵：額外那一隻的窗口。和主桌寵同一個進程、同一個 CoreWebView2Environment、同一套網頁（index.html，同源、同一份 localStorage），
+    /// 頁面先 setRole('companion') 再 init：只顯示，不做只該做一次的事（那些在主桌寵頁面裡做）。
+    /// 狀態、會話（按她的客戶端過濾）、額度都由 Pet 轉發，她自己不讀文件（見 Pet.Companions.cs）。
+    /// 拖動、貼邊、能點到的區域各自管；位置記在 origin-&lt;key&gt;、貼邊記在 dock-&lt;key&gt;（key = &lt;角色&gt;@&lt;客戶端&gt;），主桌寵原來的鍵不動。
+    /// 貼邊的計算和主桌寵共用 Pet.Dock.cs 裡的純函數；這裡只放她自己的狀態。和 macOS 的 Companion.swift 一一對應。
+    /// 窗口是 DirectHost（系統直接合成網頁，開窗口不卡；見那個文件），鼠標由網頁交過來（pointer 消息）
     /// </summary>
     sealed class Companion
     {
         readonly Pet pet;
-        public string Id { get; private set; }  // 窗口身份（页面给的，集合来的收编客户端后 key 变、id 不变）
-        public string Character { get; private set; }   // 主桌宠换成她的角色时就地对调成主桌宠原来的角色（窗口、位置不变）
+        public string Id { get; private set; }  // 窗口身份（頁面給的，集合來的收編客戶端後 key 變、id 不變）
+        public string Character { get; private set; }   // 主桌寵換成她的角色時就地對調成主桌寵原來的角色（窗口、位置不變）
         public string Key { get; private set; }
-        public string Client { get; private set; }   // 集合来、还没收编客户端时是 null
-        public bool Quota { get; private set; }      // 同一个角色只有一只显示额度
-        public string Label { get; private set; }    // 「桌面」「终端」小字（同一个角色站了两只时）
+        public string Client { get; private set; }   // 集合來、還沒收編客戶端時是 null
+        public bool Quota { get; private set; }      // 同一個角色只有一隻顯示額度
+        public string Label { get; private set; }    // 「桌面」「終端」小字（同一個角色站了兩隻時）
         public DirectHost Host { get; }
         WebView2 web;
         readonly Dispatcher ui = Dispatcher.CurrentDispatcher;
         IntPtr hwnd;
         bool ready, leaving, closed;
-        bool parked;     // 屏幕外先备着（Pet.PrepareCompanions）：页面藏着，Adopt 时才挪到位置、噗一下出来
-        public bool Warm { get; private set; }   // 备好了：页面加载完、第一下画面也画过了（那一下会卡住界面）
-        int crashes;   // 网页进程崩了几次
-        public (string pose, DateTime at)? LastPose;   // 她最近一次状态（贴边时判断跑不跑出来）
+        bool parked;     // 屏幕外先備著（Pet.PrepareCompanions）：頁面藏著，Adopt 時才挪到位置、噗一下出來
+        public bool Warm { get; private set; }   // 備好了：頁面加載完、第一下畫面也畫過了（那一下會卡住界面）
+        int crashes;   // 網頁進程崩了幾次
+        public (string pose, DateTime at)? LastPose;   // 她最近一次狀態（貼邊時判斷跑不跑出來）
         readonly List<DispatcherTimer> timers = new List<DispatcherTimer>();
 
-        // 尺寸：画布（网页 CSS 尺寸）× 人物大小，和主桌宠一样由网页 setSizes 算
+        // 尺寸：畫布（網頁 CSS 尺寸）× 人物大小，和主桌寵一樣由網頁 setSizes 算
         double pageW, pageH, pageFoot, shownFootPx;
-        // 贴边
+        // 貼邊
         string dock;
         bool dockOut, dockHover, dockTucked;
         DateTime? dockLeaveAt, dockEnterAt;
         DateTime dockedAt = DateTime.MinValue;
         readonly Dictionary<string, double> dockCut = new Dictionary<string, double>();
-        bool concealedShown;   // 现在是不是跟着主桌宠藏着
+        bool concealedShown;   // 現在是不是跟著主桌寵藏著
         Forms.ContextMenuStrip openMenu;
 
         string OriginKey => "origin-" + Key;
         string DockKey => "dock-" + Key;
         public bool IsOpen => !closed && hwnd != IntPtr.Zero;
 
-        /// <summary>info：主桌宠页面 companions 列表里的一项 { id, key, character, client, quota, label }（Pet.SyncCompanions 已检查过 id 和角色）。
-        /// parked：先在屏幕外开好、页面藏着，等列表里真有她了再 Adopt（见 Pet.PrepareCompanions）</summary>
+        /// <summary>info：主桌寵頁面 companions 列表裡的一項 { id, key, character, client, quota, label }（Pet.SyncCompanions 已檢查過 id 和角色）。
+        /// parked：先在屏幕外開好、頁面藏著，等列表裡真有她了再 Adopt（見 Pet.PrepareCompanions）</summary>
         public Companion(Pet pet, CoreWebView2Environment env, IDictionary<string, object> info, bool parked = false)
         {
             this.pet = pet;
@@ -66,19 +66,19 @@ namespace CrossPet
             Label = Str(info, "label") ?? "";
             pageW = pet.PageW; pageH = pet.PageH; pageFoot = pet.PageFoot;
 
-            // 备着的整个窗口透明、鼠标穿过（网页刚加载、还没藏起来的那一下会漏出光圈，1.3.9-test.12 看到的）
+            // 備著的整個窗口透明、鼠標穿過（網頁剛加載、還沒藏起來的那一下會漏出光圈，1.3.9-test.12 看到的）
             Host = new DirectHost(!parked) { Topmost = pet.Topmost, ForcePassThrough = parked };
             web = Host.Web;
             Host.HandleCreated += (_, __) =>
             {
                 hwnd = Host.Handle;
-                var dpi = Host.DpiScale;   // 和主桌宠一样大（共用人物大小、文字大小）
+                var dpi = Host.DpiScale;   // 和主桌寵一樣大（共用人物大小、文字大小）
                 Host.Size = new System.Drawing.Size((int)Math.Round(pageW * Pet.Scale * dpi), (int)Math.Round(pageH * Pet.Scale * dpi));
-                if (this.parked) return;   // 备着的先不摆，Adopt 时再摆
+                if (this.parked) return;   // 備著的先不擺，Adopt 時再擺
                 Native.GetWindowRect(hwnd, out var r);
                 var (x, y) = pet.CompanionOrigin(Key, r.Right - r.Left, r.Bottom - r.Top);
                 Native.MoveTo(hwnd, x, y);
-                SaveOrigin();   // 走了以后这个客户端又干活：回到这里出现
+                SaveOrigin();   // 走了以後這個客戶端又幹活：回到這裡出現
                 SyncWithMain();
             };
             Every(250, () => _ = UpdateHitRects());
@@ -93,12 +93,12 @@ namespace CrossPet
         void Every(int ms, Action a)
         {
             var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
-            t.Tick += (_, __) => { if (closed) return; try { a(); } catch (Exception e) { Store.Log("额外桌宠定时任务出错: " + e.Message); } };
+            t.Tick += (_, __) => { if (closed) return; try { a(); } catch (Exception e) { Store.Log("額外桌寵定時任務出錯: " + e.Message); } };
             t.Start();
             timers.Add(t);
         }
 
-        // ---------------- 网页 ----------------
+        // ---------------- 網頁 ----------------
 
         async Task InitWeb(CoreWebView2Environment env)
         {
@@ -119,11 +119,11 @@ namespace CrossPet
                 {
                     ready = false;
                     if (closed) return;
-                    if (!a.IsSuccess) { Store.Log("额外桌宠页面加载失败: " + a.WebErrorStatus); return; }
+                    if (!a.IsSuccess) { Store.Log("額外桌寵頁面加載失敗: " + a.WebErrorStatus); return; }
                     ready = true;
-                    // 一定先 setRole 再 init / setCharacter（同一段脚本里按顺序跑）：不然页面按主桌宠演登场招呼，会写共用的 deskpet-lite-greeted
-                    // setCharacter 不 quiet：「噗」一下出现，说一句登场招呼
-                    // 备着的：init 按 roleInfo.parked 悄悄换上、整页藏着（不发 setCharacter，不然会噗一下说话）
+                    // 一定先 setRole 再 init / setCharacter（同一段腳本里按順序跑）：不然頁面按主桌寵演登場招呼，會寫共用的 deskpet-lite-greeted
+                    // setCharacter 不 quiet：「噗」一下出現，說一句登場招呼
+                    // 備著的：init 按 roleInfo.parked 悄悄換上、整頁藏著（不發 setCharacter，不然會噗一下說話）
                     Js($"setPointerBridge(true); setRole('companion', {RoleInfoJson}); init({pet.ManifestJson}); {pet.CompanionLookJs}" + (parked ? "" : $"; setCharacter({Pet.Q(Character)})"));
                     ApplySizes(Pet.Anchor.Corner);
                     if (parked) { Pet.After(WarmMs, () => Warm = true); return; }
@@ -139,11 +139,11 @@ namespace CrossPet
                 };
                 core.Navigate(Store.PageUrl("index.html"));
             }
-            catch (Exception e) { Store.Log("额外桌宠网页初始化失败: " + e.Message); Close(); }
+            catch (Exception e) { Store.Log("額外桌寵網頁初始化失敗: " + e.Message); Close(); }
         }
 
-        /// <summary>网页进程崩了：重新载入（NavigationCompleted 会重新 setRole、补状态）；最多重载 3 次，一直崩就关掉
-        /// （主桌宠页面下次发列表时会重开一只）。浏览器进程挂了：整个环境都废了，主桌宠那边会换新环境、关掉所有额外窗口再按列表重开</summary>
+        /// <summary>網頁進程崩了：重新載入（NavigationCompleted 會重新 setRole、補狀態）；最多重載 3 次，一直崩就關掉
+        /// （主桌寵頁面下次發列表時會重開一隻）。瀏覽器進程掛了：整個環境都廢了，主桌寵那邊會換新環境、關掉所有額外窗口再按列表重開</summary>
         void ProcessFailed(CoreWebView2ProcessFailedKind kind)
         {
             if (closed || kind == CoreWebView2ProcessFailedKind.GpuProcessExited) return;
@@ -152,11 +152,11 @@ namespace CrossPet
             try { web.CoreWebView2?.Reload(); } catch { Close(); }
         }
 
-        /// <summary>没加载完的调用不排队：加载完（NavigationCompleted）按缓存的状态补一遍</summary>
+        /// <summary>沒加載完的調用不排隊：加載完（NavigationCompleted）按緩存的狀態補一遍</summary>
         public void Js(string code)
         {
             if (!ready || closed) return;
-            try { web?.CoreWebView2?.ExecuteScriptAsync(code); } catch (Exception e) { Store.Log("额外桌宠 JS 出错: " + e.Message); }
+            try { web?.CoreWebView2?.ExecuteScriptAsync(code); } catch (Exception e) { Store.Log("額外桌寵 JS 出錯: " + e.Message); }
         }
         async Task<string> Eval(string code)
         {
@@ -166,11 +166,11 @@ namespace CrossPet
 
         string RoleInfoJson => Store.Json.Serialize(new Dictionary<string, object> { ["id"] = Id, ["key"] = Key, ["character"] = Character, ["client"] = Client, ["label"] = Label, ["parked"] = parked });
 
-        // 页面加载完后网页控件第一次画画面，界面线程要停 0.1–0.35 秒（1.3.9-test.11 实测，停顿在加载完 0.1–0.2 秒后开始）：多等一会儿再算备好
+        // 頁面加載完後網頁控件第一次畫畫面，界面線程要停 0.1–0.35 秒（1.3.9-test.11 實測，停頓在加載完 0.1–0.2 秒後開始）：多等一會兒再算備好
         const int WarmMs = 600;
 
-        /// <summary>备着的那只轮到登场了（列表里有她）：换上列表给的身份，摆到该在的位置，页面噗一下出来答到。
-        /// 还没加载完的：NavigationCompleted 会按不备着的走法来（parked 已经是 false）</summary>
+        /// <summary>備著的那隻輪到登場了（列表裡有她）：換上列表給的身份，擺到該在的位置，頁面噗一下出來答到。
+        /// 還沒加載完的：NavigationCompleted 會按不備著的走法來（parked 已經是 false）</summary>
         public void Adopt(IDictionary<string, object> info)
         {
             if (!parked || closed) return;
@@ -186,7 +186,7 @@ namespace CrossPet
                 var (x, y) = pet.CompanionOrigin(Key, r.Right - r.Left, r.Bottom - r.Top);
                 Native.MoveTo(hwnd, x, y);
                 SaveOrigin();
-                // 备着时是「藏着」的样子（透明、鼠标穿过）：按主桌宠现在藏没藏重新对一遍
+                // 備著時是「藏著」的樣子（透明、鼠標穿過）：按主桌寵現在藏沒藏重新對一遍
                 concealedShown = true;
                 SyncWithMain();
             }
@@ -198,20 +198,20 @@ namespace CrossPet
             Arrived();
         }
 
-        /// <summary>站到桌面上以后：上次贴着边的接着贴</summary>
+        /// <summary>站到桌面上以後：上次貼著邊的接著貼</summary>
         void Arrived()
         {
             if (Store.Settings.TryGetValue(DockKey, out var dk) && dk is string side && Pet.EdgeDockEnabled)
                 Pet.After(1500, () => { if (!closed && dock == null) SetDock(side); });
         }
 
-        /// <summary>她的页面发来的消息：鼠标（pointer，见 index.html 的 setPointerBridge）；摸头记给主桌宠页面（友谊记账只在那里做）；道别演完了关窗口</summary>
+        /// <summary>她的頁面發來的消息：鼠標（pointer，見 index.html 的 setPointerBridge）；摸頭記給主桌寵頁面（友誼記賬只在那裡做）；道別演完了關窗口</summary>
         void HandleMessage(Dictionary<string, object> m)
         {
             if (m.TryGetValue("pointer", out var pv) && pv is string pointer)
             {
                 pet.CloseNotebook();   // 在她身上按下：小本子先收起
-                // 拖窗口要进系统的移动循环（松手才返回）：排到网页控件的回调返回之后
+                // 拖窗口要進系統的移動循環（鬆手才返回）：排到網頁控件的回調返回之後
                 if (pointer == "drag") ui.BeginInvoke(new Action(Drag));
                 else if (pointer == "click")
                     Js($"handleClick('pat', {Pet.Num(Convert.ToDouble(m["x"]))}, {Pet.Num(Convert.ToDouble(m["y"]))})");
@@ -219,15 +219,15 @@ namespace CrossPet
                 return;
             }
             if (m.TryGetValue("patted", out var p) && p is bool pb && pb) pet.Js($"notePat({Pet.Q(Character)})");
-            // 戳一下、惹她生气：记进小本子（同摸头，只在主桌宠页面记）
+            // 戳一下、惹她生氣：記進小本子（同摸頭，只在主桌寵頁面記）
             if (m.TryGetValue("poked", out var pk) && pk is bool pkb && pkb) pet.Js($"notePoke({Pet.Q(Character)})");
             if (m.TryGetValue("angered", out var an) && an is bool anb && anb) pet.Js($"noteAngry({Pet.Q(Character)})");
-            if (m.TryGetValue("slept", out var sl) && sl is bool slb && slb) pet.Js($"friendEvent({Pet.Q(Character)}, 'sleep')");   // 她睡着了：旁边的朋友小声说一句
-            // 不能在这个网页控件自己的消息回调里同步 Dispose 它：排到回调返回之后再关（和 ProcessFailed 一样）
+            if (m.TryGetValue("slept", out var sl) && sl is bool slb && slb) pet.Js($"friendEvent({Pet.Q(Character)}, 'sleep')");   // 她睡著了：旁邊的朋友小聲說一句
+            // 不能在這個網頁控件自己的消息回調裡同步 Dispose 它：排到回調返回之後再關（和 ProcessFailed 一樣）
             if (m.TryGetValue("gone", out var g) && g is bool gb && gb) ui.BeginInvoke(new Action(Close));
         }
 
-        /// <summary>列表里同一个 id 的新内容：收编了客户端（key / client 变了）、小字变了、额度归不归她、对调成了别的角色</summary>
+        /// <summary>列表裡同一個 id 的新內容：收編了客戶端（key / client 變了）、小字變了、額度歸不歸她、對調成了別的角色</summary>
         public void Update(IDictionary<string, object> info)
         {
             var newKey = Str(info, "key") ?? Key;
@@ -248,8 +248,8 @@ namespace CrossPet
             }
             Client = newClient; Quota = newQuota; Label = newLabel;
             if (!ready) return;
-            if (roleChanged) Js($"setRole('companion', {RoleInfoJson})");   // 页面按新的 label 改小字
-            if (characterChanged) Js($"setCharacter({Pet.Q(Character)})");   // 噗一下换成她、说登场招呼
+            if (roleChanged) Js($"setRole('companion', {RoleInfoJson})");   // 頁面按新的 label 改小字
+            if (characterChanged) Js($"setCharacter({Pet.Q(Character)})");   // 噗一下換成她、說登場招呼
             if (clientChanged) pet.FeedCompanion(this);
             else if (quotaChanged)
             {
@@ -258,7 +258,7 @@ namespace CrossPet
             }
         }
 
-        /// <summary>主桌宠页面让她走：说 bye、冒烟，页面发 gone 后关；页面没回（还没加载完、卡住）3 秒后也关</summary>
+        /// <summary>主桌寵頁面讓她走：說 bye、冒煙，頁面發 gone 後關；頁面沒回（還沒加載完、卡住）3 秒後也關</summary>
         public void Leave()
         {
             if (leaving || closed) return;
@@ -276,12 +276,12 @@ namespace CrossPet
             timers.Clear();
             slideTimer?.Stop();
             openMenu?.Close();
-            if (pet.NotebookOwner == Id) pet.CloseNotebook();   // 她的小本子跟着收起
+            if (pet.NotebookOwner == Id) pet.CloseNotebook();   // 她的小本子跟著收起
             pet.CompanionClosed(this);
-            // 关窗口可能是从网页控件的回调里来的（她自己的 gone、主桌宠页面的 companions 消息 / 加载完、初始化失败）：
-            // 在回调里同步 Dispose 网页控件不安全，状态先改好（上面），真正的 Dispose 和关窗口排到回调返回之后
+            // 關窗口可能是從網頁控件的回調裡來的（她自己的 gone、主桌寵頁面的 companions 消息 / 加載完、初始化失敗）：
+            // 在回調裡同步 Dispose 網頁控件不安全，狀態先改好（上面），真正的 Dispose 和關窗口排到回調返回之後
             var w = web; web = null;
-            Host.SetVisible(false); Host.ForcePassThrough = true;   // 先藏起来，排队这一下也不会看见
+            Host.SetVisible(false); Host.ForcePassThrough = true;   // 先藏起來，排隊這一下也不會看見
             ui.BeginInvoke(new Action(() =>
             {
                 try { w?.Dispose(); } catch { }
@@ -289,16 +289,16 @@ namespace CrossPet
             }));
         }
 
-        /// <summary>她的状态（按客户端的那份；旧钩子时是按角色的那份）。贴边跑不跑出来按交给她的时间算，
-        /// 和主桌宠一样（Poll 里 lastPose 记的是读到的时间 DateTime.UtcNow，不是文件的写入时间）</summary>
+        /// <summary>她的狀態（按客戶端的那份；舊鉤子時是按角色的那份）。貼邊跑不跑出來按交給她的時間算，
+        /// 和主桌寵一樣（Poll 裡 lastPose 記的是讀到的時間 DateTime.UtcNow，不是文件的寫入時間）</summary>
         public void ApplyState(string json, string pose)
         {
             if (pose != null) LastPose = (pose, DateTime.UtcNow);
             Js($"applyCharState({Pet.Q(Character)}, {json})");
         }
 
-        /// <summary>自动记位置（物理像素，和主桌宠的 position 一样）。集合来、还没收编客户端的（&lt;角色&gt;@gather）不记：
-        /// 下次集合要在主桌宠旁边重新排开；你拖过的照样记（force）</summary>
+        /// <summary>自動記位置（物理像素，和主桌寵的 position 一樣）。集合來、還沒收編客戶端的（&lt;角色&gt;@gather）不記：
+        /// 下次集合要在主桌寵旁邊重新排開；你拖過的照樣記（force）</summary>
         void SaveOrigin(bool force = false)
         {
             if (hwnd == IntPtr.Zero || closed || (!force && Key.EndsWith("@gather"))) return;
@@ -307,7 +307,7 @@ namespace CrossPet
             Store.SaveSettings();
         }
 
-        // ---------------- 能点到的区域（和主桌宠的 UpdateHitRects 一样） ----------------
+        // ---------------- 能點到的區域（和主桌寵的 UpdateHitRects 一樣） ----------------
         string lastHitRects;
         async Task UpdateHitRects()
         {
@@ -316,18 +316,18 @@ namespace CrossPet
             if (closed || json == lastHitRects || json == "null") return;
             lastHitRects = json;
             if (!(Store.Json.DeserializeObject(Store.Json.Deserialize<string>(json)) is object[] list)) return;
-            var zoom = (double)Host.Width / pageW;   // 画布坐标 → 窗口里的物理像素
+            var zoom = (double)Host.Width / pageW;   // 畫布座標 → 窗口裡的物理像素
             Host.SetHitRects(list.OfType<object[]>().Where(r => r.Length == 4).Select(r => new System.Drawing.Rectangle(
                 (int)Math.Floor(Convert.ToDouble(r[0]) * zoom), (int)Math.Floor(Convert.ToDouble(r[1]) * zoom),
                 (int)Math.Ceiling(Convert.ToDouble(r[2]) * zoom), (int)Math.Ceiling(Convert.ToDouble(r[3]) * zoom))));
         }
 
-        // ---------------- 鼠标：单击摸头、拖动换位置（甩她会生气）、右键精简菜单（网页交来，见 HandleMessage） ----------------
+        // ---------------- 鼠標：單擊摸頭、拖動換位置（甩她會生氣）、右鍵精簡菜單（網頁交來，見 HandleMessage） ----------------
         void Drag()
         {
             if (closed) return;
             Undock();
-            // 甩：拖动时横向来回反转方向（往回超过 18（按 100% 缩放算）算一次反转），0.9 秒内两次以上就算在甩
+            // 甩：拖動時橫向來回反轉方向（往回超過 18（按 100% 縮放算）算一次反轉），0.9 秒內兩次以上就算在甩
             var turn = 18 * Host.DpiScale;
             bool shook = false; double swingX = Host.Left, swingDir = 0; var swings = new List<DateTime>(); var lastShake = DateTime.MinValue;
             EventHandler onMove = (_, __) =>
@@ -351,7 +351,7 @@ namespace CrossPet
             if (!shook) CheckDock();
         }
 
-        /// <summary>精简菜单：换角色、彩蛋、集合、更新、退出只在主桌宠菜单里</summary>
+        /// <summary>精簡菜單：換角色、彩蛋、集合、更新、退出只在主桌寵菜單裡</summary>
         void ShowMenu()
         {
             openMenu?.Close();
@@ -359,33 +359,33 @@ namespace CrossPet
             void Add(string text, Action click)
             {
                 var i = new Forms.ToolStripMenuItem(text);
-                i.Click += (_, __) => { try { click(); } catch (Exception e) { Store.Log("菜单出错: " + e); } };
+                i.Click += (_, __) => { try { click(); } catch (Exception e) { Store.Log("菜單出錯: " + e); } };
                 menu.Items.Add(i);
             }
-            Add("摸摸头", () => Js("handleClick('pat')"));
+            Add("摸摸頭", () => Js("handleClick('pat')"));
             Add("戳一下", () => Js("handleClick('poke')"));
-            Add("我们的小本子", () => pet.OpenNotebook(Character, Host.Bounds, Host.DpiScale, Id));   // 这只的角色的
-            // 让她先回去：交给主桌宠页面判（她这个客户端开始新的一轮活之前不再出现），页面再发 companionLeave 让她走
-            Add("让她先回去", () => pet.Js($"sendHome({Pet.Q(Id)})"));
-            // 换衣服：这个角色有别的衣服（皮肤）时列出来，原版排第一。衣服按角色记，同一个角色的几只一起换（Pet.Wear）
+            Add("我們的小本子", () => pet.OpenNotebook(Character, Host.Bounds, Host.DpiScale, Id));   // 這隻的角色的
+            // 讓她先回去：交給主桌寵頁面判（她這個客戶端開始新的一輪活之前不再出現），頁面再發 companionLeave 讓她走
+            Add("讓她先回去", () => pet.Js($"sendHome({Pet.Q(Id)})"));
+            // 換衣服：這個角色有別的衣服（皮膚）時列出來，原版排第一。衣服按角色記，同一個角色的幾隻一起換（Pet.Wear）
             if (Store.SkinChoices.TryGetValue(Character, out var skins) && skins.Count > 0)
             {
                 var ch = Character;
                 var worn = Store.Skins != null && Store.Skins.TryGetValue(ch, out var w) ? w as string ?? "" : "";
-                var outfit = new Forms.ToolStripMenuItem("换衣服");
+                var outfit = new Forms.ToolStripMenuItem("換衣服");
                 var baseName = Store.BaseOutfit.TryGetValue(ch, out var bo) && bo != null ? bo : "原版";
                 foreach (var (sid, sname) in new[] { ("", baseName) }.Concat(skins))
                 {
                     var k = sid;
                     var i = new Forms.ToolStripMenuItem(sname) { Checked = worn == k };
-                    i.Click += (_, __) => { try { pet.Wear(ch, k); } catch (Exception e) { Store.Log("菜单出错: " + e); } };
+                    i.Click += (_, __) => { try { pet.Wear(ch, k); } catch (Exception e) { Store.Log("菜單出錯: " + e); } };
                     outfit.DropDownItems.Add(i);
                 }
                 menu.Items.Add(outfit);
             }
             menu.Items.Add(new Forms.ToolStripSeparator());
-            Add("设置…", () => pet.OpenSettingsFromCompanion());
-            // 和主桌宠一样：窗口从不拿焦点，菜单收不到「失去焦点」，鼠标在菜单外面按下就自己关
+            Add("設置…", () => pet.OpenSettingsFromCompanion());
+            // 和主桌寵一樣：窗口從不拿焦點，菜單收不到「失去焦點」，鼠標在菜單外面按下就自己關
             var watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
             watch.Tick += (_, ___) => { if (Forms.Control.MouseButtons != Forms.MouseButtons.None && !MenuCovers(menu, Forms.Cursor.Position)) menu.Close(); };
             menu.Opened += (_, ___) => watch.Start();
@@ -396,13 +396,14 @@ namespace CrossPet
                 ui.BeginInvoke(new Action(menu.Dispose));
             };
             openMenu = menu;
+            Lang.Apply(menu.Items);   // 简体模式：顯示前換字
             menu.Show(Forms.Cursor.Position);
         }
 
-        // ---------------- 大小、藏起来、层级（跟着主桌宠） ----------------
+        // ---------------- 大小、藏起來、層級（跟著主桌寵） ----------------
 
-        /// <summary>和主桌宠的 ApplySizes 一样：网页按人物大小、文字大小算画布，窗口 = 画布 × 人物大小；放在哪见 Pet.Anchor。
-        /// 改人物大小时不做主桌宠那段 0.2 秒过渡，直接跳到新大小</summary>
+        /// <summary>和主桌寵的 ApplySizes 一樣：網頁按人物大小、文字大小算畫布，窗口 = 畫布 × 人物大小；放在哪見 Pet.Anchor。
+        /// 改人物大小時不做主桌寵那段 0.2 秒過渡，直接跳到新大小</summary>
         public async void ApplySizes(Pet.Anchor anchor)
         {
             if (!ready || closed || hwnd == IntPtr.Zero) return;
@@ -418,12 +419,12 @@ namespace CrossPet
                     pageW = w0; pageH = h0; pageFoot = foot;
                 }
             }
-            catch (Exception e) { Store.Log("额外桌宠：算画布失败 " + e.Message); }
+            catch (Exception e) { Store.Log("額外桌寵：算畫布失敗 " + e.Message); }
             if (closed) return;
             Native.GetWindowRect(hwnd, out var old);
             var dpi = Host.DpiScale;
             Host.Size = new System.Drawing.Size((int)Math.Round(pageW * scale * dpi), (int)Math.Round(pageH * scale * dpi));
-            if (web != null) web.ZoomFactor = scale * pet.ZoomFix;   // 网页控件自己按系统缩放画：CSS 像素 × 人物大小 × 系统缩放 = 物理像素（ZoomFix 见 Pet.CheckZoom）
+            if (web != null) web.ZoomFactor = scale * pet.ZoomFix;   // 網頁控件自己按系統縮放畫：CSS 像素 × 人物大小 × 系統縮放 = 物理像素（ZoomFix 見 Pet.CheckZoom）
             Native.GetWindowRect(hwnd, out var now);
             int w = now.Right - now.Left, h = now.Bottom - now.Top;
             double footPx = pageFoot * w / pageW;
@@ -435,7 +436,7 @@ namespace CrossPet
             if (dock != null) ApplyDock(); else SaveOrigin();
         }
 
-        /// <summary>夹进中心所在那块屏幕的工作区（和主桌宠的 Clamp 一样）</summary>
+        /// <summary>夾進中心所在那塊屏幕的工作區（和主桌寵的 Clamp 一樣）</summary>
         static (int, int) ClampToScreen(int x, int y, int w, int h)
         {
             var center = new System.Drawing.Point(x + w / 2, y + h / 2);
@@ -448,11 +449,11 @@ namespace CrossPet
 
         public void UpdatePageHidden() => Js($"setPageHidden({(pet.Concealed || pet.SessionLocked ? "true" : "false")})");
 
-        /// <summary>重新放到最顶层（主桌宠 Raise 时一起）</summary>
+        /// <summary>重新放到最頂層（主桌寵 Raise 時一起）</summary>
         public void Raise() { if (!closed && !concealedShown && Host.Topmost && hwnd != IntPtr.Zero) Native.BringToTop(hwnd); }
 
-        /// <summary>全屏隐藏、快捷键隐藏、显示层级跟着主桌宠（Pet.SyncCompanionWindows 调）：藏起来用「隐身」（不透明度 0、鼠标穿透、取消置顶），
-        /// 和主桌宠的 SetConcealed 一样不 Hide / Show</summary>
+        /// <summary>全屏隱藏、快捷鍵隱藏、顯示層級跟著主桌寵（Pet.SyncCompanionWindows 調）：藏起來用「隱身」（不透明度 0、鼠標穿透、取消置頂），
+        /// 和主桌寵的 SetConcealed 一樣不 Hide / Show</summary>
         public void SyncWithMain()
         {
             if (closed || hwnd == IntPtr.Zero) return;
@@ -473,7 +474,7 @@ namespace CrossPet
             }
         }
 
-        // ---------------- 贴边（规则同主桌宠，见 Pet.Dock.cs；跑不跑出来只看她自己的状态） ----------------
+        // ---------------- 貼邊（規則同主桌寵，見 Pet.Dock.cs；跑不跑出來只看她自己的狀態） ----------------
 
         public void Undock()
         {
@@ -517,7 +518,7 @@ namespace CrossPet
             int y = Pet.DockClampY(r.Top, h, wa);
             int edgeX = Pet.DockEdgeX(side, w, wa);
             if (dockOut) { dockTucked = false; Js("setTucked(null)"); Slide(edgeX, y); return; }
-            // 先整个滑到屏幕边缘，滑完再缩进去（同主桌宠）
+            // 先整個滑到屏幕邊緣，滑完再縮進去（同主桌寵）
             if (!dockTucked && (Math.Abs(r.Left - edgeX) > 1 || Math.Abs(r.Top - y) > 1))
             {
                 Slide(edgeX, y);
@@ -580,7 +581,7 @@ namespace CrossPet
             }
         }
 
-        /// <summary>窗口现在在哪（物理像素）；没开好返回 null</summary>
+        /// <summary>窗口現在在哪（物理像素）；沒開好返回 null</summary>
         public CompanionPlace.Rect? Frame
         {
             get

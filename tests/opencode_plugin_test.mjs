@@ -53,7 +53,7 @@ async function waitFor(check, timeout = 4000) {
     if (await check()) return
     await new Promise(resolve => setTimeout(resolve, 20))
   }
-  assert.fail("等待 OpenCode 事件转发超时")
+  assert.fail("等待 OpenCode 事件轉發超時")
 }
 
 function assertMetadataOnly(events) {
@@ -92,7 +92,7 @@ function v2Context() {
   }
 }
 
-test("V2 覆盖工作、权限、提问、压缩和完成事件", async (t) => {
+test("V2 覆蓋工作、權限、提問、壓縮和完成事件", async (t) => {
   const f = await fixture(t)
   const fake = v2Context()
   const cleanup = await plugin.setup(fake.ctx)
@@ -122,7 +122,7 @@ test("V2 覆盖工作、权限、提问、压缩和完成事件", async (t) => {
   assert.equal(JSON.stringify(events).includes("private"), false)
 })
 
-test("V2 区分工具错误、中断和会话错误", async (t) => {
+test("V2 區分工具錯誤、中斷和會話錯誤", async (t) => {
   const f = await fixture(t)
   const fake = v2Context()
   const cleanup = await plugin.setup(fake.ctx)
@@ -139,7 +139,7 @@ test("V2 区分工具错误、中断和会话错误", async (t) => {
   assert.equal(JSON.stringify(events).includes("private"), false)
 })
 
-test("V2 子会话归到父会话，模型切换只更新路由，事件 id 不重复处理", async (t) => {
+test("V2 子會話歸到父會話，模型切換隻更新路由，事件 id 不重複處理", async (t) => {
   const f = await fixture(t)
   const fake = v2Context()
   const cleanup = await plugin.setup(fake.ctx)
@@ -164,7 +164,7 @@ test("V2 子会话归到父会话，模型切换只更新路由，事件 id 不�
   assert.equal((await f.events()).length, 5)
 })
 
-test("V2 共享服务端里只处理当前项目的事件", async (t) => {
+test("V2 共享服務端裡只處理當前項目的事件", async (t) => {
   const f = await fixture(t)
   const fake = v2Context()
   fake.ctx.location = { directory: "/project/a" }
@@ -176,7 +176,7 @@ test("V2 共享服务端里只处理当前项目的事件", async (t) => {
   assert.deepEqual((await f.events()).map(x => x.event.session_id), ["mine"])
 })
 
-test("V2 服务端给几个项目各加载一份：不带 location 的事件只由认得这个会话的那份转发", async (t) => {
+test("V2 服務端給幾個項目各加載一份：不帶 location 的事件只由認得這個會話的那份轉發", async (t) => {
   const f = await fixture(t)
   const a = v2Context(), b = v2Context()
   a.ctx.location = { directory: "/project/a" }
@@ -187,7 +187,7 @@ test("V2 服务端给几个项目各加载一份：不带 location 的事件只�
 
   both({ id: "c", type: "session.created", location: { directory: "/project/a" }, data: { sessionID: "s1" } })
   both({ id: "d1", type: "session.execution.succeeded", data: { sessionID: "s1" } })
-  // 插件加载前就开着的会话：靠自己的钩子认得它
+  // 插件加載前就開著的會話：靠自己的鉤子認得它
   await b.session.prompt({ sessionID: "s2" })
   await b.session.context({ sessionID: "s2", model: { providerID: "deepseek", id: "v4" } })
   both({ id: "d2", type: "session.execution.interrupted", data: { sessionID: "s2" } })
@@ -195,14 +195,14 @@ test("V2 服务端给几个项目各加载一份：不带 location 的事件只�
 
   await waitFor(async () => (await f.events()).length >= 5)
   await new Promise(resolve => setTimeout(resolve, 100))
-  // 两份插件各自排队、各起进程写同一个文件，彼此的先后不固定：只比较各有几条
+  // 兩份插件各自排隊、各起進程寫同一個文件，彼此的先後不固定：只比較各有幾條
   const events = (await f.events()).map(x => `${x.event.hook_event_name} ${x.event.session_id}`).sort()
   assert.deepEqual(events, ["BeforeModel s2", "Interrupt s2", "SessionStart s1", "Stop s1", "UserPromptSubmit s2"])
 })
 
-// 按实测 OpenCode 2.3.2 派子任务的事件顺序：task 工具马上返回、父会话这一轮马上「完成」，
-// 子会话干完把结果送回来，父会话接着干再真正完成
-test("V2 子会话：父会话一直演派小帮手，子会话的提问、模型、工具都不报，父会话中途的完成压着", async (t) => {
+// 按實測 OpenCode 2.3.2 派子任務的事件順序：task 工具馬上返回、父會話這一輪馬上「完成」，
+// 子會話幹完把結果送回來，父會話接著幹再真正完成
+test("V2 子會話：父會話一直演派小幫手，子會話的提問、模型、工具都不報，父會話中途的完成壓著", async (t) => {
   const f = await fixture(t)
   const fake = v2Context()
   fake.ctx.location = { directory: "/project/a" }
@@ -217,7 +217,7 @@ test("V2 子会话：父会话一直演派小帮手，子会话的提问、模�
   await fake.session.context({ sessionID: "parent", model: { providerID: "deepseek", id: "v4" } })
   await fake.tool["execute.before"]({ sessionID: "parent", tool: "subagent" })
   await fake.tool["execute.after"]({ sessionID: "parent", tool: "subagent", status: "completed" })
-  // 实测：子会话的 prompt 钩子比它的 session.created 事件先到
+  // 實測：子會話的 prompt 鉤子比它的 session.created 事件先到
   await fake.session.prompt({ sessionID: "child" })
   fake.emit({ id: "c", type: "session.created", location: at, data: { sessionID: "child", parentID: "parent", model: { providerID: "deepseek", id: "v4" } } })
   await waitFor(async () => (await f.events()).length === 6)
@@ -240,7 +240,7 @@ test("V2 子会话：父会话一直演派小帮手，子会话的提问、模�
   assert.deepEqual((await names()).slice(6), ["SubagentStop parent", "Stop parent"])
 })
 
-test("V2 子会话结束后父会话没接着干：补报一次完成", async (t) => {
+test("V2 子會話結束後父會話沒接著幹：補報一次完成", async (t) => {
   const f = await fixture(t)
   const fake = v2Context()
   const cleanup = await plugin.setup(fake.ctx)
@@ -252,7 +252,7 @@ test("V2 子会话结束后父会话没接着干：补报一次完成", async (t
   assert.deepEqual((await f.events()).map(x => x.event.hook_event_name), ["SubagentStart", "SubagentStop", "Stop"])
 })
 
-test("V2 工具做完紧跟的 context 不报 BeforeModel（不然工具动作被思考盖掉），换了模型才报", async (t) => {
+test("V2 工具做完緊跟的 context 不報 BeforeModel（不然工具動作被思考蓋掉），換了模型才報", async (t) => {
   const f = await fixture(t)
   const fake = v2Context()
   const cleanup = await plugin.setup(fake.ctx)
@@ -264,7 +264,7 @@ test("V2 工具做完紧跟的 context 不报 BeforeModel（不然工具动作�
   await fake.tool["execute.after"]({ sessionID: "s", tool: "read", status: "completed" })
   await fake.session.context({ sessionID: "s", model: deepseek })
   await fake.session.context({ sessionID: "s", model: { providerID: "openai", id: "gpt-6" } })
-  // 下一轮提问：开头照样报
+  // 下一輪提問：開頭照樣報
   await fake.session.prompt({ sessionID: "s" })
   await fake.session.context({ sessionID: "s", model: { providerID: "openai", id: "gpt-6" } })
   await waitFor(async () => (await f.events()).length === 7)
@@ -276,7 +276,7 @@ test("V2 工具做完紧跟的 context 不报 BeforeModel（不然工具动作�
   assert.equal(events[4].event.model, "openai/gpt-6")
 })
 
-test("V2 提问一直等不到 context 钩子也照样转发", async (t) => {
+test("V2 提問一直等不到 context 鉤子也照樣轉發", async (t) => {
   const f = await fixture(t)
   const fake = v2Context()
   const cleanup = await plugin.setup(fake.ctx)
@@ -286,7 +286,7 @@ test("V2 提问一直等不到 context 钩子也照样转发", async (t) => {
   assert.deepEqual((await f.events()).map(x => x.event.hook_event_name), ["UserPromptSubmit"])
 })
 
-test("全局表单和关闭后的事件不转发", async (t) => {
+test("全局表單和關閉後的事件不轉發", async (t) => {
   const f = await fixture(t)
   const fake = v2Context()
   const cleanup = await plugin.setup(fake.ctx)
@@ -297,7 +297,7 @@ test("全局表单和关闭后的事件不转发", async (t) => {
   assert.deepEqual(await f.events(), [])
 })
 
-test("V2 插件到真实公共钩子的端到端链路", async (t) => {
+test("V2 插件到真實公共鉤子的端到端鏈路", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "deskpet-lite-opencode-e2e-"))
   const data = join(root, "data")
   const state = join(root, "state")

@@ -1,5 +1,5 @@
 #!/bin/sh
-# 打试验 C 的小程序：tests/windows/HostSpike/build.sh → build/HostSpike.zip（解压后双击 HostSpike.exe）
+# 打試驗 C 的小程序：tests/windows/HostSpike/build.sh → build/HostSpike.zip（解壓後雙擊 HostSpike.exe）
 set -e
 cd "$(dirname "$0")/../../.."
 DOTNET="${DOTNET:-$HOME/.dotnet/dotnet}"
@@ -13,4 +13,4 @@ cp tests/windows/HostSpike/spike.html "$OUT/"
 cp characters/claude/idle.webp "$OUT/pet.webp"
 rm -f build/HostSpike.zip
 (cd build && zip -qr HostSpike.zip HostSpike)
-echo "试验包：build/HostSpike.zip（$(du -h build/HostSpike.zip | cut -f1)）"
+echo "試驗包：build/HostSpike.zip（$(du -h build/HostSpike.zip | cut -f1)）"

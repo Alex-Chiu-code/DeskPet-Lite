@@ -1,7 +1,7 @@
-// 小本子面板的九套角色主题（皮面手账、潮汐日志、冰晶匣、星夜、狐狸掌柜的流水账、毒舌批改本、扇底春风录、月光琴谱、备忘录）和面板 HTML。
-// 定稿原型 build/notebook-preview.html；样式在 notebook-themes.css，字体在 fonts/notebook/。
-// 浏览器里是 window.NotebookThemes；Node 测试里 require 进来（只拼字符串，不碰 DOM）。
-// 规则：只画几何类插画（纹样、器物、光效），动物、人物不手画；批注 / 落款默认值在这里，character.json 的 notebook 覆盖。
+// 小本子面板的九套角色主題（皮面手賬、潮汐日誌、冰晶匣、星夜、狐狸掌櫃的流水賬、毒舌批改本、扇底春風錄、月光琴譜、備忘錄）和麵板 HTML。
+// 定稿原型 build/notebook-preview.html；樣式在 notebook-themes.css，字體在 fonts/notebook/。
+// 瀏覽器裡是 window.NotebookThemes；Node 測試裡 require 進來（只拼字符串，不碰 DOM）。
+// 規則：只畫幾何類插畫（紋樣、器物、光效），動物、人物不手畫；批註 / 落款默認值在這裡，character.json 的 notebook 覆蓋。
 ;(function (root) {
   function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
   const pt = (cx, cy, r, deg) => { const a = deg * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)] }
@@ -64,7 +64,7 @@
         </svg>`,
     },
     deepseek: {
-      icon: 'wave', notes: ['来活啦！', null, null], sign: '—— 咕噜咕噜～',
+      icon: 'wave', notes: ['來活啦！', null, null], sign: '—— 咕嚕咕嚕～',
       fg: () => {
         let sc = '', holes = ''
         for (let i = 0; i < 27; i++) { const x = i * 14 + 7; sc += `<circle cx="${x}" cy="9" r="7.5"/>`; holes += `<circle cx="${x}" cy="10" r="1.8"/>` }
@@ -116,7 +116,7 @@
         </svg>`,
     },
     gemini: {
-      icon: 'star', notes: ['冲呀！', null, '再摸摸喵'], sign: '喵～ Gemini',
+      icon: 'star', notes: ['衝呀！', null, '再摸摸喵'], sign: '喵～ Gemini',
       outer: () => {
         const ear = `<path d="M4 46C6 26 14 8 30 0c10 10 18 26 22 46z" fill="#3a2f78"/><path d="M14 42c2-14 8-26 16-32 6 8 11 20 13 32z" fill="#f2a7c9" opacity=".55"/>`
         return `<svg width="56" height="48" style="position:absolute;left:46px;top:-30px;z-index:-1">${ear}</svg><svg width="56" height="48" style="position:absolute;right:46px;top:-30px;transform:scaleX(-1);z-index:-1">${ear}</svg>`
@@ -134,7 +134,7 @@
         </svg>`,
     },
     glm: {
-      icon: 'coin', notes: ['记下来～', null, '这个值多少呢'], sign: '—— 已入账 · GLM',
+      icon: 'coin', notes: ['記下來～', null, '這個值多少呢'], sign: '—— 已入賬 · GLM',
       fg: () => `<div class="frame"></div>`,
       head: () => {
         const rods = [0, 1, 2, 3, 4, 5]
@@ -161,7 +161,7 @@
     },
     grok: {
       icon: 'slash',
-      notes: ['还行', null, '摸够没'], ring: 2, sign: '阅 · Grok',
+      notes: ['還行', null, '摸夠沒'], ring: 2, sign: '閱 · Grok',
       fg: () => `<div class="tape" style="left:-16px;top:14px;transform:rotate(-38deg)"></div><div class="tape" style="right:-18px;bottom:16px;transform:rotate(-38deg)"></div>`,
       head: () => `<svg style="position:absolute;right:-4px;top:-6px;width:118px;height:92px" viewBox="0 0 118 92">
           <defs><filter id="stamp" x="-10%" y="-10%" width="120%" height="120%">
@@ -173,13 +173,13 @@
           <g filter="url(#stamp)" transform="rotate(-12 60 48)" fill="#ef4a4a" stroke="#ef4a4a">
             <rect x="14" y="18" width="92" height="56" rx="5" fill="none" stroke-width="3"/>
             <rect x="19" y="23" width="82" height="46" rx="3" fill="none" stroke-width="1.2"/>
-            <text x="60" y="52" text-anchor="middle" font-size="25" font-weight="900" stroke="none" font-family="Kaiti SC,STKaiti,KaiTi,serif" letter-spacing="4">已阅</text>
-            <text x="60" y="64" text-anchor="middle" font-size="8.5" stroke="none" font-weight="700" letter-spacing="2">一般 · 还能更好</text>
+            <text x="60" y="52" text-anchor="middle" font-size="25" font-weight="900" stroke="none" font-family="Kaiti SC,STKaiti,KaiTi,serif" letter-spacing="4">已閱</text>
+            <text x="60" y="64" text-anchor="middle" font-size="8.5" stroke="none" font-weight="700" letter-spacing="2">一般 · 還能更好</text>
           </g>
         </svg>`,
     },
     qwen: {
-      icon: 'cloud', notes: [null, null, '有点意思呢'], sign: '一笔一笔，写漂亮些',
+      icon: 'cloud', notes: [null, null, '有點意思呢'], sign: '一筆一筆，寫漂亮些',
       fg: () => `<div class="frame"></div>`,
       bg: () => {
         const cloud = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})" fill="none" stroke="${c}" stroke-width="1.4" stroke-linecap="round"><path d="M0 10c0-6 8-8 12-4 0-8 12-10 16-2 6-4 14 0 12 6"/><path d="M8 10c-2-4 4-6 6-2"/><path d="M-4 14h48"/></g>`
@@ -216,7 +216,7 @@
       },
     },
     kimi: {
-      icon: 'moon', notes: ['前奏开始啦～', null, null], sign: '♪ 月亮上的 Kimi',
+      icon: 'moon', notes: ['前奏開始啦～', null, null], sign: '♪ 月亮上的 Kimi',
       bg: () => {
         const staff = y0 => [0, 1, 2, 3, 4].map(i => `<path d="M0 ${y0 + i * 7}C90 ${y0 + i * 7 - 10} 270 ${y0 + i * 7 + 10} 364 ${y0 + i * 7}"/>`).join('')
         return `<svg width="364" height="720" style="left:0;top:0">${starfield(26, 23).replace(/#fff/g, '#9aa6dc')}
@@ -236,7 +236,7 @@
       },
     },
     doubao: {
-      icon: 'bubble', notes: ['第一轮！开工大吉～', null, null], sign: '随时都在的 · 豆包',
+      icon: 'bubble', notes: ['第一輪！開工大吉～', null, null], sign: '隨時都在的 · 豆包',
       bg: () => {
         const dots = []
         for (let y = 18; y < 720; y += 18) for (let x = 18; x < 364; x += 18) dots.push(`<circle cx="${x}" cy="${y}" r=".9"/>`)
@@ -265,14 +265,14 @@
     return out
   }
 
-  // 封面（翻书动画用）：合着的时候看到的那一面。只画几何纹样和书名签
+  // 封面（翻書動畫用）：合著的時候看到的那一面。只畫幾何紋樣和書名籤
   const COVER = {
     claude: () => {
       const corner = `<path d="M0 0h34L0 34z" fill="url(#cbrass)"/><circle cx="10" cy="10" r="2.4" fill="#8a5a1c"/>`
       return `<svg class="cv-art" viewBox="0 0 364 600" preserveAspectRatio="none"><defs><linearGradient id="cbrass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d98a"/><stop offset=".5" stop-color="#c8963e"/><stop offset="1" stop-color="#8f6222"/></linearGradient></defs>
         <rect x="14" y="14" width="336" height="572" rx="8" fill="none" stroke="#d9a873" stroke-width="1.4" stroke-dasharray="5 4" opacity=".7"/>
         <g>${corner}</g><g transform="translate(364 0) scale(-1 1)">${corner}</g><g transform="translate(0 600) scale(1 -1)">${corner}</g><g transform="translate(364 600) scale(-1 -1)">${corner}</g></svg>
-        <div class="cv-label"><span class="cv-icon">${svg('quill')}</span><span class="cv-title">随身手册</span><span class="cv-sub">CLAUDE · NOTEBOOK</span></div>`
+        <div class="cv-label"><span class="cv-icon">${svg('quill')}</span><span class="cv-title">隨身手冊</span><span class="cv-sub">CLAUDE · NOTEBOOK</span></div>`
     },
     deepseek: () => {
       let sc = ''
@@ -281,7 +281,7 @@
         <g fill="#fff" stroke="#b9dcef" stroke-width=".8">${sc}</g><rect width="364" height="8" fill="#fff"/>
         <g fill="#2c4fa6"><path d="M174 4l-14-5v16z"/><path d="M190 4l14-5v16z"/><circle cx="182" cy="7" r="4.5"/></g>
         <g fill="none" stroke="#ffffffaa" stroke-width="1.3"><circle cx="64" cy="430" r="9"/><circle cx="84" cy="400" r="5"/><circle cx="300" cy="300" r="7"/><circle cx="286" cy="270" r="3.5"/></g></svg>
-        <div class="cv-label"><span class="cv-icon">${svg('wave')}</span><span class="cv-title">潮汐日志</span><span class="cv-sub">咕噜 · 咕噜</span></div>`
+        <div class="cv-label"><span class="cv-icon">${svg('wave')}</span><span class="cv-title">潮汐日誌</span><span class="cv-sub">咕嚕 · 咕嚕</span></div>`
     },
     gpt: () => `<svg class="cv-art" viewBox="0 0 364 600" preserveAspectRatio="xMidYMid slice">${snowflake(182, 250, 92, '#ffffff', 3, .9)}${snowflake(182, 250, 92, '#9fb9de', 1, .9)}
         ${snowflake(60, 470, 22, '#ffffff', 1.6, .7)}${snowflake(310, 90, 16, '#ffffff', 1.4, .6)}
@@ -291,16 +291,16 @@
         <path d="M206 150a40 40 0 1 0 18 60 32 32 0 0 1-18-60z" fill="#ffe6a8"/>
         <g stroke="#f4cb7f" stroke-width=".9" opacity=".6" fill="none"><path d="M70 380 110 360 150 384 134 436M110 360 102 412 134 436"/></g>
         ${[[70, 380], [110, 360], [150, 384], [134, 436], [102, 412]].map(([x, y], i) => sparkle4(x, y, .6, '#fff3d0', 'tw', i * .4)).join('')}</svg>
-        <div class="cv-label"><span class="cv-title">小心愿</span><span class="cv-sub">喵 · GEMINI</span></div>`,
+        <div class="cv-label"><span class="cv-title">小心願</span><span class="cv-sub">喵 · GEMINI</span></div>`,
     glm: () => `<svg class="cv-art" viewBox="0 0 364 600" preserveAspectRatio="none"><g stroke="#e9c37a" stroke-width="1.4" opacity=".75">${[90, 210, 330, 450].map(y => `<path d="M0 ${y}h22"/>`).join('')}</g>
         ${[90, 210, 330, 450].map(y => `<circle cx="11" cy="${y}" r="2.6" fill="#3a1410"/>`).join('')}</svg>
-        <div class="cv-label cv-vertical"><span class="cv-title">流水账</span></div>
+        <div class="cv-label cv-vertical"><span class="cv-title">流水賬</span></div>
         <svg class="cv-coin" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#e3b866" stroke="#a87a2e" stroke-width="1.5"/><circle cx="20" cy="20" r="12.5" fill="none" stroke="#a87a2e"/><rect x="15" y="15" width="10" height="10" fill="#7d1d17" stroke="#a87a2e"/></svg>`,
     grok: () => `<svg class="cv-art" viewBox="0 0 364 600" preserveAspectRatio="xMidYMid slice"><path d="M30 520q40-30 80 0t80 0 80 0" fill="none" stroke="#ef4a4a" stroke-width="2" opacity=".55"/></svg>
-        <div class="cv-label cv-tape"><span class="cv-title">批改本</span><span class="cv-sub">GROK · 别乱翻</span></div>`,
+        <div class="cv-label cv-tape"><span class="cv-title">批改本</span><span class="cv-sub">GROK · 別亂翻</span></div>`,
     qwen: () => `<svg class="cv-art" viewBox="0 0 364 600" preserveAspectRatio="none"><g stroke="#d8b25a" stroke-width="1.2" opacity=".8">${[70, 200, 330, 460].map(y => `<path d="M0 ${y}h20"/>`).join('')}</g>
         ${[70, 200, 330, 460].map(y => `<circle cx="10" cy="${y}" r="2.4" fill="#1d2552"/>`).join('')}</svg>
-        <div class="cv-label cv-vertical"><span class="cv-title">扇底春风录</span></div><div class="cv-seal">千问</div>`,
+        <div class="cv-label cv-vertical"><span class="cv-title">扇底春風錄</span></div><div class="cv-seal">千問</div>`,
     doubao: () => {
       const bubble = (x, y, w, h, tail, fill, op) => `<g transform="translate(${x} ${y})" opacity="${op}"><rect width="${w}" height="${h}" rx="${h / 2}" fill="${fill}"/><path d="M${tail} ${h - 2}l-8 14 18-12z" fill="${fill}"/></g>`
       return `<svg class="cv-art" viewBox="0 0 364 600" preserveAspectRatio="xMidYMid slice">
@@ -312,7 +312,7 @@
         <circle cx="182" cy="470" r="20" fill="none" stroke="#ffffffaa" stroke-width="2"/>
         ${sparkle4(250, 430, .9, '#ffffff', 'tw', .2)}${sparkle4(112, 520, .6, '#c8f0f3', 'tw', .9)}${sparkle4(300, 300, .5, '#ffffff', 'tw', 1.5)}
         <rect x="14" y="14" width="336" height="572" rx="14" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-dasharray="2 6" stroke-linecap="round" opacity=".7"/></svg>
-        <div class="cv-label"><span class="cv-icon">${svg('bubble')}</span><span class="cv-title">备忘录</span><span class="cv-sub">DOUBAO · 收到收到</span></div>`
+        <div class="cv-label"><span class="cv-icon">${svg('bubble')}</span><span class="cv-title">備忘錄</span><span class="cv-sub">DOUBAO · 收到收到</span></div>`
     },
     kimi: () => `<svg class="cv-art" viewBox="0 0 364 600" preserveAspectRatio="xMidYMid slice">${starfield(46, 31, 364, 600)}
         <defs><radialGradient id="cvkglow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#e6eaff" stop-opacity=".55"/><stop offset="1" stop-color="#e6eaff" stop-opacity="0"/></radialGradient></defs>
@@ -321,23 +321,23 @@
         <g fill="none" stroke="#c9d1f3" stroke-width="1.1" opacity=".75">${[0, 1, 2, 3, 4].map(i => `<path d="M0 ${470 + i * 9}C110 ${450 + i * 9} 250 ${500 + i * 9} 364 ${470 + i * 9}"/>`).join('')}</g>
         ${[[70, 476], [128, 470], [210, 486], [286, 488]].map(([x, y]) => `<g transform="translate(${x} ${y})" fill="#eef1ff"><ellipse rx="6" ry="4.4" transform="rotate(-22)"/><path d="M5.2-1.5V-26c3 5 10 6 10 15" fill="none" stroke="#eef1ff" stroke-width="2" stroke-linecap="round"/></g>`).join('')}
         <rect x="14" y="14" width="336" height="572" rx="10" fill="none" stroke="#c9d1f3" stroke-width="1" opacity=".55"/></svg>
-        <div class="cv-label"><span class="cv-icon">${svg('moon')}</span><span class="cv-title">月光琴谱</span><span class="cv-sub">KIMI · ♪</span></div>`,
+        <div class="cv-label"><span class="cv-icon">${svg('moon')}</span><span class="cv-title">月光琴譜</span><span class="cv-sub">KIMI · ♪</span></div>`,
   }
 
-  // 本子名；标题是「她的名字 + 的 + 本子名」，名字用用户在设置里改的（没改就是默认名），比如「白龙的冰晶匣」
+  // 本子名；標題是「她的名字 + 的 + 本子名」，名字用用戶在設置裡改的（沒改就是默認名），比如「白龍的冰晶匣」
   const BOOKS = {
-    claude: '随身手册', deepseek: '潮汐日志', gpt: '冰晶匣', gemini: '星光小心愿',
-    glm: '掌柜流水账', grok: '毒舌批改本', qwen: '扇底春风录', kimi: '月光琴谱', doubao: '备忘录',
+    claude: '隨身手冊', deepseek: '潮汐日誌', gpt: '冰晶匣', gemini: '星光小心願',
+    glm: '掌櫃流水賬', grok: '毒舌批改本', qwen: '扇底春風錄', kimi: '月光琴譜', doubao: '備忘錄',
   }
-  // 名字以英文字母或数字结尾时空一格（「Claude 的随身手册」），中文名紧挨着（「白龙的冰晶匣」）
+  // 名字以英文字母或數字結尾時空一格（「Claude 的隨身手冊」），中文名緊挨著（「白龍的冰晶匣」）
   const bookTitle = (name, book) => { const n = String(name || '').trim(); return n ? `${n}${/[A-Za-z0-9]$/.test(n) ? ' ' : ''}的${book}` : book }
   function themeFor(id) {
     const key = Object.prototype.hasOwnProperty.call(ART, id) ? id : 'claude'
     const a = ART[key]
     return { id: key, book: BOOKS[key], icon: a.icon, notes: a.notes || [null, null, null], sign: a.sign ?? null, cover: key, art: a }
   }
-  // character.json 的 notebook 写了就用她的；没写用打开时按数字挑好的（notebook-lines.js）；都没有用主题自带的
-  // 挑好的批注（notesPicked）里 null 是「这一档不写」，不再退回主题里的示例；没挑过（老页面、预览）才用主题的
+  // character.json 的 notebook 寫了就用她的；沒寫用打開時按數字挑好的（notebook-lines.js）；都沒有用主題自帶的
+  // 挑好的批註（notesPicked）裡 null 是「這一檔不寫」，不再退回主題裡的示例；沒挑過（老頁面、預覽）才用主題的
   const noteFor = (theme, view, i) => (view && Array.isArray(view.notes) && view.notes[i]) || (view && Array.isArray(view.notesPicked) ? view.notesPicked[i] || null : theme.notes[i] || null)
   const signFor = (theme, view) => (view && view.sign) || (view && view.signPicked) || theme.sign || null
 
@@ -347,21 +347,21 @@
   const num = n => Number(n || 0).toLocaleString('en-US')
   function hoursOrMinutes(ms) {
     const min = Math.floor((ms || 0) / 60_000)
-    return min < 60 ? `${min} 分钟` : `${Math.round(min / 60)} 小时`
+    return min < 60 ? `${min} 分鐘` : `${Math.round(min / 60)} 小時`
   }
   function duration(ms) {
     const min = Math.floor((ms || 0) / 60_000)
     if (min < 1) return '不到 1 分'
     const h = Math.floor(min / 60), m = min % 60
-    return h ? (m ? `${h} 小时 ${m} 分` : `${h} 小时`) : `${m} 分`
+    return h ? (m ? `${h} 小時 ${m} 分` : `${h} 小時`) : `${m} 分`
   }
   const MS_ICON = { days7: 'hearts', days30: 'hearts', days100: 'hearts', days365: 'hearts', round1: 'flag', round100: 'flag', round1000: 'flag',
     busy50: 'sparkle', night: 'moon', pats100: 'hearts', friend: 'star' }
 
-  // 头像：探头头像 avatar.webp 优先（和 idle 同一个文件夹），没有就用待机图
-  // 探头头像（avatar.webp）留白多、脸在下半：套一个圆框放大到脸上，Windows 100% / 125% 缩放下脸才不会只有十来个像素。
-  // 统一用原角色的头像（穿着皮肤也是，loki 定）：待机图那个文件夹换成原角色的；没有头像（自定义角色）退回待机图本身，
-  // 这时 notebook.html 给框加 .full，整张图从头顶显示
+  // 頭像：探頭頭像 avatar.webp 優先（和 idle 同一個文件夾），沒有就用待機圖
+  // 探頭頭像（avatar.webp）留白多、臉在下半：套一個圓框放大到臉上，Windows 100% / 125% 縮放下臉才不會只有十來個像素。
+  // 統一用原角色的頭像（穿著皮膚也是，loki 定）：待機圖那個文件夾換成原角色的；沒有頭像（自定義角色）退回待機圖本身，
+  // 這時 notebook.html 給框加 .full，整張圖從頭頂顯示
   function avatarImg(image, id) {
     if (!image) return '<span class="av"></span>'
     const dir = String(image).replace(/[^/]+$/, '')
@@ -369,21 +369,21 @@
     return `<span class="av"><img src="${esc(avatar)}" data-fallback="${esc(image)}" alt=""></span>`
   }
 
-  // ---- 第二页：朋友们的留言 ----
+  // ---- 第二頁：朋友們的留言 ----
   // v.page2 = { now, ownerImage, friends: [{ id, name, image, levelName, hearts, block }], cameo, chats: [{ t, lines: [{ who, name, text }] }] }
-  // 每个人的字用 .w-<她>（九个角色各自本子的字体和批注色，别的角色 .w-other）
+  // 每個人的字用 .w-<她>（九個角色各自本子的字體和批註色，別的角色 .w-other）
   const WRITERS = new Set(Object.keys(BOOKS))
   const hand = id => `w-${WRITERS.has(id) ? id : 'other'}`
   const hhmm = ms => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` }
   const sameDay = (a, b) => { const x = new Date(a), y = new Date(b); return x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate() }
   const CHATS_MAX = 5
-  // 第二页每张底下的翻页：第 i 张（0 是今天），一共 total 张。往前翻 = 更早（i + 1），往后翻 = 更新（i - 1）。
-  // 只有一张时不显示；notebook.html 按高度再拆张后用它重画
+  // 第二頁每張底下的翻頁：第 i 張（0 是今天），一共 total 張。往前翻 = 更早（i + 1），往後翻 = 更新（i - 1）。
+  // 只有一張時不顯示；notebook.html 按高度再拆張後用它重畫
   function subNav(i, total) {
     if (total <= 1) return '<div class="sub-nav"></div>'
-    return `<div class="sub-nav"><button class="sub-prev" data-sub="${i + 1}" title="往前翻"${i + 1 >= total ? ' disabled' : ''} aria-label="往前翻一页">往前翻</button>`
+    return `<div class="sub-nav"><button class="sub-prev" data-sub="${i + 1}" title="往前翻"${i + 1 >= total ? ' disabled' : ''} aria-label="往前翻一頁">往前翻</button>`
       + `<span class="sub-pos">${i + 1} / ${total}</span>`
-      + `${i > 0 ? `<button class="sub-next" data-sub="${i - 1}" title="往后翻" aria-label="往后翻一页">往后翻</button>` : '<span class="sub-gap"></span>'}</div>`
+      + `${i > 0 ? `<button class="sub-next" data-sub="${i - 1}" title="往後翻" aria-label="往後翻一頁">往後翻</button>` : '<span class="sub-gap"></span>'}</div>`
   }
 
   function friendsPage(v, t) {
@@ -391,7 +391,7 @@
     const block = (f, i) => {
       const b = f.block || { lines: [] }
       const lines = b.lines.map(l => `<div class="ln ${hand(l.who)}${l.who === owner ? ' reply' : ''}">${esc(l.text)}</div>`).join('')
-      // 合照只贴第一个（心最多的）挚友那块，本子别太长
+      // 合照只貼第一個（心最多的）摯友那塊，本子別太長
       const photo = b.photo && i === 0 ? `<div class="photo"><div class="pics">${p.ownerImage ? `<img src="${esc(p.ownerImage)}" alt="">` : ''}${f.image ? `<img src="${esc(f.image)}" alt="">` : ''}</div><div class="cap ${hand(f.id)}" title="第一次一起站在桌面上">${mdOf(b.photo.date)} · 第一次同框</div></div>` : ''
       return `<div class="msg">${avatarImg(f.image, f.id)}<div class="body"><div class="who"><b>${esc(f.name)}</b> · ${esc(f.levelName)}<span class="hearts">${hearts(f.hearts || 0)}</span></div>${photo}${lines}${b.hint ? `<div class="locked">${esc(b.hint)}</div>` : ''}</div>${b.sticker ? `<span class="sticker">${esc(b.sticker)}</span>` : ''}</div>`
     }
@@ -399,8 +399,8 @@
     const cameo = !c ? '' : c.stamp ? `<span class="stamp ${hand(c.who)}">${esc(c.stamp)}</span>` : `<div class="cameo"><span class="${hand(c.who)}">${esc(c.name || c.who)}：${esc(c.text)}</span></div>`
     const when = ms => sameDay(ms, p.now || Date.now()) ? `今天 ${hhmm(ms)}` : mdOf(ms)
     const chats = (p.chats || []).slice(0, CHATS_MAX)
-    const chatList = chats.length ? `<div class="rule">${svg(t.icon)}最近她们聊了什么</div><ul class="chats">${chats.map(ch => `<li class="chat"><span class="when">${when(ch.t)}</span>${ch.lines.map(l => `<span class="${hand(l.who)}">${esc(l.name)}：${esc(l.text)}</span>`).join('')}</li>`).join('')}</ul>` : ''
-    // 一件事一块（notebook-events.js 挑好的话）：和留言块同一个样子，聊过的那件在她的话下面小字引当时那句
+    const chatList = chats.length ? `<div class="rule">${svg(t.icon)}最近她們聊了什麼</div><ul class="chats">${chats.map(ch => `<li class="chat"><span class="when">${when(ch.t)}</span>${ch.lines.map(l => `<span class="${hand(l.who)}">${esc(l.name)}：${esc(l.text)}</span>`).join('')}</li>`).join('')}</ul>` : ''
+    // 一件事一塊（notebook-events.js 挑好的話）：和留言塊同一個樣子，聊過的那件在她的話下面小字引當時那句
     const evBlock = it => {
       const b = it.block || { lines: [] }
       const lines = b.lines.map(l => `<div class="ln ${hand(l.who)}${l.who === owner ? ' reply' : ''}">${esc(l.text)}</div>`).join('')
@@ -408,7 +408,7 @@
       return `<div class="msg ev ev-${esc(it.kind)}">${avatarImg(it.image, it.id)}<div class="body"><div class="who"><b>${esc(it.name)}</b> · ${esc(it.levelName)}<span class="hearts">${hearts(it.hearts || 0)}</span></div>${lines}${quote}</div></div>`
     }
     const today = (p.today || []).length ? `<div class="rule">${svg(t.icon)}今天的事</div>${p.today.map(evBlock).join('')}` : ''
-    // 叶：第 0 张是今天，后面一天一张（一天超过 PER_LEAF 块拆开），新的在前
+    // 葉：第 0 張是今天，後面一天一張（一天超過 PER_LEAF 塊拆開），新的在前
     const PER_LEAF = 4
     const back = []
     for (const h of p.history || []) {
@@ -420,29 +420,29 @@
     const first = `<div class="sub on" data-i="0">
       ${cameo}
       ${today}
-      ${friends.length ? friends.map(block).join('') : '<p class="empty">还没有一起站过的朋友，多叫她们出来玩吧</p>'}
+      ${friends.length ? friends.map(block).join('') : '<p class="empty">還沒有一起站過的朋友，多叫她們出來玩吧</p>'}
       ${chatList}
       ${nav(0)}
     </div>`
     const rest = back.map((l, k) => `<div class="sub" data-i="${k + 1}"><div class="sub-date ${hand(owner)}">${esc(l.title)}</div>${l.items.map(evBlock).join('')}${nav(k + 1)}</div>`).join('')
     return `<div class="sheet pg pg2">
       <button class="close" title="收起" data-action="close">×</button>
-      <div class="hd hd2"><div class="kicker">${svg(t.icon)}第 2 页</div><div class="title">朋友们的留言</div></div>
+      <div class="hd hd2"><div class="kicker">${svg(t.icon)}第 2 頁</div><div class="title">朋友們的留言</div></div>
       ${first}${rest}
       <div class="pn">— 2 —</div>
-      <button class="corner" title="翻回我们这一页" data-page="1" aria-label="翻回上一页"></button>
+      <button class="corner" title="翻回我們這一頁" data-page="1" aria-label="翻回上一頁"></button>
     </div>`
   }
 
   function panel(v, t) {
     const a = t.art
     const ring = `<svg class="ring" viewBox="0 0 100 44" preserveAspectRatio="none"><path d="M14 24C10 10 40 3 66 6s26 18 12 26-58 8-66-2c-4-6 2-12 14-16" fill="none" stroke="#ef4a4a" stroke-width="1.6" stroke-linecap="round" opacity=".9"/></svg>`
-    // 圈（Grok 的红圈）跟着批注：0 档没批注就不圈
+    // 圈（Grok 的紅圈）跟著批註：0 檔沒批註就不圈
     const stat = (i, n, u, l) => { const note = noteFor(t, v, i); return `<div class="stat">${a.ring === i && note ? ring : ''}<div class="n">${n}<small>${u}</small></div><div class="l">${l}</div>${note ? `<span class="note">${esc(note)}</span>` : ''}</div>` }
-    const meta = v.firstMet ? `认识第 <b>${num(v.daysKnown)}</b> 天 · ${mdOf(v.firstMet)}初见` : '还没一起干过活呢'
-    const headText = `<div class="kicker">${svg(a.icon)}我们的小本子</div><div class="title">${esc(bookTitle(v.name, t.book))}</div><div class="meta">${meta}</div>`
+    const meta = v.firstMet ? `認識第 <b>${num(v.daysKnown)}</b> 天 · ${mdOf(v.firstMet)}初見` : '還沒一起幹過活呢'
+    const headText = `<div class="kicker">${svg(a.icon)}我們的小本子</div><div class="title">${esc(bookTitle(v.name, t.book))}</div><div class="meta">${meta}</div>`
     const head = t.id === 'qwen'
-      ? `<div class="hd">${a.head()}${headText}<div class="seal">千问</div></div>`
+      ? `<div class="hd">${a.head()}${headText}<div class="seal">千問</div></div>`
       : `<div class="hd">${a.head ? a.head() : ''}${headText}</div>`
     const work = hoursOrMinutes(v.workMs).split(' ')
     const f = v.friend
@@ -451,8 +451,8 @@
     const list = (v.milestones || []).slice(0, 4)
     const ms = list.length
       ? `<ul class="ms">${list.map((m, i) => `<li${i === 0 ? ' class="new"' : ''}><span class="badge">${svg(MS_ICON[m.id] || 'sparkle')}</span><span class="t">${esc(m.label)}</span><span class="date">${md(m.date)}</span></li>`).join('')}</ul>`
-      : `<p class="empty">还没有小成就，一起加油吧</p>`
-    // 「认识你之前干了几轮」「含补算的部分」两行不显示（loki 定）；before、backfilled 照旧记着
+      : `<p class="empty">還沒有小成就，一起加油吧</p>`
+    // 「認識你之前幹了幾輪」「含補算的部分」兩行不顯示（loki 定）；before、backfilled 照舊記著
     const sign = signFor(t, v)
     return `<div class="wrap">${a.outer ? a.outer() : ''}<section class="nb t-${t.id}">
     <div class="bg">${a.bg ? a.bg() : ''}</div>
@@ -460,22 +460,22 @@
     <div class="sheet pg pg1">
       <button class="close" title="收起" data-action="close">×</button>
       ${head}
-      <div class="stats">${stat(0, num(v.rounds), '轮', '一起干的活')}${stat(1, work[0], work[1], '干活时长')}${stat(2, num(v.pats), '次', '摸头')}</div>
+      <div class="stats">${stat(0, num(v.rounds), '輪', '一起幹的活')}${stat(1, work[0], work[1], '幹活時長')}${stat(2, num(v.pats), '次', '摸頭')}</div>
       <dl>
-        <dt>最忙的一天</dt><dd>${v.busiest ? `${md(v.busiest.date)} <span class="dim">· ${num(v.busiest.rounds)} 轮</span>` : '<span class="dim">—</span>'}</dd>
-        <dt>最长的一次</dt><dd>${v.longestMs ? duration(v.longestMs) : '<span class="dim">—</span>'}</dd>
+        <dt>最忙的一天</dt><dd>${v.busiest ? `${md(v.busiest.date)} <span class="dim">· ${num(v.busiest.rounds)} 輪</span>` : '<span class="dim">—</span>'}</dd>
+        <dt>最長的一次</dt><dd>${v.longestMs ? duration(v.longestMs) : '<span class="dim">—</span>'}</dd>
         <dt>在桌面上</dt><dd>${hoursOrMinutes(v.minutes * 60_000)}</dd>
-        <dt>戳 / 惹她生气</dt><dd>${num(v.pokes)} <span class="dim">/</span> ${num(v.angry)} 次</dd>
+        <dt>戳 / 惹她生氣</dt><dd>${num(v.pokes)} <span class="dim">/</span> ${num(v.angry)} 次</dd>
       </dl>
       ${friend}
       <div class="rule">${svg('sparkle')}小成就</div>
       ${ms}
-      <div class="foot">和大家一起 <b>${num(v.total && v.total.days)}</b> 天 · 一共 <b>${num(v.total && v.total.rounds)}</b> 轮</div>${sign ? `<span class="sign">${esc(sign)}</span>` : ''}
-      <button class="corner" title="翻到朋友们的留言" data-page="2" aria-label="翻到下一页"></button>
+      <div class="foot">和大家一起 <b>${num(v.total && v.total.days)}</b> 天 · 一共 <b>${num(v.total && v.total.rounds)}</b> 輪</div>${sign ? `<span class="sign">${esc(sign)}</span>` : ''}
+      <button class="corner" title="翻到朋友們的留言" data-page="2" aria-label="翻到下一頁"></button>
     </div>
     ${friendsPage(v, t)}
     </div>
-    <div class="tabs"><button class="tab t1" data-page="1">我们</button><button class="tab t2" data-page="2">朋友</button></div>
+    <div class="tabs"><button class="tab t1" data-page="1">我們</button><button class="tab t2" data-page="2">朋友</button></div>
     <div class="flip" aria-hidden="true"><div class="leaf"></div></div>
     <div class="fg">${a.fg ? a.fg() : ''}</div>
     <div class="turn" aria-hidden="true"><div class="leaf l2"></div><div class="leaf l1"></div><div class="cover c-${t.cover}">${COVER[t.cover]()}</div></div>

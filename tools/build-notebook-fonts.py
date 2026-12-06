@@ -13,7 +13,7 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SRC = pathlib.Path.home() / ".cache" / "crosspet-fonts"
+SRC = pathlib.Path.home() / ".cache" / "deskpet-lite-fonts"
 OUT = ROOT / "app" / "web" / "fonts" / "notebook"
 
 # 输出名, 源文件, 下载地址（都是 SIL Open Font License 1.1）
@@ -28,6 +28,20 @@ FONTS = [
     ("long-cang", "LongCang-Regular.ttf", "https://github.com/google/fonts/tree/main/ofl/longcang"),
     ("zhi-mang-xing", "ZhiMangXing-Regular.ttf", "https://github.com/google/fonts/tree/main/ofl/zhimangxing"),
     ("xiaolai", "Xiaolai-Regular.ttf", "https://github.com/lxgw/kose-font/releases (Xiaolai-Regular.ttf)"),
+]
+
+# DeskPet-Lite：繁體（預設）用的字型。上面那組是简体模式用的原字型（子集照舊用简体文字做）。
+# 全部改名成 Notebook … TC：其中內海字體、辰宇落雁體聲明了保留字體名，OFL 不許修改版沿用；乾脆每套都改名，一致又安全。
+# 輸出名, 源文件, 下載地址, 改名後的字族名, 可變字型要固定的粗細（None = 不是可變字型）
+FONTS_TC = [
+    ("notebook-kai-tc", "LXGWWenKaiTC-Regular.ttf", "https://github.com/google/fonts/tree/main/ofl/lxgwwenkaitc", "Notebook Kai TC", None),        # Claude
+    ("notebook-round-tc", "Huninn-Regular.ttf", "https://github.com/google/fonts/tree/main/ofl/huninn", "Notebook Round TC", None),             # DeepSeek、豆包（jf open 粉圓）
+    ("notebook-sung-tc", "ChironSungHK[wght].ttf", "https://github.com/google/fonts/tree/main/ofl/chironsunghk", "Notebook Sung TC", 400),      # GPT（昭源宋體）
+    ("notebook-goround-tc", "ChironGoRoundTC[wght].ttf", "https://github.com/google/fonts/tree/main/ofl/chirongoroundtc", "Notebook GoRound TC", 900),  # Gemini（昭源甜圓 粗）
+    ("notebook-xiaolai-tc", "Xiaolai-Regular.ttf", "https://github.com/lxgw/kose-font/releases (Xiaolai-Regular.ttf，完整版含繁體)", "Notebook Xiaolai TC", None),  # Kimi
+    ("notebook-hand-tc", "NaikaiFont-Regular.ttf", "https://github.com/max32002/naikaifont (tw/NaikaiFont-Regular.ttf)", "Notebook Hand TC", None),  # GLM（內海字體）
+    ("notebook-jason-tc", "JasonHandwriting1.ttf", "https://github.com/jasonhandwriting/JasonHandwriting", "Notebook Jason TC", None),         # Grok（清松手寫體 1）
+    ("notebook-luoyan-tc", "ChenYuluoyan-2.0-Thin.ttf", "https://github.com/Chenyu-otf/chenyuluoyan_thin/releases", "Notebook Luoyan TC", None),  # 千問（辰宇落雁體）
 ]
 
 
@@ -47,7 +61,64 @@ def wanted_text() -> str:
     return "".join(parts)
 
 
+def t2s_map() -> dict:
+    """简体模式的對照表（app/web/lang-t2s.js）：程式裡的文字現在是繁體，简体字型的子集要用轉回简体的文字做"""
+    text = (ROOT / "app" / "web" / "lang-t2s.js").read_text(encoding="utf-8")
+    return json.loads(text[text.index("{"):text.rindex("}") + 1])
+
+
+def rename(font, family: str) -> None:
+    for rec in list(font["name"].names):
+        if rec.nameID in (1, 16):
+            rec.string = family
+        elif rec.nameID in (4,):
+            rec.string = family + " Regular"
+        elif rec.nameID in (3, 6):
+            rec.string = family.replace(" ", "") + "-Regular"
+        elif rec.nameID == 17:
+            rec.string = "Regular"
+
+
+def build_tc() -> int:
+    """繁體字型：python tools/build-notebook-fonts.py --tc"""
+    missing = [(f, url) for _, f, url, _, _ in FONTS_TC if not (SRC / f).exists()]
+    if missing:
+        print(f"缺源字型，放進 {SRC}/ 後重跑：")
+        for f, url in missing:
+            print(f"  {f}  ← {url}")
+        return 1
+    from fontTools import subset
+    from fontTools.ttLib import TTFont
+    from fontTools.varLib import instancer
+
+    chars = "".join(sorted({ch for ch in wanted_text() if ord(ch) >= 0x20}))
+    OUT.mkdir(parents=True, exist_ok=True)
+    total = 0
+    for out, src, _, family, weight in FONTS_TC:
+        opts = subset.Options()
+        opts.flavor = "woff2"
+        opts.layout_features = ["*"]
+        opts.name_IDs = ["*"]
+        opts.notdef_outline = True
+        font = TTFont(str(SRC / src))
+        if weight is not None:   # 可變字型：固定成一個粗細，檔案小很多，CSS 也不用另外指定
+            font = instancer.instantiateVariableFont(font, {"wght": weight})
+        s = subset.Subsetter(opts)
+        s.populate(text=chars)
+        s.subset(font)
+        rename(font, family)
+        dest = OUT / f"{out}.woff2"
+        font.flavor = "woff2"
+        font.save(str(dest))
+        total += dest.stat().st_size
+        print(f"{dest.relative_to(ROOT)}  {dest.stat().st_size // 1024} KB")
+    print(f"{len(chars)} 個字，一共 {total // 1024} KB")
+    return 0
+
+
 def main() -> int:
+    if "--tc" in sys.argv[1:]:
+        return build_tc()
     missing = [(f, url) for _, f, url in FONTS if not (SRC / f).exists()]
     if missing:
         print(f"缺源字体，放进 {SRC}/ 后重跑：")
@@ -56,7 +127,8 @@ def main() -> int:
         return 1
     from fontTools import subset
 
-    text = wanted_text()
+    m = t2s_map()
+    text = "".join(m.get(ch, ch) for ch in wanted_text())   # 简体模式顯示的是轉回简体的字
     chars = sorted({ch for ch in text if ord(ch) >= 0x20})
     OUT.mkdir(parents=True, exist_ok=True)
     total = 0
@@ -71,16 +143,7 @@ def main() -> int:
         s.populate(text="".join(chars))
         s.subset(font)
         if out in RENAME:
-            family = RENAME[out]
-            for rec in list(font["name"].names):
-                if rec.nameID in (1, 16):
-                    rec.string = family
-                elif rec.nameID in (4,):
-                    rec.string = family + " Regular"
-                elif rec.nameID in (3, 6):
-                    rec.string = family.replace(" ", "") + "-Regular"
-                elif rec.nameID == 17:
-                    rec.string = "Regular"
+            rename(font, RENAME[out])
         dest = OUT / f"{out}.woff2"
         subset.save_font(font, str(dest), opts)
         total += dest.stat().st_size

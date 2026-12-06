@@ -1,5 +1,5 @@
-// 小本子第二页的「事」：发生了才记，每本本子留最近 60 个有事的日子（notebook-diary.js）
-// 设计：docs/superpowers/specs/2026-11-16-notebook-diary-design.md
+// 小本子第二頁的「事」：發生了才記，每本本子留最近 60 個有事的日子（notebook-diary.js）
+// 設計：docs/superpowers/specs/2026-11-16-notebook-diary-design.md
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const D = require('../app/web/notebook-diary.js')
@@ -10,7 +10,7 @@ const NOW = at(11, 16)
 const ymd = ms => { const x = new Date(ms); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}` }
 const TODAY = ymd(NOW), YESTERDAY = ymd(NOW - DAY)
 const ALL = ['claude', 'deepseek', 'gemini', 'glm', 'gpt', 'grok', 'qwen', 'kimi']
-const P = { 0: 1, 1: 20, 2: 120, 3: 400 }   // 各关系够得上的分数（friendship.js：1 / 4 / 8 颗心）
+const P = { 0: 1, 1: 20, 2: 120, 3: 400 }   // 各關係夠得上的分數（friendship.js：1 / 4 / 8 顆心）
 const key = (a, b) => (a < b ? `${a}+${b}` : `${b}+${a}`)
 const ev = (s, kind) => (s.events || []).filter(e => e.kind === kind)
 const base = more => ({ v: 1, installedAt: 0, liveSince: 0, chars: {}, ...more })
@@ -68,10 +68,10 @@ test('anniv_on_exact_days', () => {
   const mk = (days, lv = 1) => tick(base({ pairs: { [k]: { first: NOW - days * DAY, minutes: 500, lv } } }), { friendship: { [k]: { points: P[lv] } } })
   for (const n of [7, 30, 100, 200, 365, 400]) {
     const a = ev(mk(n), 'anniv')
-    assert.equal(a.length, 2, `${n} 天该记`); assert.equal(a[0].n, n)
+    assert.equal(a.length, 2, `${n} 天該記`); assert.equal(a[0].n, n)
   }
-  for (const n of [29, 366, 450]) assert.equal(ev(mk(n), 'anniv').length, 0, `${n} 天不该记`)
-  assert.equal(ev(mk(30, 0), 'anniv').length, 0, '刚见面不记')
+  for (const n of [29, 366, 450]) assert.equal(ev(mk(n), 'anniv').length, 0, `${n} 天不該記`)
+  assert.equal(ev(mk(30, 0), 'anniv').length, 0, '剛見面不記')
 })
 
 test('fest_multi_day_records_once', () => {
@@ -130,7 +130,7 @@ test('merge_events_dedupes', () => {
   assert.deepEqual(D.eventsOn({ events: m }, 'claude', TODAY).map(e => e.kind), ['chat'])
 })
 
-test('levelup_gift_flag：越级升到 2 以上记 gift，2 升 3 不记', () => {
+test('levelup_gift_flag：越級升到 2 以上記 gift，2 升 3 不記', () => {
   const k = key('claude', 'gpt')
   const jump = tick(base({ pairs: { [k]: { first: NOW - 3 * DAY, minutes: 50, lv: 1 } } }), { friendship: { [k]: { points: P[3] } } })
   assert.ok(ev(jump, 'levelup').length === 2 && ev(jump, 'levelup').every(e => e.n === 3 && e.gift === true))

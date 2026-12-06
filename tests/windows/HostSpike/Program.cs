@@ -16,11 +16,11 @@ using WpfMedia = System.Windows.Media;
 
 namespace HostSpike
 {
-    // 试验 C：同一台电脑、同一套测量，比三种放网页的办法
-    //   V0 现在的做法：WPF 透明窗口（AllowsTransparency）+ WebView2CompositionControl（把网页画面截下来贴进 WPF）
-    //   V1 普通窗口去掉重定向画布（WS_EX_NOREDIRECTIONBITMAP）+ 普通 WebView2（子窗口，系统 DWM 直接合成）
-    //   V2 V1 再加 WS_EX_LAYERED（SetLayeredWindowAttributes 255）：WS_EX_TRANSPARENT 一般要配它鼠标才穿得过去
-    // 每种都看：开窗口时界面线程停多久、透明对不对（边缘有没有黑边白边）、鼠标能不能只在人物身上点到、拖动、清晰度
+    // 試驗 C：同一臺電腦、同一套測量，比三种放網頁的辦法
+    //   V0 現在的做法：WPF 透明窗口（AllowsTransparency）+ WebView2CompositionControl（把網頁畫面截下來貼進 WPF）
+    //   V1 普通窗口去掉重定向畫布（WS_EX_NOREDIRECTIONBITMAP）+ 普通 WebView2（子窗口，系統 DWM 直接合成）
+    //   V2 V1 再加 WS_EX_LAYERED（SetLayeredWindowAttributes 255）：WS_EX_TRANSPARENT 一般要配它鼠標才穿得過去
+    // 每種都看：開窗口時界面線程停多久、透明對不對（邊緣有沒有黑邊白邊）、鼠標能不能只在人物身上點到、拖動、清晰度
     static class Program
     {
         [STAThread]
@@ -47,7 +47,7 @@ namespace HostSpike
         [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
     }
 
-    /// <summary>界面线程停顿：16ms 一跳的计时器，两跳之间隔太久就是界面线程被占住了（所有窗口一起冻住）</summary>
+    /// <summary>界面線程停頓：16ms 一跳的計時器，兩跳之間隔太久就是界面線程被佔住了（所有窗口一起凍住）</summary>
     static class Probe
     {
         static readonly Stopwatch clock = Stopwatch.StartNew();
@@ -64,7 +64,7 @@ namespace HostSpike
             t.Tick += (_, __) =>
             {
                 var now = Now; var gap = now - last; last = now;
-                if (gap > 60) { gaps.Add((now, gap)); Mark($"界面线程停了 {gap}ms"); }
+                if (gap > 60) { gaps.Add((now, gap)); Mark($"界面線程停了 {gap}ms"); }
             };
             t.Start();
         }
@@ -76,7 +76,7 @@ namespace HostSpike
             Sink?.Invoke(line);
         }
 
-        /// <summary>[from, to] 这段时间里的停顿：几次、最长、合计（每次减掉正常的一跳 16ms）</summary>
+        /// <summary>[from, to] 這段時間裡的停頓：幾次、最長、合計（每次減掉正常的一跳 16ms）</summary>
         public static (int count, long max, long sum) Stalls(long from, long to)
         {
             var g = gaps.Where(x => x.at >= from && x.at - x.gap <= to).ToList();
@@ -100,7 +100,7 @@ namespace HostSpike
         }
 
         static readonly Regex HitRx = new Regex(@"""hit"":\[([-\d.eE]+),([-\d.eE]+),([-\d.eE]+),([-\d.eE]+)\],""dpr"":([-\d.eE]+)");
-        /// <summary>页面报来的能点那块（CSS 像素）和 devicePixelRatio</summary>
+        /// <summary>頁面報來的能點那塊（CSS 像素）和 devicePixelRatio</summary>
         public static bool ParseHit(string json, out RectangleF r, out double dpr)
         {
             r = default; dpr = 1;
@@ -113,7 +113,7 @@ namespace HostSpike
         }
     }
 
-    // ---------------- V0：现在的做法 ----------------
+    // ---------------- V0：現在的做法 ----------------
     sealed class WpfPet : IPet
     {
         readonly Wpf.Window w;
@@ -156,7 +156,7 @@ namespace HostSpike
             };
             w.Loaded += async (_, __) => await Init();
             w.Show();
-            Probe.Mark($"{name} 构造+Show 用了 {Probe.Now - t0}ms");
+            Probe.Mark($"{name} 構造+Show 用了 {Probe.Now - t0}ms");
         }
 
         async Task Init()
@@ -171,14 +171,14 @@ namespace HostSpike
                 if (!Page.ParseHit(a.WebMessageAsJson, out var r, out double _)) return;
                 WpfControls.Canvas.SetLeft(hitBox, r.X); WpfControls.Canvas.SetTop(hitBox, r.Y); hitBox.Width = r.Width; hitBox.Height = r.Height;
             };
-            core.NavigationCompleted += (_, __) => Probe.Mark($"{name} 网页加载完（距开始 {Probe.Now - t0}ms）");
+            core.NavigationCompleted += (_, __) => Probe.Mark($"{name} 網頁加載完（距開始 {Probe.Now - t0}ms）");
             core.Navigate(Page.Url);
         }
 
         public void Close() { try { web.Dispose(); } catch { } w.Close(); }
     }
 
-    // ---------------- V1 / V2：系统直接合成 ----------------
+    // ---------------- V1 / V2：系統直接合成 ----------------
     sealed class FormPet : Form, IPet
     {
         readonly bool layered;
@@ -202,7 +202,7 @@ namespace HostSpike
             passTimer.Tick += (_, __) => UpdatePassThrough();
             Load += async (_, __) => await Init();
             Show();
-            Probe.Mark($"{name} 构造+Show 用了 {Probe.Now - t0}ms");
+            Probe.Mark($"{name} 構造+Show 用了 {Probe.Now - t0}ms");
         }
 
         protected override bool ShowWithoutActivation => true;
@@ -221,7 +221,7 @@ namespace HostSpike
             base.OnHandleCreated(e);
             if (layered) Native.SetLayeredWindowAttributes(Handle, 0, 255, 2 /* LWA_ALPHA */);
         }
-        protected override void OnPaintBackground(PaintEventArgs e) { }   // 没有重定向画布，画了也看不见；不画省事
+        protected override void OnPaintBackground(PaintEventArgs e) { }   // 沒有重定向畫布，畫了也看不見；不畫省事
 
         async Task Init()
         {
@@ -236,12 +236,12 @@ namespace HostSpike
                 if (json.Contains("\"drag\"")) { Native.ReleaseCapture(); Native.SendMessage(Handle, 0xA1 /* WM_NCLBUTTONDOWN */, (IntPtr)2 /* HTCAPTION */, IntPtr.Zero); return; }
                 if (Page.ParseHit(json, out var r, out var d)) { hitCss = r; dpr = d; hasHit = true; }
             };
-            core.NavigationCompleted += (_, __) => Probe.Mark($"{name} 网页加载完（距开始 {Probe.Now - t1}ms）");
+            core.NavigationCompleted += (_, __) => Probe.Mark($"{name} 網頁加載完（距開始 {Probe.Now - t1}ms）");
             core.Navigate(Page.Url);
             passTimer.Start();
         }
 
-        /// <summary>鼠标在人物 / 气泡上：去掉 WS_EX_TRANSPARENT 让她接鼠标；别处加上，鼠标穿到后面的窗口。按着左键（拖动中）不改</summary>
+        /// <summary>鼠標在人物 / 氣泡上：去掉 WS_EX_TRANSPARENT 讓她接鼠標；別處加上，鼠標穿到後面的窗口。按著左鍵（拖動中）不改</summary>
         void UpdatePassThrough()
         {
             if (!hasHit || IsDisposed) return;
@@ -258,7 +258,7 @@ namespace HostSpike
         public new void Close()
         {
             passTimer.Stop();
-            Probe.Mark($"{name} 关掉（鼠标穿透切换了 {Toggles} 次）");
+            Probe.Mark($"{name} 關掉（鼠標穿透切換了 {Toggles} 次）");
             try { web.Dispose(); } catch { }
             base.Close();
         }
@@ -267,9 +267,9 @@ namespace HostSpike
     // ---------------- 控制窗口 ----------------
     sealed class ControlForm : Form
     {
-        readonly RadioButton v0 = new RadioButton { Text = "V0 现在的做法（WPF + 截图贴图）", AutoSize = true, Checked = true };
-        readonly RadioButton v1 = new RadioButton { Text = "V1 系统直接合成", AutoSize = true };
-        readonly RadioButton v2 = new RadioButton { Text = "V2 系统直接合成 + 分层窗口", AutoSize = true };
+        readonly RadioButton v0 = new RadioButton { Text = "V0 現在的做法（WPF + 截圖貼圖）", AutoSize = true, Checked = true };
+        readonly RadioButton v1 = new RadioButton { Text = "V1 系統直接合成", AutoSize = true };
+        readonly RadioButton v2 = new RadioButton { Text = "V2 系統直接合成 + 分層窗口", AutoSize = true };
         readonly TextBox log = new TextBox { Multiline = true, ScrollBars = ScrollBars.Vertical, ReadOnly = true, Dock = DockStyle.Fill, Font = new Font("Consolas", 9) };
         readonly TextBox summary = new TextBox { Multiline = true, ReadOnly = true, Dock = DockStyle.Top, Height = 150, Font = new Font("Microsoft YaHei", 10) };
         readonly List<IPet> pets = new List<IPet>();
@@ -277,17 +277,17 @@ namespace HostSpike
 
         public ControlForm()
         {
-            Text = "DeskPet-Lite 试验 C · 开窗口卡不卡";
+            Text = "DeskPet-Lite 試驗 C · 開窗口卡不卡";
             Width = 760; Height = 640;
             StartPosition = FormStartPosition.Manual; Location = new Point(40, 40);
             var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 90, AutoSize = true, Padding = new Padding(6) };
             top.Controls.AddRange(new Control[] { v0, v1, v2 });
             void Btn(string text, Action a) { var b = new Button { Text = text, AutoSize = true }; b.Click += (_, __) => a(); top.Controls.Add(b); }
-            Btn("开 1 只", () => Open(1, 0));
-            Btn("一秒一只开 6 只", () => Open(6, 1000));
-            Btn("一起开 6 只", () => Open(6, 0));
-            Btn("全部关掉", CloseAll);
-            Btn("保存日志", Save);
+            Btn("開 1 只", () => Open(1, 0));
+            Btn("一秒一隻開 6 只", () => Open(6, 1000));
+            Btn("一起開 6 只", () => Open(6, 0));
+            Btn("全部關掉", CloseAll);
+            Btn("保存日誌", Save);
             Controls.Add(log);
             Controls.Add(summary);
             Controls.Add(top);
@@ -297,8 +297,8 @@ namespace HostSpike
                 Probe.Start();
                 var dir = Path.Combine(Path.GetTempPath(), "DeskPetLiteHostSpike");
                 Page.Env = await CoreWebView2Environment.CreateAsync(null, dir);
-                Probe.Mark($"WebView2 {Page.Env.BrowserVersionString} 准备好了；屏幕缩放 {DeviceDpi * 100 / 96}%");
-                summary.AppendText($"屏幕缩放 {DeviceDpi * 100 / 96}%，WebView2 {Page.Env.BrowserVersionString}\r\n");
+                Probe.Mark($"WebView2 {Page.Env.BrowserVersionString} 準備好了；屏幕縮放 {DeviceDpi * 100 / 96}%");
+                summary.AppendText($"屏幕縮放 {DeviceDpi * 100 / 96}%，WebView2 {Page.Env.BrowserVersionString}\r\n");
             };
         }
 
@@ -309,7 +309,7 @@ namespace HostSpike
             if (Page.Env == null) return;
             var mode = Mode;
             var t0 = Probe.Now;
-            Probe.Mark($"---- {mode} 开 {count} 只（间隔 {stepMs}ms）----");
+            Probe.Mark($"---- {mode} 開 {count} 只（間隔 {stepMs}ms）----");
             var wa = Screen.PrimaryScreen.WorkingArea;
             var scale = DeviceDpi / 96f;
             for (int i = 0; i < count; i++)
@@ -332,9 +332,9 @@ namespace HostSpike
             {
                 done.Stop(); done.Dispose();
                 var (n, max, sum) = Probe.Stalls(t0, t0 + span);
-                var line = $"{mode} 开 {count} 只{(stepMs > 0 ? "（一秒一只）" : count > 1 ? "（一起）" : "")}：停了 {n} 次，最长 {max}ms，合计 {sum}ms";
+                var line = $"{mode} 開 {count} 只{(stepMs > 0 ? "（一秒一隻）" : count > 1 ? "（一起）" : "")}：停了 {n} 次，最長 {max}ms，合計 {sum}ms";
                 summary.AppendText(line + "\r\n");
-                Probe.Mark("结果：" + line);
+                Probe.Mark("結果：" + line);
             };
             done.Start();
         }
@@ -343,13 +343,13 @@ namespace HostSpike
         {
             foreach (var p in pets) try { p.Close(); } catch { }
             pets.Clear();
-            Probe.Mark("---- 全部关掉 ----");
+            Probe.Mark("---- 全部關掉 ----");
         }
 
         void Save()
         {
             var text = summary.Text + "\r\n" + string.Join("\r\n", Probe.Lines);
-            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "DeskPet-Lite试验C-日志.txt");
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "DeskPet-Lite試驗C-日誌.txt");
             File.WriteAllText(path, text, new System.Text.UTF8Encoding(true));
             MessageBox.Show(this, "存到了 " + path);
         }

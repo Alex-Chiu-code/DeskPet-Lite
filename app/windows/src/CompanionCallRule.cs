@@ -1,8 +1,8 @@
 namespace CrossPet
 {
-    /// <summary>主桌宠页面让某只额外的桌宠做的事（companionCall 的 fn）：额度庆祝（celebrate）、每对台词里她那句（chat）、
-    /// 集合时答到（answerRoll）、送礼那一幕（miniGift）；别的不认。
-    /// 要和页面（app/web/index.html 里 toShell({ companionCall: … }) 的那几处，送礼在 playGift）、macOS（App+Companions.swift 的 companionCall）对齐：页面新加一种，这里和 macOS 都要加</summary>
+    /// <summary>主桌寵頁面讓某隻額外的桌寵做的事（companionCall 的 fn）：額度慶祝（celebrate）、每對臺詞裡她那句（chat）、
+    /// 集合時答到（answerRoll）、送禮那一幕（miniGift）；別的不認。
+    /// 要和頁面（app/web/index.html 裡 toShell({ companionCall: … }) 的那幾處，送禮在 playGift）、macOS（App+Companions.swift 的 companionCall）對齊：頁面新加一種，這裡和 macOS 都要加</summary>
     static class CompanionCallRule
     {
         static readonly string[] Fns = { "celebrate", "chat", "answerRoll", "miniGift" };

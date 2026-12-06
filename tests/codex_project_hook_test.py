@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""ChatGPT 桌面版的本地项目（CODEX_HOME/.chatgpt-projects/<项目>）里的事件照常演；
-Codex 自己在后台整理记忆（CODEX_HOME/memories）的照旧不管（#38，思路来自 @longqiyun020506-dot）。"""
+"""ChatGPT 桌面版的本地項目（CODEX_HOME/.chatgpt-projects/<項目>）裡的事件照常演；
+Codex 自己在後臺整理記憶（CODEX_HOME/memories）的照舊不管（#38，思路來自 @longqiyun020506-dot）。"""
 import json
 import os
 import subprocess
@@ -36,7 +36,7 @@ class CodexProjectHookTests(unittest.TestCase):
             state_file.unlink()
             fire(memory)
             self.assertFalse(state_file.exists())
-            fire(codex_home / ".chatgpt-projects")   # 项目文件夹本身（不在某个项目里）也不管
+            fire(codex_home / ".chatgpt-projects")   # 項目文件夾本身（不在某個項目裡）也不管
             self.assertFalse(state_file.exists())
 
 

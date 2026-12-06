@@ -1,10 +1,10 @@
-// 小本子补算：外壳从各 AI 程序的本机记录里抽出精简事件（只有时间和模型名，没有内容），这里拼成「轮」记进小本子。
-// 精简事件（毫秒）：{ t, k: 'p' } 你发了一句；{ t, k: 'a', m } 她回了一句；{ t, k: 'r', m, end } 一整轮（Codex 直接给）。
-// 只补装 DeskPet-Lite 之后、新版开始记（store.liveSince）之前的；装之前的只进 before。新版第一次启动时在后台算一次。
+// 小本子補算：外殼從各 AI 程序的本機記錄裡抽出精簡事件（只有時間和模型名，沒有內容），這裡拼成「輪」記進小本子。
+// 精簡事件（毫秒）：{ t, k: 'p' } 你發了一句；{ t, k: 'a', m } 她回了一句；{ t, k: 'r', m, end } 一整輪（Codex 直接給）。
+// 只補裝 DeskPet-Lite 之後、新版開始記（store.liveSince）之前的；裝之前的只進 before。新版第一次啟動時在後臺算一次。
 ;(function (root) {
   const Notebook = root.Notebook || (typeof require === 'function' ? require('./notebook.js') : null)
 
-  // 模型名 → 角色：逐条照搬 integrations/deskpet-lite-hook.py 的 character_for_model（同顺序、同关键字），改这里也要改钩子
+  // 模型名 → 角色：逐條照搬 integrations/deskpet-lite-hook.py 的 character_for_model（同順序、同關鍵字），改這裡也要改鉤子
   function characterForModel(model) {
     const m = String(model || '').toLowerCase()
     if (!m) return null
@@ -20,7 +20,7 @@
     return null
   }
 
-  // 认不出模型（或对应的角色没装）时由程序自己的角色来演，同钩子的 SELF_HOSTS
+  // 認不出模型（或對應的角色沒裝）時由程序自己的角色來演，同鉤子的 SELF_HOSTS
   const SOURCE_CHARACTER = { 'claude-code': 'claude', codex: 'gpt' }
   function pick(source, model, installed) {
     const ch = characterForModel(model)
@@ -46,7 +46,7 @@
       .map(e => ({ ch: pick('codex', e.m, installed), start: e.t, end: e.end }))
   }
 
-  // files: [{ source: 'claude-code' | 'codex', events }]；installed：装了的角色（不给就不查）
+  // files: [{ source: 'claude-code' | 'codex', events }]；installed：裝了的角色（不給就不查）
   function roundsOf(files, installed) {
     const out = []
     for (const f of Array.isArray(files) ? files : []) {

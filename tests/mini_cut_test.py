@@ -1,4 +1,4 @@
-"""mini_cut 的 mini_move 切图：用合成的 3×1 横图试头宽缩放和脚对齐"""
+"""mini_cut 的 mini_move 切圖：用合成的 3×1 橫圖試頭寬縮放和腳對齊"""
 import sys
 import unittest
 from pathlib import Path
@@ -10,7 +10,7 @@ import mini_cut  # noqa: E402
 
 
 def blob(w, h, head_w, size=(120, 200)):
-    """一个小人：上面一块头（head_w 宽），下面一条身体"""
+    """一個小人：上面一塊頭（head_w 寬），下面一條身體"""
     im = Image.new("RGBA", size, (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     x0 = (size[0] - head_w) // 2
@@ -21,15 +21,15 @@ def blob(w, h, head_w, size=(120, 200)):
 
 class MoveFrames(unittest.TestCase):
     def test_head_width_scaling(self):
-        wave = blob(20, 90, 40)                       # 头宽 40
+        wave = blob(20, 90, 40)                       # 頭寬 40
         sheet = Image.new("RGBA", (360, 200), (0, 0, 0, 0))
         for i in range(3):
-            sheet.alpha_composite(blob(30, 90, 20), (i * 120, 0))   # 头宽 20，要放大 2 倍
+            sheet.alpha_composite(blob(30, 90, 20), (i * 120, 0))   # 頭寬 20，要放大 2 倍
         cs = mini_cut.cells(sheet, 3, 1)
         out = mini_cut.move_frames(cs, 1.0, wave)
         self.assertEqual(list(out), ["move-a", "move-b", "move-c"])
         self.assertAlmostEqual(mini_cut.head_width(out["move-a"]), 40, delta=3)
-        self.assertEqual(len({f.size for f in out.values()}), 1)   # 同一个框
+        self.assertEqual(len({f.size for f in out.values()}), 1)   # 同一個框
 
 
 if __name__ == "__main__":

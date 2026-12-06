@@ -11,33 +11,33 @@ using System.Threading.Tasks;
 namespace CrossPet
 {
     /// <summary>
-    /// Gemini 额度（可选，默认关）：和 macOS 版一样，向本机正在运行的 Antigravity 后台服务（language_server）问一次额度——
-    /// Antigravity 自己的界面就是这样拿额度的。令牌（每次启动随机生成、只在本机有效，不是账号凭据）：2.34 起写在
-    /// %USERPROFILE%\.gemini\antigravity\daemon\hub_&lt;端口&gt;.json 里（见 PickHub），更早的版本在 language_server 的 --csrf_token 启动参数里，两种都认，新的优先。
-    /// 只在内存里用，只发给 127.0.0.1；只信任本机的自签名证书。Antigravity 没开就不显示。
+    /// Gemini 額度（可選，默認關）：和 macOS 版一樣，向本機正在運行的 Antigravity 後臺服務（language_server）問一次額度——
+    /// Antigravity 自己的界面就是這樣拿額度的。令牌（每次啟動隨機生成、只在本機有效，不是賬號憑據）：2.34 起寫在
+    /// %USERPROFILE%\.gemini\antigravity\daemon\hub_&lt;端口&gt;.json 裡（見 PickHub），更早的版本在 language_server 的 --csrf_token 啟動參數裡，兩種都認，新的優先。
+    /// 只在內存裡用，只發給 127.0.0.1；只信任本機的自簽名證書。Antigravity 沒開就不顯示。
     /// </summary>
     static partial class AntigravityQuota
     {
         static readonly HttpClient http = new HttpClient(new HttpClientHandler
         {
-            // 只信任本机 127.0.0.1 的自签名证书（Antigravity 后台服务用的是自签名 HTTPS）
+            // 只信任本機 127.0.0.1 的自簽名證書（Antigravity 後臺服務用的是自簽名 HTTPS）
             ServerCertificateCustomValidationCallback = (req, cert, chain, errors) => req.RequestUri.Host == "127.0.0.1",
         }) { Timeout = TimeSpan.FromSeconds(5) };
         static int cachedPid, cachedPort;
-        /// <summary>最近一次找服务的结果（反馈「额度不对」用）</summary>
-        public static string LastNote = "还没查过";
+        /// <summary>最近一次找服務的結果（反饋「額度不對」用）</summary>
+        public static string LastNote = "還沒查過";
 
         public static async Task<Dictionary<string, object>> Read()
         {
             var hub = FindHub();
             var server = hub != null ? (hub.Value.pid, hub.Value.token) : FindServer();
-            if (server == null) { LastNote = $"{DateTime.Now:MM-dd HH:mm} 没找到 Antigravity 的服务进程（daemon\\hub_*.json 和启动参数里都没有令牌）"; return null; }
+            if (server == null) { LastNote = $"{DateTime.Now:MM-dd HH:mm} 沒找到 Antigravity 的服務進程（daemon\\hub_*.json 和啟動參數裡都沒有令牌）"; return null; }
             var (pid, token) = server.Value;
             var ports = cachedPid == pid ? new List<int> { cachedPort }
                 : hub?.port != null ? new List<int> { hub.Value.port.Value } : ListeningPorts(pid);
-            LastNote = $"{DateTime.Now:MM-dd HH:mm} 找到服务进程（令牌来自{(hub != null ? "daemon 文件" : "启动参数")}），端口 {ports.Count} 个";
-            // 每个端口先问「额度汇总」（和 Antigravity 的「View Usage」同一份数据，刚对话完就更新），旧版没有这个接口时退回「用户状态」
-            // （里面的额度是缓存，会慢几分钟；2026-10-14 实测 View Usage 已经 98%，用户状态里还是 100%）。和 macOS 版 askAntigravity 一致
+            LastNote = $"{DateTime.Now:MM-dd HH:mm} 找到服務進程（令牌來自{(hub != null ? "daemon 文件" : "啟動參數")}），端口 {ports.Count} 個";
+            // 每個端口先問「額度彙總」（和 Antigravity 的「View Usage」同一份數據，剛對話完就更新），舊版沒有這個接口時退回「用戶狀態」
+            // （裡面的額度是緩存，會慢幾分鐘；2026-10-14 實測 View Usage 已經 98%，用戶狀態裡還是 100%）。和 macOS 版 askAntigravity 一致
             foreach (var port in ports)
             foreach (var method in new[] { "RetrieveUserQuotaSummary", "GetUserStatus" })
             {
@@ -61,7 +61,7 @@ namespace CrossPet
             return null;
         }
 
-        /// <summary>新版：读 daemon\hub_*.json，只认进程还活着的、取最新改过的（挑法在 PickHub）</summary>
+        /// <summary>新版：讀 daemon\hub_*.json，只認進程還活著的、取最新改過的（挑法在 PickHub）</summary>
         static (int pid, string token, int? port)? FindHub()
         {
             try
@@ -78,10 +78,10 @@ namespace CrossPet
                     try { using (var p = System.Diagnostics.Process.GetProcessById(pid)) return !p.HasExited; } catch { return false; }
                 });
             }
-            catch (Exception e) { Store.Log("读取 Antigravity daemon 文件失败: " + e.Message); return null; }
+            catch (Exception e) { Store.Log("讀取 Antigravity daemon 文件失敗: " + e.Message); return null; }
         }
 
-        /// <summary>旧版：找到 Antigravity 的 language_server 进程，从启动参数 --csrf_token 里取令牌，返回 (pid, 令牌)</summary>
+        /// <summary>舊版：找到 Antigravity 的 language_server 進程，從啟動參數 --csrf_token 裡取令牌，返回 (pid, 令牌)</summary>
         static (int, string)? FindServer()
         {
             try
@@ -96,7 +96,7 @@ namespace CrossPet
                         if (token != null) return (Convert.ToInt32(p["ProcessId"]), token);
                     }
             }
-            catch (Exception e) { Store.Log("查找 Antigravity 后台服务失败: " + e.Message); }
+            catch (Exception e) { Store.Log("查找 Antigravity 後臺服務失敗: " + e.Message); }
             return null;
         }
 
@@ -111,7 +111,7 @@ namespace CrossPet
             return null;
         }
 
-        // ---- 某个进程在 127.0.0.1 上监听的端口（系统的 TCP 连接表）----
+        // ---- 某個進程在 127.0.0.1 上監聽的端口（系統的 TCP 連接表）----
         [DllImport("iphlpapi.dll")]
         static extern uint GetExtendedTcpTable(IntPtr table, ref int size, bool sort, int af, int tableClass, uint reserved);
         const int AF_INET = 2, TCP_TABLE_OWNER_PID_LISTENER = 3;
@@ -128,12 +128,12 @@ namespace CrossPet
                 var count = Marshal.ReadInt32(buf);
                 for (int i = 0; i < count; i++)
                 {
-                    // MIB_TCPROW_OWNER_PID：state, localAddr, localPort, remoteAddr, remotePort, owningPid，各 4 字节
+                    // MIB_TCPROW_OWNER_PID：state, localAddr, localPort, remoteAddr, remotePort, owningPid，各 4 字節
                     var row = buf + 4 + i * 24;
                     var addr = (uint)Marshal.ReadInt32(row + 4);
                     var port = ((Marshal.ReadByte(row + 8) << 8) | Marshal.ReadByte(row + 9));
                     var owner = Marshal.ReadInt32(row + 20);
-                    if (owner == pid && addr == 0x0100007F) ports.Add(port);   // 127.0.0.1（网络字节序）
+                    if (owner == pid && addr == 0x0100007F) ports.Add(port);   // 127.0.0.1（網絡字節序）
                 }
             }
             finally { Marshal.FreeHGlobal(buf); }

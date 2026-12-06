@@ -218,14 +218,14 @@ test('unloading stops queued bridge calls', async () => {
 })
 
 test('Windows uses the bundled Python through a quoted, encoded PowerShell invocation', async () => {
-  const h = await harness({ windows: true, python: "C:/宠物's folder/python.exe", hook: "C:/pet's folder/deskpet-lite-hook.py" })
+  const h = await harness({ windows: true, python: "C:/寵物's folder/python.exe", hook: "C:/pet's folder/deskpet-lite-hook.py" })
   h.turn.onTurnStarted(event())
   await h.flush()
   const c = h.calls[0]
   assert.equal(c.bin, 'powershell')
   assert.ok(c.args.includes('-NoProfile'))
   const script = Buffer.from(c.args.at(-1), 'base64').toString('utf16le')
-  assert.ok(script.includes("'C:/宠物''s folder/python.exe'"))
+  assert.ok(script.includes("'C:/寵物''s folder/python.exe'"))
   assert.ok(script.includes("'C:/pet''s folder/deskpet-lite-hook.py'"))
   assert.ok(script.includes('--event-base64'))
   assert.ok(script.includes('exit $LASTEXITCODE'))

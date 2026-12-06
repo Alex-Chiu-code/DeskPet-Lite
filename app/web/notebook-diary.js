@@ -1,16 +1,16 @@
-// 小本子第二页的「事」：这一对升级了、今天聊过、过节、认识整 N 天、她昨天很忙、今天被摸 / 戳得多、隔了好久又碰面。
-// 发生的时候记（升级的日期、哪天聊过，事后都算不出来），只记 id、日期、种类和数字（chat 另记当时对方说的那一句，是写好的台词）。
-// 纯函数；主桌宠页面调用，存进小本子的存储（deskpet-lite-notebook / notebook.json）的 events。
-// 设计：docs/superpowers/specs/2026-11-16-notebook-diary-design.md
+// 小本子第二頁的「事」：這一對升級了、今天聊過、過節、認識整 N 天、她昨天很忙、今天被摸 / 戳得多、隔了好久又碰面。
+// 發生的時候記（升級的日期、哪天聊過，事後都算不出來），只記 id、日期、種類和數字（chat 另記當時對方說的那一句，是寫好的臺詞）。
+// 純函數；主桌寵頁面調用，存進小本子的存儲（deskpet-lite-notebook / notebook.json）的 events。
+// 設計：docs/superpowers/specs/2026-11-16-notebook-diary-design.md
 ;(function (root) {
   const Friendship = root.Friendship || (typeof require === 'function' ? require('./friendship.js') : null)
   const KINDS = ['levelup', 'chat', 'fest', 'anniv', 'busy', 'pats', 'reunion']
-  const KEEP = 60                 // 每本本子留最近这么多个有事的日子
+  const KEEP = 60                 // 每本本子留最近這麼多個有事的日子
   const BUSY_ROUNDS = 30, PATS_TODAY = 20, REUNION_DAYS = 7, FEST_WRITERS = 3
-  const ANNIV = new Set([7, 30, 100, 365])   // 和第一页落款一样：这几天，加上 100 以后每个 100 的倍数
+  const ANNIV = new Set([7, 30, 100, 365])   // 和第一頁落款一樣：這幾天，加上 100 以後每個 100 的倍數
   const isAnniv = n => n > 0 && (ANNIV.has(n) || (n > 100 && n % 100 === 0))
 
-  // 和 notebook.js 的一样（这里不 require 它，免得两个文件互相引用）
+  // 和 notebook.js 的一樣（這裡不 require 它，免得兩個文件互相引用）
   const pairKey = (a, b) => (a < b ? `${a}+${b}` : `${b}+${a}`)
   const pad = n => String(n).padStart(2, '0')
   const localDay = ms => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
@@ -21,7 +21,7 @@
   const idOf = e => `${e.day}|${e.kind}|${e.owner}|${e.friend}`
   const levelOfPoints = p => (Friendship ? Friendship.level(p || 0) : 0)
 
-  // 按日子新的在前；每本本子只留最近 KEEP 个有事的日子
+  // 按日子新的在前；每本本子只留最近 KEEP 個有事的日子
   function tidy(events) {
     const seen = new Set(), out = []
     for (const e of events) if (e && typeof e.day === 'string' && KINDS.includes(e.kind) && e.owner && e.friend && !seen.has(idOf(e))) { seen.add(idOf(e)); out.push(e) }
@@ -31,7 +31,7 @@
   }
   const withEvents = (store, add) => (add.length ? { ...store, events: tidy([...add, ...(store.events || [])]) } : store)
 
-  // 说完的一段对话：说话的人里每两只，各给对方的本子记一条（同一天同一对只记第一次）
+  // 說完的一段對話：說話的人裡每兩隻，各給對方的本子記一條（同一天同一對只記第一次）
   function recordChat(store, lines, nowMs, { installed = [] } = {}) {
     const ok = new Set(installed), day = localDay(nowMs)
     const who = [...new Set((lines || []).map(([w]) => w).filter(w => ok.has(w)))]
@@ -46,7 +46,7 @@
     return withEvents(store, add.filter(e => !have.has(idOf(e))))
   }
 
-  // 每分钟一次（在 Notebook.addMinute 之前：要用到上一次的 pairs[key].last）。按日期、按数字的事在这里补记
+  // 每分鐘一次（在 Notebook.addMinute 之前：要用到上一次的 pairs[key].last）。按日期、按數字的事在這裡補記
   function tick(store, { nowMs, present = [], friendship = {}, fest = null, installed = [] }) {
     const ok = new Set(installed), day = localDay(nowMs)
     const pairs = { ...(store.pairs || {}) }
@@ -58,9 +58,9 @@
       const [a, b] = k.split('+')
       if (!ok.has(a) || !ok.has(b)) continue
       const lv = levelOfPoints(points(k)), p = pairs[k]
-      // 升级：没记过关系的只记下现在的（刚装新版时不把已有的关系都算成刚升级）
+      // 升級：沒記過關係的只記下現在的（剛裝新版時不把已有的關係都算成剛升級）
       if (!p || !Number.isFinite(p.lv)) { if (points(k) > 0) pairs[k] = { first: 0, minutes: 0, ...(p || {}), lv } }
-      // gift：这一下才成好朋友（越级也算），本子上补一句收到小帮手
+      // gift：這一下才成好朋友（越級也算），本子上補一句收到小幫手
       else if (lv > p.lv) { both('levelup', a, b, { n: lv, gift: p.lv < 2 && lv >= 2 }); pairs[k] = { ...p, lv } }
       if (!p) continue
       if (lv >= 1 && p.first && isAnniv(daysBetween(p.first, nowMs))) both('anniv', a, b, { n: daysBetween(p.first, nowMs) })
@@ -70,7 +70,7 @@
       }
     }
 
-    // 本子主人的朋友：认识了以上，心多的在前
+    // 本子主人的朋友：認識了以上，心多的在前
     const friendsOf = owner => Object.keys(friendship)
       .map(k => { const [a, b] = k.split('+'); return { k, other: a === owner ? b : b === owner ? a : null } })
       .filter(x => x.other && ok.has(x.other) && levelOfPoints(points(x.k)) >= 1)

@@ -1,12 +1,12 @@
-// 设置页「角色」页的「显示小帮手」开关（showMinis，默认开，外壳推 state、点一下发 set）。
-// 跑的是 app/web/settings.html 里整段真实脚本（加上它引的几个辅助脚本），DOM 是这里手写的小假页面；不开窗口、不联网。
+// 設置頁「角色」頁的「顯示小幫手」開關（showMinis，默認開，外殼推 state、點一下發 set）。
+// 跑的是 app/web/settings.html 裡整段真實腳本（加上它引的幾個輔助腳本），DOM 是這裡手寫的小假頁面；不開窗口、不聯網。
 //   node tests/settings_minis_test.cjs
 'use strict'
 const fs = require('fs'), path = require('path'), vm = require('vm')
 const WEB = path.join(__dirname, '..', 'app', 'web')
 const HTML = fs.readFileSync(path.join(WEB, 'settings.html'), 'utf8')
 
-// ---- 小假 DOM：够这一页用就行 ----
+// ---- 小假 DOM：夠這一頁用就行 ----
 const VOID = new Set(['input', 'br', 'meta', 'img', 'link', 'hr'])
 const camel = s => s.replace(/-([a-z])/g, (_, c) => c.toUpperCase())
 class ClassList {
@@ -73,7 +73,7 @@ class El {
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null }
   closest(sel) { for (let e = this; e && e.nodeType === 1; e = e.parentNode) if (e.matches(sel)) return e; return null }
 }
-// 一节简单选择器：tag#id.cls[attr][attr=val]
+// 一節簡單選擇器：tag#id.cls[attr][attr=val]
 function matchSimple(el, s) {
   const re = /^([a-zA-Z][\w-]*)|#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:=["']?([^"'\]]*)["']?)?\]/g
   let m, used = 0
@@ -84,7 +84,7 @@ function matchSimple(el, s) {
     if (m[3] && !el.classList.contains(m[3])) return false
     if (m[4]) { const v = el.getAttribute(m[4]); if (v === null) return false; if (m[5] !== undefined && v !== m[5]) return false }
   }
-  if (used !== s.length) throw Error('假 DOM 不认识这个选择器：' + s)
+  if (used !== s.length) throw Error('假 DOM 不認識這個選擇器：' + s)
   return true
 }
 function matchChain(el, sel) {
@@ -152,9 +152,9 @@ const BASE = {
   version: '1.4.0', size: 1, textSize: 1, textLinked: true, aura: 'auto', peakStyle: 'bar', quotaStyle: 'text',
   followApps: true, followEvents: true, eggs: true,
   character: 'claude',
-  characters: [{ id: 'claude', name: 'Claude' }, { id: 'gpt', name: 'GPT' }, { id: 'deepseek', name: '小鲸' }],
+  characters: [{ id: 'claude', name: 'Claude' }, { id: 'gpt', name: 'GPT' }, { id: 'deepseek', name: '小鯨' }],
 }
-const ROWS = [{ a: 'claude', b: 'gpt', label: 'Claude ♥ GPT', hearts: 5 }, { a: 'deepseek', b: 'gpt', label: '小鲸 ♥ GPT', hearts: 2 }]
+const ROWS = [{ a: 'claude', b: 'gpt', label: 'Claude ♥ GPT', hearts: 5 }, { a: 'deepseek', b: 'gpt', label: '小鯨 ♥ GPT', hearts: 2 }]
 
 function assert(cond, detail) { if (!cond) throw Error(detail) }
 const hidden = el => { for (let e = el; e && e.nodeType === 1; e = e.parentNode) if (e.classList.contains('hidden')) return true; return false }
@@ -162,51 +162,51 @@ const click = el => { if (el.type === 'radio' || el.type === 'checkbox') el.chec
 
 const sw = p => p.q('input[data-key=showMinis]')
 const cases = [
-  ['开关在「角色」页、在多桌宠那张卡里，文案照设计稿', p => {
-    const s = sw(p); assert(s, '没有 data-key=showMinis 的开关')
-    const card = s.closest('.card'); assert(card && card.dataset.tab === 'character', '开关不在「角色」页')
-    assert(card.querySelector('input[data-key=multiPets]'), '该和 multiPets 开关在同一张卡')
+  ['開關在「角色」頁、在多桌寵那張卡里，文案照設計稿', p => {
+    const s = sw(p); assert(s, '沒有 data-key=showMinis 的開關')
+    const card = s.closest('.card'); assert(card && card.dataset.tab === 'character', '開關不在「角色」頁')
+    assert(card.querySelector('input[data-key=multiPets]'), '該和 multiPets 開關在同一張卡')
     const label = s.closest('.item').querySelector('.label').textContent
-    assert(label.includes('显示小帮手'), '标题不对：' + label)
-    assert(label.includes('她脚边陪着自己的小帮手；和别的 AI 成为好朋友后会互送，收到的也一起陪着（最多 6 个）'), '说明不对：' + label)
+    assert(label.includes('顯示小幫手'), '標題不對：' + label)
+    assert(label.includes('她腳邊陪著自己的小幫手；和別的 AI 成為好朋友後會互送，收到的也一起陪著（最多 6 個）'), '說明不對：' + label)
   }],
-  ['收到 true 是开的，收到 false 是关的', p => {
-    p.push({ showMinis: true }); assert(sw(p).checked, '该是开的')
-    p.push({ showMinis: false }); assert(!sw(p).checked, '该是关的')
+  ['收到 true 是開的，收到 false 是關的', p => {
+    p.push({ showMinis: true }); assert(sw(p).checked, '該是開的')
+    p.push({ showMinis: false }); assert(!sw(p).checked, '該是關的')
   }],
-  ['点一下发 set showMinis（同现有开关的消息）', p => {
+  ['點一下發 set showMinis（同現有開關的消息）', p => {
     p.push({ showMinis: true })
     click(sw(p))
-    assert(JSON.stringify(p.posted.at(-1)) === JSON.stringify({ cmd: 'set', key: 'showMinis', value: false }), '消息不对：' + JSON.stringify(p.posted.at(-1)))
+    assert(JSON.stringify(p.posted.at(-1)) === JSON.stringify({ cmd: 'set', key: 'showMinis', value: false }), '消息不對：' + JSON.stringify(p.posted.at(-1)))
     click(sw(p))
-    assert(JSON.stringify(p.posted.at(-1)) === JSON.stringify({ cmd: 'set', key: 'showMinis', value: true }), '再点该发 true')
+    assert(JSON.stringify(p.posted.at(-1)) === JSON.stringify({ cmd: 'set', key: 'showMinis', value: true }), '再點該發 true')
   }],
-  ['小帮手开着时下面有「谁的」两档，默认「也显示朋友送的」；关了就藏起来', p => {
-    const seg = p.$('minisFrom'); assert(seg, '没有 #minisFrom')
-    assert([...seg.children].map(b => b.dataset.v).join(',') === 'own,all', '两档不对')
-    p.push({ showMinis: true }); assert(!hidden(seg), '开着时该看得见')
-    assert(seg.querySelector('[data-v=all]').classList.contains('on'), '默认该是 all')
-    p.push({ showMinis: true, minisFrom: 'own' }); assert(seg.querySelector('[data-v=own]').classList.contains('on'), '该选中 own')
-    p.push({ showMinis: false }); assert(hidden(seg), '关了该藏起来')
+  ['小幫手開著時下面有「誰的」兩檔，默認「也顯示朋友送的」；關了就藏起來', p => {
+    const seg = p.$('minisFrom'); assert(seg, '沒有 #minisFrom')
+    assert([...seg.children].map(b => b.dataset.v).join(',') === 'own,all', '兩檔不對')
+    p.push({ showMinis: true }); assert(!hidden(seg), '開著時該看得見')
+    assert(seg.querySelector('[data-v=all]').classList.contains('on'), '默認該是 all')
+    p.push({ showMinis: true, minisFrom: 'own' }); assert(seg.querySelector('[data-v=own]').classList.contains('on'), '該選中 own')
+    p.push({ showMinis: false }); assert(hidden(seg), '關了該藏起來')
   }],
-  ['点「只有她自己的」发 set minisFrom own', p => {
+  ['點「只有她自己的」發 set minisFrom own', p => {
     p.push({ showMinis: true })
     click(p.$('minisFrom').querySelector('[data-v=own]'))
-    assert(JSON.stringify(p.posted.at(-1)) === JSON.stringify({ cmd: 'set', key: 'minisFrom', value: 'own' }), '消息不对：' + JSON.stringify(p.posted.at(-1)))
+    assert(JSON.stringify(p.posted.at(-1)) === JSON.stringify({ cmd: 'set', key: 'minisFrom', value: 'own' }), '消息不對：' + JSON.stringify(p.posted.at(-1)))
   }],
-  // 额度页：Gemini 额度显示哪些（5小时和本周 / 5小时和 Claude/GPT）
-  ['Gemini 额度开着时有「显示哪些」两档，默认「5小时和本周」；关了就藏起来', p => {
-    const seg = p.$('agyQuotaMode'); assert(seg, '没有 #agyQuotaMode')
-    assert([...seg.children].map(b => b.dataset.v).join(',') === 'week,cg', '两档不对')
-    p.push({ agyQuota: true }); assert(!hidden(seg), '开着时该看得见')
-    assert(seg.querySelector('[data-v=week]').classList.contains('on'), '默认该是 week')
-    p.push({ agyQuota: true, agyQuotaMode: 'cg' }); assert(seg.querySelector('[data-v=cg]').classList.contains('on'), '该选中 cg')
-    p.push({ agyQuota: false }); assert(hidden(seg), '关了该藏起来')
+  // 額度頁：Gemini 額度顯示哪些（5小時和本週 / 5小時和 Claude/GPT）
+  ['Gemini 額度開著時有「顯示哪些」兩檔，默認「5小時和本週」；關了就藏起來', p => {
+    const seg = p.$('agyQuotaMode'); assert(seg, '沒有 #agyQuotaMode')
+    assert([...seg.children].map(b => b.dataset.v).join(',') === 'week,cg', '兩檔不對')
+    p.push({ agyQuota: true }); assert(!hidden(seg), '開著時該看得見')
+    assert(seg.querySelector('[data-v=week]').classList.contains('on'), '默認該是 week')
+    p.push({ agyQuota: true, agyQuotaMode: 'cg' }); assert(seg.querySelector('[data-v=cg]').classList.contains('on'), '該選中 cg')
+    p.push({ agyQuota: false }); assert(hidden(seg), '關了該藏起來')
   }],
-  ['点「5小时和 Claude/GPT」发 set agyQuotaMode cg', p => {
+  ['點「5小時和 Claude/GPT」發 set agyQuotaMode cg', p => {
     p.push({ agyQuota: true })
     click(p.$('agyQuotaMode').querySelector('[data-v=cg]'))
-    assert(JSON.stringify(p.posted.at(-1)) === JSON.stringify({ cmd: 'set', key: 'agyQuotaMode', value: 'cg' }), '消息不对：' + JSON.stringify(p.posted.at(-1)))
+    assert(JSON.stringify(p.posted.at(-1)) === JSON.stringify({ cmd: 'set', key: 'agyQuotaMode', value: 'cg' }), '消息不對：' + JSON.stringify(p.posted.at(-1)))
   }],
 ]
 
@@ -215,5 +215,5 @@ for (const [name, run] of cases) {
   try { run(makePage()); console.log('ok  ', name) }
   catch (e) { failed++; console.log('FAIL', name, '—', e.message) }
 }
-console.log(`${cases.length - failed}/${cases.length} 通过`)
+console.log(`${cases.length - failed}/${cases.length} 通過`)
 process.exit(failed ? 1 : 0)

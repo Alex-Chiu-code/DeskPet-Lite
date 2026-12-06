@@ -1,4 +1,4 @@
-// 久坐、喝水提醒的计时规则（app/web/break-reminders.js）。本机时间按 UTC 算，夜里 = 23:00–7:00
+// 久坐、喝水提醒的計時規則（app/web/break-reminders.js）。本機時間按 UTC 算，夜裡 = 23:00–7:00
 process.env.TZ = 'UTC'
 const test = require('node:test')
 const assert = require('node:assert')
@@ -6,7 +6,7 @@ const B = require('../app/web/break-reminders.js')
 
 const MIN = 60000
 const T = (s, day = '2026-11-17') => Date.parse(`${day}T${s}:00Z`)
-// 从 from 到 to（含）每分钟 tick 一次；busyAt(ms) 决定那一分钟忙不忙。返回最后的 state 和每次说了什么
+// 從 from 到 to（含）每分鐘 tick 一次；busyAt(ms) 決定那一分鐘忙不忙。返回最後的 state 和每次說了什麼
 function run(state, cfg, from, to, busyAt = () => false) {
   const said = []
   for (let t = from; t <= to; t += MIN) {

@@ -1,32 +1,32 @@
-// 多桌宠：按客户端分桌宠、主桌宠占着哪个客户端、你是不是还在 AI 软件里。
-// 纯函数，外壳和页面都不在这里读文件；「谁站着、谁离开」（decide）也在这里。
+// 多桌寵：按客戶端分桌寵、主桌寵佔著哪個客戶端、你是不是還在 AI 軟件裡。
+// 純函數，外殼和頁面都不在這裡讀文件；「誰站著、誰離開」（decide）也在這裡。
 ;(function (root) {
-  // 干活判定沿用主页面的 3 分钟卡住兜底（index.html 的 STUCK_AFTER）
+  // 幹活判定沿用主頁面的 3 分鐘卡住兜底（index.html 的 STUCK_AFTER）
   const STUCK_AFTER = 180_000
-  // 额外那只：不干活、也不在 AI 软件里，持续这么久才离开（防闪）
+  // 額外那隻：不幹活、也不在 AI 軟件裡，持續這麼久才離開（防閃）
   const LEAVE_AFTER = 60_000
-  // 终端在前台时，命令行客户端这么久内有过事件才算「在 AI 软件里」
+  // 終端在前臺時，命令行客戶端這麼久內有過事件才算「在 AI 軟件裡」
   const CLI_RECENT = 600_000
-  // 主桌宠占着的客户端停下后，还粘住这么久不换
+  // 主桌寵佔著的客戶端停下後，還粘住這麼久不換
   const CLAIM_STICK = 60_000
-  // 主桌宠的角色最近这么久内有过动静的会话才算占着客户端；更早的（比如前天留下的）不算，
-  // 不然一条旧会话就让「谁先来谁当」一直成立，切到别的 AI 也不换（11-09 Windows 反馈）
+  // 主桌寵的角色最近這麼久內有過動靜的會話才算佔著客戶端；更早的（比如前天留下的）不算，
+  // 不然一條舊會話就讓「誰先來誰當」一直成立，切到別的 AI 也不換（11-09 Windows 反饋）
   const CLAIM_FRESH = 30 * 60_000
 
-  // 这些姿态不算干活；「等你回答」（asking）算
+  // 這些姿態不算幹活；「等你回答」（asking）算
   const WORKING_EXCLUDED = new Set(['idle', 'sleeping', 'happy', 'proud', 'tired'])
-  // 跑在终端里的客户端
+  // 跑在終端裡的客戶端
   const CLI_CLIENTS = new Set(['claude-cli', 'codex', 'deepseek', 'gemini', 'qwen', 'kimi', 'grok', 'hermes'])
-  // 没有 client 的旧条目（key 是 角色@角色）：这些角色默认接入的是命令行客户端
-  // （claude → Claude Code 命令行、gpt → codex，其余同名命令行）
+  // 沒有 client 的舊條目（key 是 角色@角色）：這些角色默認接入的是命令行客戶端
+  // （claude → Claude Code 命令行、gpt → codex，其餘同名命令行）
   const LEGACY_CLI_CHARACTERS = new Set(['claude', 'gpt', 'deepseek', 'gemini', 'qwen', 'grok'])
 
-  // 一轮结束（Stop / SessionEnd）不管什么姿态都不算干活：被打断、出错收尾时钩子会写 oops / surprised + Stop。
-  // 一轮中途的 oops（比如 PostToolUseFailure）还算干活。
-  // 「等你回答」不受 3 分钟卡住兜底（同 index.html），但最多算 CLI_RECENT：终端关掉不发 SessionEnd 时不至于一直站着。
-  // 正在调用模型（Antigravity 的 PreInvocation、Gemini CLI 的 BeforeModel 之后的思考）：一次调用里不发任何事件，
-  // Gemini 深度思考一次能想 6 分钟以上（11-18 实测 367 秒），按 3 分钟兜底会当成停了、多桌宠那只先走了。
-  // 这种思考和「等你回答」一样最多算 CLI_RECENT；代价是中途被你打断、客户端又不发结束时，她多想一会儿
+  // 一輪結束（Stop / SessionEnd）不管什麼姿態都不算幹活：被打斷、出錯收尾時鉤子會寫 oops / surprised + Stop。
+  // 一輪中途的 oops（比如 PostToolUseFailure）還算幹活。
+  // 「等你回答」不受 3 分鐘卡住兜底（同 index.html），但最多算 CLI_RECENT：終端關掉不發 SessionEnd 時不至於一直站著。
+  // 正在調用模型（Antigravity 的 PreInvocation、Gemini CLI 的 BeforeModel 之後的思考）：一次調用裡不發任何事件，
+  // Gemini 深度思考一次能想 6 分鐘以上（11-18 實測 367 秒），按 3 分鐘兜底會當成停了、多桌寵那隻先走了。
+  // 這種思考和「等你回答」一樣最多算 CLI_RECENT；代價是中途被你打斷、客戶端又不髮結束時，她多想一會兒
   const MODEL_CALL = new Set(['PreInvocation', 'BeforeModel'])
   function stuckAfter(s) {
     return s && (s.pose === 'asking' || (s.pose === 'thinking' && MODEL_CALL.has(s.event))) ? CLI_RECENT : STUCK_AFTER
@@ -38,14 +38,14 @@
     return ageMs < stuckAfter(s)
   }
 
-  // 命令行客户端；没有 client 的旧条目（客户端就是角色名，比如 claude@claude、gpt@gpt）按角色默认接入的那个算
+  // 命令行客戶端；沒有 client 的舊條目（客戶端就是角色名，比如 claude@claude、gpt@gpt）按角色默認接入的那個算
   function isCli(c) {
     return CLI_CLIENTS.has(c.client) || (c.client === c.character && LEGACY_CLI_CHARACTERS.has(c.character))
   }
 
-  // sessionsByChar: { 角色: { 会话 id: { pose, event, ts(秒), client? } } }
-  // 同一个「角色@客户端」的会话并成一只：任一会话在干活就算干活，lastTs 取最新。
-  // 旧条目没有 client 时客户端就用角色名（claude@claude）。
+  // sessionsByChar: { 角色: { 會話 id: { pose, event, ts(秒), client? } } }
+  // 同一個「角色@客戶端」的會話併成一隻：任一會話在幹活就算幹活，lastTs 取最新。
+  // 舊條目沒有 client 時客戶端就用角色名（claude@claude）。
   function clientsOf(sessionsByChar, nowMs) {
     const byKey = new Map()
     for (const [character, sessions] of Object.entries(sessionsByChar || {})) {
@@ -72,12 +72,12 @@
     return best
   }
 
-  // 主桌宠占着她当前角色的哪个客户端。
-  // 占着的客户端还在干活、或停下不到 CLAIM_STICK，就粘住不换（免得同一角色两个客户端都在干活时来回对调）；
-  // 换了角色、或占着的客户端已经没有会话了，立刻重新选。只在 CLAIM_FRESH 内有过动静的会话里选，都没有就是 null（没占着）。
-  // 重新选：前台对得上的客户端（Claude 桌面 → claude-desktop；终端 → 最近有事件的命令行客户端），
-  // 对不上就取最近有事件的那个。
-  // last / 返回值：{ key, since }，since 是开始占着这个客户端的时间（毫秒）
+  // 主桌寵佔著她當前角色的哪個客戶端。
+  // 佔著的客戶端還在幹活、或停下不到 CLAIM_STICK，就粘住不換（免得同一角色兩個客戶端都在幹活時來回對調）；
+  // 換了角色、或佔著的客戶端已經沒有會話了，立刻重新選。只在 CLAIM_FRESH 內有過動靜的會話裡選，都沒有就是 null（沒佔著）。
+  // 重新選：前臺對得上的客戶端（Claude 桌面 → claude-desktop；終端 → 最近有事件的命令行客戶端），
+  // 對不上就取最近有事件的那個。
+  // last / 返回值：{ key, since }，since 是開始佔著這個客戶端的時間（毫秒）
   function mainClaim({ mainCharacter, foreground, clients, last, nowMs }) {
     const mine = (clients || []).filter(c => c.character === mainCharacter)
     const held = last && last.key && mine.find(c => c.key === last.key)
@@ -95,8 +95,8 @@
     return { key, since: nowMs }
   }
 
-  // 你是不是还在 AI 软件里：AI 程序或我们自己的窗口在前台；
-  // 终端在前台时，只有命令行客户端最近 CLI_RECENT 内有过事件才算。
+  // 你是不是還在 AI 軟件裡：AI 程序或我們自己的窗口在前臺；
+  // 終端在前臺時，只有命令行客戶端最近 CLI_RECENT 內有過事件才算。
   function inAISoftware({ foreground, clients, nowMs }) {
     const kind = foreground && foreground.kind
     if (kind === 'ai' || kind === 'ours') return true
@@ -104,15 +104,15 @@
     return (clients || []).some(c => isCli(c) && nowMs - c.lastTs * 1000 < CLI_RECENT)
   }
 
-  // 「AI 程序开着就在」（rest:'open'）：程序开着、还没会话时出哪个角色。
-  // 上次在这个程序里的角色（rememberClients 记的）优先，没记过用程序默认的角色，客户端名本身是角色名（deepseek、gemini……）也算；
-  // Cursor、WorkBuddy、ZCode 这类多模型的程序没记过就不知道是谁，返回 null（开始对话后再出）。没装的角色不算
+  // 「AI 程序開著就在」（rest:'open'）：程序開著、還沒會話時出哪個角色。
+  // 上次在這個程序裡的角色（rememberClients 記的）優先，沒記過用程序默認的角色，客戶端名本身是角色名（deepseek、gemini……）也算；
+  // Cursor、WorkBuddy、ZCode 這類多模型的程序沒記過就不知道是誰，返回 null（開始對話後再出）。沒裝的角色不算
   const CLIENT_DEFAULT_CHARACTER = { 'claude-desktop': 'claude', 'claude-cli': 'claude', codex: 'gpt', antigravity: 'gemini' }
   function clientCharacter(client, remembered, validCharacters) {
     for (const ch of [(remembered || {})[client], CLIENT_DEFAULT_CHARACTER[client], client]) if (ch && validCharacters.has(ch)) return ch
     return null
   }
-  // 每个客户端最近有动静的那个角色（clientCharacter 用）；没变就返回原来那份（调用方按 === 判断要不要存）
+  // 每個客戶端最近有動靜的那個角色（clientCharacter 用）；沒變就返回原來那份（調用方按 === 判斷要不要存）
   function rememberClients(remembered, clients) {
     const out = { ...(remembered || {}) }
     const best = {}
@@ -122,21 +122,21 @@
     return changed ? out : remembered
   }
 
-  // 集合来、还没收编客户端的那只用的 key
+  // 集合來、還沒收編客戶端的那隻用的 key
   const gatherKey = character => character + '@gather'
 
-  // 「让她先回去」：记下送回去的时间，下一次 decide 让她走，直到这个 key 有新一轮的活。
-  // sentHome[key] = { t: 送回去的时间, sawIdle: 之后看到过她不干活（这一轮做完了）}
-  // 集合来的那只要送走，调用方同时把她的角色从 gathered 里去掉（decide 里集合来的不看 sentHome）。
+  // 「讓她先回去」：記下送回去的時間，下一次 decide 讓她走，直到這個 key 有新一輪的活。
+  // sentHome[key] = { t: 送回去的時間, sawIdle: 之後看到過她不幹活（這一輪做完了）}
+  // 集合來的那隻要送走，調用方同時把她的角色從 gathered 裡去掉（decide 裡集合來的不看 sentHome）。
   function sendHome(state, key, nowMs) {
     const s = state || { pets: [], awaySince: null, idleSince: {}, sentHome: {}, gatherKeys: {} }
     return { ...s, sentHome: { ...(s.sentHome || {}), [key]: { t: nowMs, sawIdle: false } } }
   }
 
-  // 主桌宠从 from 换成 to，而 to 已经有一只额外的站着：两个对调——那只就地换成 from（窗口、位置、id 不变，外壳就地换角色），
-  // 不然会两只 to 同时在、那只再说 bye 走，from 也凭空没了。
-  // 集合来的那只换成集合来的 from；干活那只换成主桌宠原来占着的客户端（fromClaim，<from>@<客户端>），没占着就不对调（那只让给主桌宠、说 bye 走）。
-  // 返回 { state, gathered }：gathered 是新的集合名单（集合来的才变：去掉 to、加上 from）；不用对调时原样返回
+  // 主桌寵從 from 換成 to，而 to 已經有一隻額外的站著：兩個對調——那隻就地換成 from（窗口、位置、id 不變，外殼就地換角色），
+  // 不然會兩隻 to 同時在、那隻再說 bye 走，from 也憑空沒了。
+  // 集合來的那隻換成集合來的 from；幹活那隻換成主桌寵原來佔著的客戶端（fromClaim，<from>@<客戶端>），沒佔著就不對調（那隻讓給主桌寵、說 bye 走）。
+  // 返回 { state, gathered }：gathered 是新的集合名單（集合來的才變：去掉 to、加上 from）；不用對調時原樣返回
   function swapMain(state, { from, to, fromClaim, gathered }) {
     const g = gathered || []
     if (!state || !from || !to || from === to) return { state, gathered: g }
@@ -145,8 +145,8 @@
     if (i < 0 || pets.some(x => x.character === from)) return { state, gathered: g }
     const pet = pets[i]
     const work = pet.via !== 'gather' && typeof fromClaim === 'string' && fromClaim.startsWith(from + '@')
-    // 干活冒出来的那只、主桌宠原来又没占着客户端（她的角色没有最近的会话）：不对调。
-    // 主桌宠接着占走这个客户端，那只说 bye 走；原来的角色没在用，不留一只「集合来的」在桌面上
+    // 幹活冒出來的那隻、主桌寵原來又沒佔著客戶端（她的角色沒有最近的會話）：不對調。
+    // 主桌寵接著佔走這個客戶端，那隻說 bye 走；原來的角色沒在用，不留一隻「集合來的」在桌面上
     if (pet.via !== 'gather' && !work) return { state, gathered: g }
     const swapped = work
       ? { ...pet, character: from, key: fromClaim, client: fromClaim.slice(from.length + 1), via: 'work', quota: false }
@@ -155,26 +155,26 @@
     return { state: next, gathered: work ? g : [...g.filter(ch => ch !== to && ch !== from), from] }
   }
 
-  // 谁站着、谁走。每次状态变化调一次，返回该站着的 pets（按出现先后）和这次要说 bye 走的 leaving。
-  // 「离开满 LEAVE_AFTER 才走」只在调用时判断：调用方除了状态变化时调，还要定时调（比如每几秒一次），
-  // 不然没有新事件时她会一直不走。
-  // 规则见设计第二节：
-  // - 主桌宠占着的 claimKey、reactTo 代演的角色（coveredByStandIn）不出现
-  // - 额外那只：没占着的客户端干活就出现；auto 下「不干活」和「不在 AI 软件里」同时成立满 LEAVE_AFTER 才走
-  //   （从两者中较晚开始的那一刻起算；停下的时刻按 decide 第一次看到她不干活记，存在 state.idleSince）；
-  //   stay 下只在会话全部消失、或有窗口的程序关掉（在 running 里见过、现在不含她；记在 state.runningSeen）时走
-  // - open（AI 程序开着就在）：客户端「开着」就出现、不开着就走，不看干不干活、你在不在 AI 软件里。
-  //   开着 = 程序在跑（running 里有她）；不然有窗口的程序在 running 里见过就算关了；其余（命令行、外壳认不出的程序）
-  //   看会话：在干活或 CLI_RECENT 内有过动静（和钩子的 SESSION_KEEP 一样 10 分钟）。
-  //   在跑、还没会话的客户端按 characterOf（客户端 → 角色，页面按 clientCharacter 算好）补一条；主桌宠还没占着客户端时，
-  //   她自己角色的那条归她，不另出一只
-  // - 会话全部消失（上次站着、这次 clients 里没有她的 key；SessionEnd 会从会话表里删掉会话）立刻走
-  // - 集合来的每个角色一只，不按上面的规则走，解散（不在 gathered 里）才走；
-  //   她的角色有客户端开始干活、而且那个客户端没有自己的那只时，收编它（key / client 换成那个客户端）。
-  //   集合来的每个角色只有一只，外壳按角色认她的窗口（收编时 key 变了，窗口和位置不变）
-  // - 解散时收编着的客户端还在干活：她不走，转成干活冒出来的那只（via 'work'）留着，不说 bye 再冒一次
-  // - workPets 为 false（开关关着、只是集合）：不冒干活的那几只，已站着的干活那只走；集合来的照样收编、解散就走
-  // - quota：同一角色只有一只为 true；主桌宠是这个角色时都为 false
+  // 誰站著、誰走。每次狀態變化調一次，返回該站著的 pets（按出現先後）和這次要說 bye 走的 leaving。
+  // 「離開滿 LEAVE_AFTER 才走」只在調用時判斷：調用方除了狀態變化時調，還要定時調（比如每幾秒一次），
+  // 不然沒有新事件時她會一直不走。
+  // 規則見設計第二節：
+  // - 主桌寵佔著的 claimKey、reactTo 代演的角色（coveredByStandIn）不出現
+  // - 額外那隻：沒佔著的客戶端幹活就出現；auto 下「不幹活」和「不在 AI 軟件裡」同時成立滿 LEAVE_AFTER 才走
+  //   （從兩者中較晚開始的那一刻起算；停下的時刻按 decide 第一次看到她不幹活記，存在 state.idleSince）；
+  //   stay 下只在會話全部消失、或有窗口的程序關掉（在 running 裡見過、現在不含她；記在 state.runningSeen）時走
+  // - open（AI 程序開著就在）：客戶端「開著」就出現、不開著就走，不看幹不幹活、你在不在 AI 軟件裡。
+  //   開著 = 程序在跑（running 裡有她）；不然有窗口的程序在 running 裡見過就算關了；其餘（命令行、外殼認不出的程序）
+  //   看會話：在幹活或 CLI_RECENT 內有過動靜（和鉤子的 SESSION_KEEP 一樣 10 分鐘）。
+  //   在跑、還沒會話的客戶端按 characterOf（客戶端 → 角色，頁面按 clientCharacter 算好）補一條；主桌寵還沒佔著客戶端時，
+  //   她自己角色的那條歸她，不另出一隻
+  // - 會話全部消失（上次站著、這次 clients 裡沒有她的 key；SessionEnd 會從會話表裡刪掉會話）立刻走
+  // - 集合來的每個角色一隻，不按上面的規則走，解散（不在 gathered 裡）才走；
+  //   她的角色有客戶端開始幹活、而且那個客戶端沒有自己的那隻時，收編它（key / client 換成那個客戶端）。
+  //   集合來的每個角色只有一隻，外殼按角色認她的窗口（收編時 key 變了，窗口和位置不變）
+  // - 解散時收編著的客戶端還在幹活：她不走，轉成幹活冒出來的那隻（via 'work'）留著，不說 bye 再冒一次
+  // - workPets 為 false（開關關著、只是集合）：不冒幹活的那幾只，已站著的幹活那隻走；集合來的照樣收編、解散就走
+  // - quota：同一角色只有一隻為 true；主桌寵是這個角色時都為 false
   function decide({ nowMs, clients, claimKey, mainCharacter, inAI, rest, gathered, running, coveredByStandIn, prev, workPets = true, characterOf }) {
     const p = prev || {}
     const covered = coveredByStandIn || new Set()
@@ -187,8 +187,8 @@
       for (const client of runningClients) {
         const character = !has.has(client) && (characterOf || {})[client]
         if (!character) continue
-        // 旧钩子写的会话不带 client（key 是 角色@角色）：多半就是这个开着的程序写的，算同一只，不另补一只。
-        // 会话过期清掉后，上次站着的、主桌宠占着的这只旧 key 也留着，外壳照旧按这个 key 喂她旧会话
+        // 舊鉤子寫的會話不帶 client（key 是 角色@角色）：多半就是這個開著的程序寫的，算同一只，不另補一隻。
+        // 會話過期清掉後，上次站著的、主桌寵佔著的這隻舊 key 也留著，外殼照舊按這個 key 喂她舊會話
         const legacyKey = character + '@' + character
         if (list.some(c => c.key === legacyKey)) { aliasOpen.add(legacyKey); continue }
         if ((p.pets || []).some(x => x.key === legacyKey)) {
@@ -200,13 +200,13 @@
       }
     }
     const byKey = new Map(list.map(c => [c.key, c]))
-    // 主桌宠正演着的角色不重复叫
+    // 主桌寵正演著的角色不重複叫
     const gatherSet = new Set((gathered || []).filter(ch => ch !== mainCharacter))
     const awaySince = inAI ? null : (p.awaySince != null ? p.awaySince : nowMs)
     const leaving = []
 
-    // 送回去的：会话都没了就不用再记（再出现必然是新一轮）。
-    // 送回去时这一轮可能还没做完，后面的事件不算新一轮：要先看到她不干活（这一轮做完），再干活才放出来
+    // 送回去的：會話都沒了就不用再記（再出現必然是新一輪）。
+    // 送回去時這一輪可能還沒做完，後面的事件不算新一輪：要先看到她不幹活（這一輪做完），再幹活才放出來
     const sentHome = {}
     for (const [key, v] of Object.entries(p.sentHome || {})) {
       const h = typeof v === 'number' ? { t: v, sawIdle: false } : v
@@ -216,12 +216,12 @@
       if (h.sawIdle && c.lastTs * 1000 > h.t) continue
       sentHome[key] = { t: h.t, sawIdle: h.sawIdle }
     }
-    // 外壳只报它认得的程序：在 running 里见过的 key 才知道她的程序开没开着。见过一次就一直记着（走了也不删：
-    // 删了下一轮就成了「没见过」，她还在干活又会冒出来）；程序再打开时 key 回到 running，自然不算关掉
+    // 外殼只報它認得的程序：在 running 裡見過的 key 才知道她的程序開沒開著。見過一次就一直記著（走了也不刪：
+    // 刪了下一輪就成了「沒見過」，她還在幹活又會冒出來）；程序再打開時 key 回到 running，自然不算關掉
     const runningSeen = new Set(p.runningSeen || [])
     if (running != null) for (const key of running) runningSeen.add(key)
-    // stay 下有窗口的程序关掉了（见过、现在 running 里没有）：也算挡住，不然第 1 步刚让她走、第 4 步看她还在干活又冒出来。
-    // 从没见过的（外壳认不出的程序）和命令行一样只看 SessionEnd
+    // stay 下有窗口的程序關掉了（見過、現在 running 裡沒有）：也算擋住，不然第 1 步剛讓她走、第 4 步看她還在幹活又冒出來。
+    // 從沒見過的（外殼認不出的程序）和命令行一樣只看 SessionEnd
     const programClosed = c => rest === 'stay' && running != null && !isCli(c) && runningSeen.has(c.key) && !running.has(c.key)
     const isOpen = c => {
       if (running != null && running.has(c.key)) return true
@@ -232,31 +232,31 @@
     const blocked = c => c.key === claimKey || covered.has(c.character) || sentHome[c.key] != null || programClosed(c)
       || (open && (!isOpen(c) || (!claimKey && c.character === mainCharacter)))
 
-    // 1. 上次站着的：先定谁留谁走
-    // 额外那只停下的时刻：这一次调用才发现她不干活就记成 nowMs（3 分钟兜底判停也一样，不按旧的 lastTs 倒推）
+    // 1. 上次站著的：先定誰留誰走
+    // 額外那隻停下的時刻：這一次調用才發現她不幹活就記成 nowMs（3 分鐘兜底判停也一樣，不按舊的 lastTs 倒推）
     const idleSince = {}
     const kept = []
     for (const pet of p.pets || []) {
       if (pet.via === 'gather') {
         if (!gatherSet.has(pet.character) || covered.has(pet.character)) {
-          // 解散时她收编的客户端还在干活（open 下：程序还开着）就不走，转成干活那只；不然走了第 4 步又冒出来
+          // 解散時她收編的客戶端還在幹活（open 下：程序還開著）就不走，轉成幹活那隻；不然走了第 4 步又冒出來
           const c = pet.client && byKey.get(pet.key)
           if (workPets && c && (c.working || open) && !blocked(c)) kept.push({ ...pet, via: 'work' })
           else leaving.push(pet.key)
           continue
         }
-        // 收编的客户端被主桌宠占了、或会话全部结束：退回没收编的样子，她还留着，之后能再收编这个角色别的客户端
+        // 收編的客戶端被主桌寵佔了、或會話全部結束：退回沒收編的樣子，她還留著，之後能再收編這個角色別的客戶端
         if (pet.client && (pet.key === claimKey || !byKey.has(pet.key))) kept.push({ ...pet, key: gatherKey(pet.character), client: null })
         else kept.push({ ...pet })
         continue
       }
       const c = byKey.get(pet.key)
       let go = !workPets || !c || blocked(c)
-      // stay、open 下不按「不干活、不在 AI 软件里」走（程序关掉、不开着已经算进 blocked）
+      // stay、open 下不按「不幹活、不在 AI 軟件裡」走（程序關掉、不開著已經算進 blocked）
       if (!go && rest !== 'stay' && !open && !c.working) {
         const prevIdle = p.idleSince && p.idleSince[pet.key]
         idleSince[pet.key] = prevIdle != null ? prevIdle : nowMs
-        // 两条都不满足（不干活、不在 AI 软件里）持续 LEAVE_AFTER：从较晚的那个时刻起算
+        // 兩條都不滿足（不幹活、不在 AI 軟件裡）持續 LEAVE_AFTER：從較晚的那個時刻起算
         go = awaySince != null && nowMs - Math.max(awaySince, idleSince[pet.key]) >= LEAVE_AFTER
       }
       if (go) delete idleSince[pet.key]
@@ -265,19 +265,19 @@
     }
 
     const taken = new Set(kept.filter(x => x.client).map(x => x.key))
-    // open 下开着没干活的也收编：她的程序开着本来就该在，不收编的话第 4 步会再冒一只同角色的
+    // open 下開著沒幹活的也收編：她的程序開著本來就該在，不收編的話第 4 步會再冒一隻同角色的
     const adoptable = character => latest(list.filter(c =>
       c.character === character && (c.working || open) && !blocked(c) && !taken.has(c.key)))
 
-    // 2. 集合来、还没收编的：她的角色有客户端开始干活就收编
+    // 2. 集合來、還沒收編的：她的角色有客戶端開始幹活就收編
     for (const pet of kept) {
       if (pet.via !== 'gather' || pet.client) continue
       const c = adoptable(pet.character)
       if (c) { pet.key = c.key; pet.client = c.client; taken.add(c.key) }
     }
 
-    // 3. 新集合来的：这个角色已经有一只额外的站着就直接归她（不重复叫），记进 answered 让页面叫她答到；
-    //    不然收编在干活的客户端，都没有就空着来
+    // 3. 新集合來的：這個角色已經有一隻額外的站著就直接歸她（不重複叫），記進 answered 讓頁面叫她答到；
+    //    不然收編在幹活的客戶端，都沒有就空著來
     const answered = []
     for (const character of gatherSet) {
       if (covered.has(character) || kept.some(x => x.via === 'gather' && x.character === character)) continue
@@ -288,14 +288,14 @@
       kept.push({ key: c ? c.key : gatherKey(character), character, client: c ? c.client : null, via: 'gather', quota: false })
     }
 
-    // 4. 新干活的客户端各冒一只（open 下开着的都冒，blocked 里已经去掉不开着的）
+    // 4. 新幹活的客戶端各冒一隻（open 下開著的都冒，blocked 裡已經去掉不開著的）
     for (const c of workPets ? list : []) {
       if ((!open && !c.working) || blocked(c) || taken.has(c.key)) continue
       taken.add(c.key)
       kept.push({ key: c.key, character: c.character, client: c.client, via: 'work', quota: false })
     }
 
-    // 额度：同一角色只有先出现的那只显示；主桌宠是这个角色时都不显示
+    // 額度：同一角色只有先出現的那隻顯示；主桌寵是這個角色時都不顯示
     const quotaShown = new Set()
     for (const pet of kept) {
       pet.quota = pet.character !== mainCharacter && !quotaShown.has(pet.character)

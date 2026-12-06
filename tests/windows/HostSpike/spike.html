@@ -3,7 +3,7 @@
 <style>
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font: 14px "Microsoft YaHei", sans-serif; user-select: none; }
   #wrap { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); text-align: center; }
-  /* 一直在动：卡住时肉眼能看出来 */
+  /* 一直在動：卡住時肉眼能看出來 */
   #pet { height: 240px; display: block; margin: 0 auto; animation: bob 1.2s ease-in-out infinite; cursor: pointer; }
   @keyframes bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
   #bubble { display: inline-block; background: #fff; border: 2px solid #333; border-radius: 10px; padding: 4px 10px; margin-bottom: 6px; }
@@ -12,7 +12,7 @@
 </style></head>
 <body>
 <div id="wrap">
-  <div id="bubble">点我：<b id="n">0</b> 次 · 拖我</div>
+  <div id="bubble">點我：<b id="n">0</b> 次 · 拖我</div>
   <img id="pet" src="pet.webp" draggable="false">
 </div>
 <div id="glow"></div>
@@ -27,7 +27,7 @@ window.addEventListener('mousemove', e => {
 })
 window.addEventListener('mouseup', () => { if (down && !moved) clicked(); down = null })
 function clicked() { const n = document.getElementById('n'); n.textContent = +n.textContent + 1 }
-// 能点的那块（气泡 + 立绘），按 CSS 像素报给外壳：外壳按它切鼠标穿透
+// 能點的那塊（氣泡 + 立繪），按 CSS 像素報給外殼：外殼按它切鼠標穿透
 function report() {
   const a = document.getElementById('bubble').getBoundingClientRect(), b = pet.getBoundingClientRect()
   const x = Math.min(a.left, b.left), y = Math.min(a.top, b.top)

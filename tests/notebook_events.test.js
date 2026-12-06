@@ -1,4 +1,4 @@
-// 小本子第二页「事」的留言模板和挑法（notebook-events.js）
+// 小本子第二頁「事」的留言模板和挑法（notebook-events.js）
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const E = require('../app/web/notebook-events.js')
@@ -6,10 +6,10 @@ const NF = require('../app/web/notebook-friends.js')
 
 const FESTS = ['halloween', 'christmas', 'newyear', 'spring', 'lantern', 'dragonboat', 'midautumn', 'national']
 const len = s => [...s].length
-const fill = s => s.replace(/\{n\}/g, '99999').replace(/\{fest\}/g, '元宵节')
-const atLeast = (list, n, what) => assert.ok(Array.isArray(list) && list.length >= n, `${what}：${list ? list.length : '没有'} 条`)
+const fill = s => s.replace(/\{n\}/g, '99999').replace(/\{fest\}/g, '元宵節')
+const atLeast = (list, n, what) => assert.ok(Array.isArray(list) && list.length >= n, `${what}：${list ? list.length : '沒有'} 條`)
 
-// 每种事、每个写的人要写够的条数（四套皮肤的 fest 只要求通用的）
+// 每種事、每個寫的人要寫夠的條數（四套皮膚的 fest 只要求通用的）
 function checkWriter(w, { allFests }) {
   const M = E.EVENT_MSG
   for (const lv of [1, 2, 3]) atLeast(M.levelup[w]?.[lv], 2, `${w} levelup ${lv}`)
@@ -26,14 +26,14 @@ test('every_kind_has_generic_and_base_writers', () => {
   assert.deepEqual(Object.keys(E.FEST_NAMES).sort(), [...FESTS].sort())
 })
 
-// 2026-11-18：便条要短。Gemini 第一版把「事」写到平均 17 字、三成 20 字以上，读着像散文，收紧到 18 / 12
-test('lengths_fit：写的人 ≤ 18 字，回复 ≤ 12 字', () => {
+// 2026-11-18：便條要短。Gemini 第一版把「事」寫到平均 17 字、三成 20 字以上，讀著像散文，收緊到 18 / 12
+test('lengths_fit：寫的人 ≤ 18 字，回覆 ≤ 12 字', () => {
   const walk = (x, out) => { if (typeof x === 'string') out.push(x); else if (x && typeof x === 'object') for (const v of Object.values(x)) walk(v, out); return out }
-  for (const s of walk(E.EVENT_MSG, [])) assert.ok(len(fill(s)) <= 18, `太长：${s}`)
-  for (const s of walk(E.EVENT_REPLY, [])) assert.ok(len(s) <= 12, `太长：${s}`)
-  // 回复不填数字（block 只给朋友那句填 {n}），写了空会原样显示成「{n}」
-  for (const s of walk(E.EVENT_REPLY, [])) assert.ok(!/[{}]/.test(s), `回复里不能有空：${s}`)
-  for (const s of walk(E.EVENT_MSG, [])) assert.ok(!/\{(?!n\}|fest\})/.test(s), `不认识的空：${s}`)
+  for (const s of walk(E.EVENT_MSG, [])) assert.ok(len(fill(s)) <= 18, `太長：${s}`)
+  for (const s of walk(E.EVENT_REPLY, [])) assert.ok(len(s) <= 12, `太長：${s}`)
+  // 回覆不填數字（block 只給朋友那句填 {n}），寫了空會原樣顯示成「{n}」
+  for (const s of walk(E.EVENT_REPLY, [])) assert.ok(!/[{}]/.test(s), `回覆裡不能有空：${s}`)
+  for (const s of walk(E.EVENT_MSG, [])) assert.ok(!/\{(?!n\}|fest\})/.test(s), `不認識的空：${s}`)
 })
 
 const ev = (kind, more) => ({ day: '2026-11-16', kind, owner: 'claude', friend: 'gemini', ...more })
@@ -50,7 +50,7 @@ test('block_falls_back_skin_base_generic', () => {
 test('block_reply_only_for_close_friends', () => {
   assert.equal(E.block({ ev: ev('levelup', { n: 1 }), owner: 'claude', level: 1 }).lines.length, 1)
   const b = E.block({ ev: ev('levelup', { n: 2 }), owner: 'claude', level: 2 })
-  assert.equal(b.lines.length, 3); assert.equal(b.lines[2].who, 'claude')  // 中间一行是送小帮手
+  assert.equal(b.lines.length, 3); assert.equal(b.lines[2].who, 'claude')  // 中間一行是送小幫手
   assert.equal(E.block({ ev: ev('chat', { q: 'x' }), owner: 'claude', level: 3 }).lines.length, 1)
 })
 
@@ -62,7 +62,7 @@ test('block_same_day_same_text', () => {
 
 test('fest_uses_named_festival_then_generic', () => {
   const b = E.block({ ev: ev('fest', { n: 'midautumn' }), owner: 'claude', level: 1 })
-  assert.ok(E.EVENT_MSG.fest.gemini.midautumn.map(t => t.replace('{fest}', '中秋节')).includes(b.lines[0].text), b.lines[0].text)
+  assert.ok(E.EVENT_MSG.fest.gemini.midautumn.map(t => t.replace('{fest}', '中秋節')).includes(b.lines[0].text), b.lines[0].text)
 })
 
 test('chat_block_quotes', () => {
@@ -70,11 +70,11 @@ test('chat_block_quotes', () => {
   assert.equal(E.block({ ev: ev('busy', { n: 30 }), owner: 'claude', level: 1 }).quote, null)
 })
 
-// 「聊过」下面引的是她当时随口说的一句，常常不是问句（「下雨就睡觉！」）：开头写「问你的」就接不上
-test('chat_intro_fits_any_quote：开头以冒号结尾，不说「问」', () => {
+// 「聊過」下面引的是她當時隨口說的一句，常常不是問句（「下雨就睡覺！」）：開頭寫「問你的」就接不上
+test('chat_intro_fits_any_quote：開頭以冒號結尾，不說「問」', () => {
   for (const [id, list] of Object.entries(E.EVENT_MSG.chat)) for (const t of list) {
-    assert.ok(/[：:]$/.test(t), `${id} 要以冒号结尾：${t}`)
-    assert.ok(!t.includes('问'), `${id} 下面引的不一定是问句：${t}`)
+    assert.ok(/[：:]$/.test(t), `${id} 要以冒號結尾：${t}`)
+    assert.ok(!t.includes('問'), `${id} 下面引的不一定是問句：${t}`)
   }
 })
 
@@ -83,11 +83,11 @@ test('pats_picks_by_kind', () => {
   assert.ok(E.EVENT_MSG.pats.gemini.pokes.map(t => t.replace('{n}', 25)).includes(b.lines[0].text), b.lines[0].text)
 })
 
-test('skins_have_their_own：四套性格皮肤每种事都有自己的', () => {
+test('skins_have_their_own：四套性格皮膚每種事都有自己的', () => {
   for (const s of ['gpt-onesie', 'deepseek-hoodie', 'claude-saint', 'gemini-magician']) checkWriter(s, { allFests: false })
 })
 
-test('levelup_two_adds_gift_line：好朋友那句后面多一句送小帮手，在主人回复之前', () => {
+test('levelup_two_adds_gift_line：好朋友那句後面多一句送小幫手，在主人回覆之前', () => {
   const ev = { kind: 'levelup', n: 2, friend: 'deepseek', day: '2026-11-20' }
   const b = E.block({ ev, owner: 'claude', level: 2 })
   assert.equal(b.lines.length, 3)
@@ -98,7 +98,7 @@ test('levelup_two_adds_gift_line：好朋友那句后面多一句送小帮手，
   assert.equal(one.lines.length, 1)
   const three = E.block({ ev: { ...ev, n: 3 }, owner: 'claude', level: 3 })
   assert.equal(three.lines.length, 2)
-  // 皮肤退回原角色，没写的退回 '*'
+  // 皮膚退回原角色，沒寫的退回 '*'
   const sk = E.block({ ev: { ...ev, friend: 'gpt' }, owner: 'claude', friendSkin: 'gpt-onesie', level: 2 })
   assert.ok(E.GIFT_LINE.gpt.includes(sk.lines[1].text))
   const un = E.block({ ev: { ...ev, friend: 'mine' }, owner: 'claude', level: 2 })
@@ -109,17 +109,17 @@ test('levelup_two_adds_gift_line：好朋友那句后面多一句送小帮手，
   }
 })
 
-test('gift_line_follows_gift_flag：有 gift 字段按它，旧记录按 n===2', () => {
+test('gift_line_follows_gift_flag：有 gift 字段按它，舊記錄按 n===2', () => {
   const ev = { kind: 'levelup', friend: 'deepseek', day: '2026-11-20' }
   const lv = (e, level) => E.block({ ev: { ...ev, ...e }, owner: 'claude', level }).lines
   assert.equal(lv({ n: 3, gift: true }, 3).length, 3)   // 1 直接跳到 3
   assert.equal(lv({ n: 3, gift: false }, 3).length, 2)  // 2 升 3
-  assert.equal(lv({ n: 2 }, 2).length, 3)               // 旧记录没 gift 字段
+  assert.equal(lv({ n: 2 }, 2).length, 3)               // 舊記錄沒 gift 字段
   assert.equal(lv({ n: 3 }, 3).length, 2)
 })
 
-test('gift_line_keeps_old_lines：加了送小帮手那句，旧的好朋友记录里别的句子一字不变', () => {
-  // gift: false 走的就是加这句之前的路（只有好友那句 + 主人回复），拿它当「以前写出来的样子」
+test('gift_line_keeps_old_lines：加了送小幫手那句，舊的好朋友記錄裡別的句子一字不變', () => {
+  // gift: false 走的就是加這句之前的路（只有好友那句 + 主人回覆），拿它當「以前寫出來的樣子」
   let checked = 0
   for (const owner of ['claude', 'gpt', 'deepseek', 'gemini'])
     for (const friend of ['claude', 'gpt', 'deepseek', 'gemini', 'kimi', 'glm']) {

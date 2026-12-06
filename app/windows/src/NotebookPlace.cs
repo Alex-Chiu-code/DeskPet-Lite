@@ -2,8 +2,8 @@ using System;
 
 namespace CrossPet
 {
-    /// <summary>小本子的小窗放哪：纯计算（tests/windows/LogicTests 测），物理像素、y 向下。
-    /// 规则同 macOS 的 App.notebookFrame（那边 y 向上）：放她右边、压着她 overlap、上沿对齐她的上沿；右边放不下放左边；再夹进工作区</summary>
+    /// <summary>小本子的小窗放哪：純計算（tests/windows/LogicTests 測），物理像素、y 向下。
+    /// 規則同 macOS 的 App.notebookFrame（那邊 y 向上）：放她右邊、壓著她 overlap、上沿對齊她的上沿；右邊放不下放左邊；再夾進工作區</summary>
     static class NotebookPlace
     {
         public static CompanionPlace.Rect Place(CompanionPlace.Rect pet, CompanionPlace.Size panel, CompanionPlace.Rect work, double overlap)

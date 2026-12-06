@@ -1,9 +1,9 @@
-// Antigravity 的 Gemini 额度按设置「显示哪些」挑（设计见 docs/superpowers/specs/2026-11-24-gemini-额度显示模式-design.md，测试 tests/agy_quota.test.js）。
-// 外壳交来 { text, low, bars }：text 每组挑一行（Gemini、Claude/GPT），bars 是每组每个窗口一项、带 group。
-// - week（默认）：只看 Gemini 组的各个窗口，排得和 GPT / Claude 的额度一样：「5小时 剩余 89% · 15:35 重置 ｜ 本周 剩余 95%」
-//   （文字格式同 codex-quota.js：只在剩得最少的那个后面标重置时间；过了重置时间的算满）
-// - cg：原样，就是外壳挑的两组各一行
-// 两种都会在旧数据后面标「HH:mm 的数据」（见 view）
+// Antigravity 的 Gemini 額度按設置「顯示哪些」挑（設計見 docs/superpowers/specs/2026-11-24-gemini-額度顯示模式-design.md，測試 tests/agy_quota.test.js）。
+// 外殼交來 { text, low, bars }：text 每組挑一行（Gemini、Claude/GPT），bars 是每組每個窗口一項、帶 group。
+// - week（默認）：只看 Gemini 組的各個窗口，排得和 GPT / Claude 的額度一樣：「5小時 剩餘 89% · 15:35 重置 ｜ 本週 剩餘 95%」
+//   （文字格式同 codex-quota.js：只在剩得最少的那個後面標重置時間；過了重置時間的算滿）
+// - cg：原樣，就是外殼挑的兩組各一行
+// 兩種都會在舊數據後面標「HH:mm 的數據」（見 view）
 ;(function (root) {
   const pad = n => String(n).padStart(2, '0')
   function when(sec, nowSec) {
@@ -11,11 +11,11 @@
     return sec - nowSec < 86400 ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : `${d.getMonth() + 1}/${d.getDate()}`
   }
 
-  // Antigravity 关了 / 问不到时外壳接着交最后一次的数（source: 'stale'，at 是几点问到的）：和 GPT 一样在后面标「HH:mm 的数据」
+  // Antigravity 關了 / 問不到時外殼接著交最後一次的數（source: 'stale'，at 是幾點問到的）：和 GPT 一樣在後面標「HH:mm 的數據」
   function view(q, mode, nowSec) {
     const v = pick(q, mode, nowSec)
     if (!v || q.source !== 'stale' || !(q.at > 0)) return v
-    const d = new Date(q.at * 1000), note = `${pad(d.getHours())}:${pad(d.getMinutes())} 的数据`
+    const d = new Date(q.at * 1000), note = `${pad(d.getHours())}:${pad(d.getMinutes())} 的數據`
     return { ...v, text: `${v.text} · ${note}`, note }
   }
 
@@ -30,8 +30,8 @@
     const least = live.length ? Math.min(...live.map(pct)) : 100
     let marked = false
     const text = bars.map(b => {
-      if (past(b)) return `${b.label} 剩余 100%`
-      let s = `${b.label} 剩余 ${pct(b)}%`
+      if (past(b)) return `${b.label} 剩餘 100%`
+      let s = `${b.label} 剩餘 ${pct(b)}%`
       if (!marked && pct(b) === least && b.reset > 0) { marked = true; s += ` · ${when(b.reset, nowSec)} 重置` }
       return s
     }).join(' ｜ ')

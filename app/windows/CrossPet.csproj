@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- DeskPet-Lite Windows 外壳：WPF + WebView2，跑在 Windows 自带的 .NET Framework 4.8 上（用户不用另装运行库）。
-       AnyCPU 一个包同时支持 x64 和 ARM64。macOS 上也能编：tools/build-windows.sh -->
+  <!-- DeskPet-Lite Windows 外殼：WPF + WebView2，跑在 Windows 自帶的 .NET Framework 4.8 上（用戶不用另裝運行庫）。
+       AnyCPU 一個包同時支持 x64 和 ARM64。macOS 上也能編：tools/build-windows.sh -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
@@ -18,7 +18,7 @@
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <Product>DeskPet-Lite</Product>
     <Company>lokicorvus</Company>
-    <Description>DeskPet-Lite 跨 AI 桌宠</Description>
+    <Description>DeskPet-Lite 跨 AI 桌寵</Description>
     <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>

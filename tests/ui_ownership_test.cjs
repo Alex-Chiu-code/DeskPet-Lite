@@ -172,7 +172,7 @@ const cases=[
   assert(e.state().pose==='idle','cached work had no own 180s fallback after switching')
  }],
  ['model_call_thinking_waits_10_minutes',e=>{
-  // Antigravity / Gemini CLI 一次模型调用里不发事件，深度思考能想 6 分钟以上：3 分钟兜底不能把她送回待机
+  // Antigravity / Gemini CLI 一次模型調用裡不發事件，深度思考能想 6 分鐘以上：3 分鐘兜底不能把她送回待機
   e.run(`hook('gpt','thinking','BeforeModel')`);e.advance(500)
   assert(e.state().pose==='thinking','model-call thinking was not shown')
   e.advance(367000)
@@ -191,7 +191,7 @@ function runSuite(file) {
  for(const [name,test]of cases){const env=makeEnv(html);try{test(env);results.push({name,passed:true})}catch(e){results.push({name,passed:false,error:e.message,state:env.state()})}}
  return {file,sha256:crypto.createHash('sha256').update(html).digest('hex'),passed:results.filter(x=>x.passed).length,failed:results.filter(x=>!x.passed).length,results}
 }
-// 额外那只（companion）的页面不弹「新功能」卡片：刚更新完那一下由主桌宠弹。主桌宠页面作对照
+// 額外那隻（companion）的頁面不彈「新功能」卡片：剛更新完那一下由主桌寵彈。主桌寵頁面作對照
 function newsCardShown(html, role) {
   const t = clock()
   class FakeDate extends Date { constructor(...a) { super(...(a.length ? a : [t.now()])) } static now() { return t.now() } }
@@ -224,7 +224,7 @@ const current = runSuite(page)
   check('main_shows_news_card', newsCardShown(html, 'main'), 'control: main page did not show the news card')
   check('companion_has_no_news_card', !newsCardShown(html, 'companion'), 'companion page showed the news card')
 }
-// 换衣服 / 换角色后，新立绘还没加载完时不能先淡入（Windows 上立绘由外壳异步读文件，慢于 0.16 秒，会先露出旧衣服）
+// 換衣服 / 換角色後，新立繪還沒加載完時不能先淡入（Windows 上立繪由外殼異步讀文件，慢於 0.16 秒，會先露出舊衣服）
 async function revealWaitsForImage(html) {
   const e = makeEnv(html)
   const flush = () => new Promise(r => setImmediate(r))
@@ -233,7 +233,7 @@ async function revealWaitsForImage(html) {
   const hiddenWhileLoading = e.run(`$('stage').classList.contains('swap')`)
   e.run(`if (decodeDone) decodeDone()`); await flush()
   const shownAfterLoad = !e.run(`$('stage').classList.contains('swap')`)
-  // 一直加载不完：最多等 1.5 秒也要露出来
+  // 一直加載不完：最多等 1.5 秒也要露出來
   const e2 = makeEnv(html)
   e2.run(`active.complete = false; active.src = 'stuck.webp'; active.decode = () => new Promise(() => {})`)
   e2.run(`setCharacter('grok', true)`); e2.advance(330 + 1400); await flush()

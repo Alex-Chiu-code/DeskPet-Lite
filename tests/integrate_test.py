@@ -16,7 +16,7 @@ integrate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(integrate)
 
 class IntegrationTests(unittest.TestCase):
-    # 插件版本检查（只读）：自带的 / 装到 Harness 那边的 / Harness 里正在跑的，设置页和桌宠据此提醒用户点「更新」
+    # 插件版本檢查（只讀）：自帶的 / 裝到 Harness 那邊的 / Harness 里正在跑的，設置頁和桌寵據此提醒用戶點「更新」
     def _plugin_dirs(self, tmp, bundled='1.3.5', installed='1.3.4', running='1.3.2'):
         b = Path(tmp) / 'bundled.js'; b.write_text(f'const PLUGIN_VERSION = "{bundled}";')
         d = Path(tmp) / 'plugin'
@@ -46,7 +46,7 @@ class IntegrationTests(unittest.TestCase):
             integrate.plugin_status(['deepseek'], bundled=b, plugin_dir=d, state_dir=st)
             self.assertEqual(sorted((p, p.stat().st_mtime_ns) for p in Path(tmp).rglob('*')), before)
     def test_codex_programs_skips_desktop_gui_exe(self):
-        # Codex 桌面版的图形界面程序旁边有 resources.pak 等文件：不能当命令行跑 --version（会弹窗口）
+        # Codex 桌面版的圖形界面程序旁邊有 resources.pak 等文件：不能當命令行跑 --version（會彈窗口）
         with tempfile.TemporaryDirectory() as tmp:
             exe = Path(tmp) / 'codex'
             exe.write_text('#!/bin/sh\necho should-not-run\n'); exe.chmod(0o755)
@@ -59,11 +59,11 @@ class IntegrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             fake = script
             if os.name == 'nt':
-                # Windows 不能按 shebang 直接执行 .py：用临时 cmd 模拟安装的 Codex 命令。
+                # Windows 不能按 shebang 直接執行 .py：用臨時 cmd 模擬安裝的 Codex 命令。
                 fake = Path(tmp) / 'fake_codex.cmd'
                 fake.write_text(f'@echo off\n"{sys.executable}" "{script}" %*\n', encoding='utf-8')
             else:
-                # Windows 工作树挂载进 WSL 后可能是 CRLF；显式用测试 Python，不依赖 .py 的 shebang。
+                # Windows 工作樹掛載進 WSL 後可能是 CRLF；顯式用測試 Python，不依賴 .py 的 shebang。
                 fake = Path(tmp) / 'fake_codex'
                 fake.write_text('#!/bin/sh\nexec ' + shlex.join([sys.executable, str(script)]) + ' "$@"\n', encoding='utf-8')
                 fake.chmod(0o755)
@@ -88,26 +88,26 @@ class IntegrationTests(unittest.TestCase):
             self.assertEqual(first, integrate.load_json(p))
 
     # ---- Qwen Code ----
-    # 每条事件必须是同一个命令：Windows 上 load_template 靠「命令以 macOS 那串开头」来改写成随包 Python，
-    # 写法稍有出入就改写不到，接上去等于没接
+    # 每條事件必須是同一個命令：Windows 上 load_template 靠「命令以 macOS 那串開頭」來改寫成隨包 Python，
+    # 寫法稍有出入就改寫不到，接上去等於沒接
     def test_qwen_template_uses_one_command_everywhere(self):
         hooks = integrate.load_json(integrate.REPO / 'integrations/qwen/hooks.json')['hooks']
         entries = [c for gs in hooks.values() for g in gs for c in g['hooks']]
         self.assertTrue(entries)
         self.assertEqual({e['command'] for e in entries}, {'python3 "$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py" qwen'})
         self.assertTrue(all(e['type'] == 'command' for e in entries))
-        # Qwen 的 timeout 是「秒」（Gemini CLI 才是毫秒）：抄 Gemini 模板的 5000 会被当成毫秒兼容值
+        # Qwen 的 timeout 是「秒」（Gemini CLI 才是毫秒）：抄 Gemini 模板的 5000 會被當成毫秒兼容值
         self.assertEqual({e['timeout'] for e in entries}, {5})
-    @unittest.skipUnless(os.name == 'nt', '只在 Windows 上改写路径')
+    @unittest.skipUnless(os.name == 'nt', '只在 Windows 上改寫路徑')
     def test_qwen_template_rewritten_on_windows(self):
         hooks = integrate.load_template(integrate.REPO / 'integrations/qwen/hooks.json')['hooks']
         entries = [c for gs in hooks.values() for g in gs for c in g['hooks']]
         self.assertTrue(entries)
         for e in entries:
-            self.assertTrue(e['command'].startswith(integrate.win_arg(Path(sys.executable)) + ' '))  # 换成本机 Python
-            self.assertNotIn('$HOME', e['command'])          # 换成绝对路径
+            self.assertTrue(e['command'].startswith(integrate.win_arg(Path(sys.executable)) + ' '))  # 換成本機 Python
+            self.assertNotIn('$HOME', e['command'])          # 換成絕對路徑
             self.assertIn('deskpet-lite-hook.py', e['command'])
-            self.assertTrue(e['command'].endswith(' qwen'))  # 角色参数不能被改写吃掉
+            self.assertTrue(e['command'].endswith(' qwen'))  # 角色參數不能被改寫吃掉
         self.assertEqual(len({e['command'] for e in entries}), 1)
     def test_qwen_install_is_idempotent_and_reversible(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -117,8 +117,8 @@ class IntegrationTests(unittest.TestCase):
             integrate.merge_hooks(p, integrate.REPO / 'integrations/qwen/hooks.json')
             first = integrate.load_json(p)
             integrate.merge_hooks(p, integrate.REPO / 'integrations/qwen/hooks.json')
-            self.assertEqual(first, integrate.load_json(p))                  # 重复接入不叠加
-            self.assertEqual(first['hooks']['Stop'][0]['hooks'], [other])     # 同一事件下别人的钩子不动
+            self.assertEqual(first, integrate.load_json(p))                  # 重複接入不疊加
+            self.assertEqual(first['hooks']['Stop'][0]['hooks'], [other])     # 同一事件下別人的鉤子不動
             self.assertTrue(integrate.has_hooks(p))
             integrate.remove_hooks(p)
             self.assertEqual(integrate.load_json(p), {'theme': 'dark', 'hooks': {'Stop': [{'hooks': [other]}]}})
@@ -128,13 +128,13 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(integrate.QWEN_SETTINGS.name, 'settings.json')
         self.assertEqual(integrate.QWEN_SETTINGS.parent.name, '.qwen')
     def test_qwen_template_covers_events_the_hook_understands(self):
-        # 模板里的事件名必须都是钩子脚本认得的，否则加了也只会走到兜底分支
+        # 模板裡的事件名必須都是鉤子腳本認得的，否則加了也只會走到兜底分支
         hook = (integrate.REPO / 'integrations/deskpet-lite-hook.py').read_text(encoding='utf-8')
         for event in integrate.load_json(integrate.REPO / 'integrations/qwen/hooks.json')['hooks']:
             self.assertIn(f'"{event}"', hook, event)
 
-    # ---- TRAE（字节）----
-    # 全局钩子写在 ~/.trae-cn/hooks.json（国际版 ~/.trae），格式和 Claude Code 一样，外面要有 "version": 1
+    # ---- TRAE（字節）----
+    # 全局鉤子寫在 ~/.trae-cn/hooks.json（國際版 ~/.trae），格式和 Claude Code 一樣，外面要有 "version": 1
     def test_trae_template(self):
         data = integrate.load_json(integrate.REPO / 'integrations/trae/hooks.json')
         self.assertEqual(data['version'], 1)
@@ -148,31 +148,31 @@ class IntegrationTests(unittest.TestCase):
             cn, intl = Path(tmp) / '.trae-cn', Path(tmp) / '.trae'
             cn.mkdir(); intl.mkdir()
             (cn / 'argv.json').write_text('{}')
-            (intl / 'skills').mkdir()   # 只有别的工具装的 skills、没打开过国际版：不往这里写
+            (intl / 'skills').mkdir()   # 只有別的工具裝的 skills、沒打開過國際版：不往這裡寫
             with mock.patch.object(integrate, 'TRAE_HOMES', (cn, intl)), contextlib.redirect_stdout(io.StringIO()):
                 integrate.trae(True)
                 self.assertEqual(integrate.load_json(cn / 'hooks.json')['version'], 1)
                 self.assertTrue(integrate.has_trae())
                 self.assertFalse((intl / 'hooks.json').exists())
                 integrate.trae(False)
-                self.assertFalse((cn / 'hooks.json').exists())   # 只剩 DeskPet-Lite 写的空壳：删掉
-                # 用户自己也有钩子：撤销时只拿掉 DeskPet-Lite 的
+                self.assertFalse((cn / 'hooks.json').exists())   # 只剩 DeskPet-Lite 寫的空殼：刪掉
+                # 用戶自己也有鉤子：撤銷時只拿掉 DeskPet-Lite 的
                 other = {'type': 'command', 'command': 'echo keep-me'}
                 integrate.save_json(cn / 'hooks.json', {'version': 1, 'hooks': {'Stop': [{'hooks': [other]}]}})
                 integrate.trae(True)
                 integrate.trae(True)
-                self.assertEqual(len(integrate.load_json(cn / 'hooks.json')['hooks']['Stop']), 2)   # 重复接入不叠加
+                self.assertEqual(len(integrate.load_json(cn / 'hooks.json')['hooks']['Stop']), 2)   # 重複接入不疊加
                 integrate.trae(False)
                 self.assertEqual(integrate.load_json(cn / 'hooks.json'), {'version': 1, 'hooks': {'Stop': [{'hooks': [other]}]}})
     def test_trae_registered_as_target(self):
         self.assertIn('trae', integrate.TARGETS)
         self.assertEqual(integrate.SEEN_KEY['trae'], 'trae')
 
-    # Kimi Code：钩子写在 ~/.kimi-code/config.toml 的 [[hooks]] 表里，DeskPet-Lite 的条目整段夹在两行标记之间
+    # Kimi Code：鉤子寫在 ~/.kimi-code/config.toml 的 [[hooks]] 表裡，DeskPet-Lite 的條目整段夾在兩行標記之間
     KIMI_TOML = 'default_model = "kimi-code/k3"\n\n[[hooks]]\nevent = "Notification"\ncommand = "terminal-notifier -message done"\n\n[thinking]\nenabled = true\n'
     def run_kimi(self, tmp, install, text=None):
         home = Path(tmp) / '.kimi-code'; home.mkdir(exist_ok=True)
-        (home / 'device_id').write_text('x')   # Kimi Code 自己的文件：只有 config.toml 不算装过
+        (home / 'device_id').write_text('x')   # Kimi Code 自己的文件：只有 config.toml 不算裝過
         cfg = home / 'config.toml'
         if text is not None:
             cfg.write_text(text, encoding='utf-8')
@@ -184,25 +184,25 @@ class IntegrationTests(unittest.TestCase):
         import tomllib
         with tempfile.TemporaryDirectory() as tmp:
             first = self.run_kimi(tmp, True, self.KIMI_TOML)
-            self.assertEqual(self.run_kimi(tmp, True), first)                      # 重复接入不叠加
-            data = tomllib.loads(first)                                            # 还是合法的 TOML
+            self.assertEqual(self.run_kimi(tmp, True), first)                      # 重複接入不疊加
+            data = tomllib.loads(first)                                            # 還是合法的 TOML
             ours = [h for h in data['hooks'] if 'deskpet-lite-hook.py' in h['command']]
             self.assertEqual({h['event'] for h in ours}, set(integrate.KIMI_EVENTS))
             for h in data['hooks']:
-                self.assertLessEqual(set(h), {'event', 'matcher', 'command', 'timeout'})   # 多一个字段整个配置读不进去
+                self.assertLessEqual(set(h), {'event', 'matcher', 'command', 'timeout'})   # 多一個字段整個配置讀不進去
             self.assertTrue(all(h['command'].endswith(' kimi') for h in ours))
-            self.assertIn({'event': 'Notification', 'command': 'terminal-notifier -message done'}, data['hooks'])   # 别人的不动
+            self.assertIn({'event': 'Notification', 'command': 'terminal-notifier -message done'}, data['hooks'])   # 別人的不動
             self.assertEqual(data['thinking'], {'enabled': True})
-            self.assertEqual(self.run_kimi(tmp, False).strip(), self.KIMI_TOML.strip())   # 撤销后和原来一样
+            self.assertEqual(self.run_kimi(tmp, False).strip(), self.KIMI_TOML.strip())   # 撤銷後和原來一樣
     def test_kimi_uninstall_removes_entries_without_markers(self):
-        # 标记被人删了、只剩条目：按 [[hooks]] 表认出命令里有 deskpet-lite-hook.py 的
+        # 標記被人刪了、只剩條目：按 [[hooks]] 表認出命令裡有 deskpet-lite-hook.py 的
         loose = self.KIMI_TOML + '\n[[hooks]]\nevent = "Stop"\ncommand = \'python3 "x/deskpet-lite-hook.py" kimi\'\n'
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(self.run_kimi(tmp, False, loose).strip(), self.KIMI_TOML.strip())
     def test_kimi_uninstall_leaves_untouched_config_alone(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(self.run_kimi(tmp, False, self.KIMI_TOML), self.KIMI_TOML)
-            self.assertEqual(list((Path(tmp) / '.kimi-code').glob('*.bak-deskpet-lite-*')), [])   # 没改就不备份
+            self.assertEqual(list((Path(tmp) / '.kimi-code').glob('*.bak-deskpet-lite-*')), [])   # 沒改就不備份
     def test_kimi_skips_when_not_installed(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp) / '.kimi-code'
@@ -223,8 +223,8 @@ class IntegrationTests(unittest.TestCase):
 
 
 class WindowsClaudeExecFormTests(unittest.TestCase):
-    # #45：Windows 上 Claude Code 的钩子写成 exec 形式（command 是随包 Python、args 是参数），不经过命令行壳；
-    # 在 macOS 上假装成 Windows 跑一遍 load_template（os 换成只把 name 改成 nt 的代理，SUPPORT 指到临时目录）
+    # #45：Windows 上 Claude Code 的鉤子寫成 exec 形式（command 是隨包 Python、args 是參數），不經過命令行殼；
+    # 在 macOS 上假裝成 Windows 跑一遍 load_template（os 換成只把 name 改成 nt 的代理，SUPPORT 指到臨時目錄）
     class _Os:
         name = 'nt'
         def __getattr__(self, k): return getattr(os, k)
@@ -238,7 +238,7 @@ class WindowsClaudeExecFormTests(unittest.TestCase):
             for h in hooks:
                 self.assertEqual(h['command'], str(Path(sys.executable)))
                 self.assertEqual(h['args'], ['-I', str(Path(tmp) / integrate.MARK), 'claude'])
-                self.assertNotIn('onFailure', h)   # 不写：默认就不拦，旧版 Claude Code 也不认这个字段
+                self.assertNotIn('onFailure', h)   # 不寫：默認就不攔，舊版 Claude Code 也不認這個字段
                 self.assertEqual(h['timeout'], 5)
     def test_exec_form_entries_are_ours_and_user_hooks_kept(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -250,14 +250,14 @@ class WindowsClaudeExecFormTests(unittest.TestCase):
 
 
 class SeenTests(unittest.TestCase):
-    # #44：增强版 mod 的心跳写成了带引号的字符串（"1793979559"），诊断读不出、一直「没有记录」；旧 mod 写的文件也要认
+    # #44：增強版 mod 的心跳寫成了帶引號的字符串（"1793979559"），診斷讀不出、一直「沒有記錄」；舊 mod 寫的文件也要認
     def test_seen_reads_plain_and_quoted(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(integrate, 'STATE_DIR', Path(tmp)):
             now = int(integrate.time.time()) if hasattr(integrate, 'time') else int(__import__('time').time())
             (Path(tmp) / 'seen-claude-mod').write_text(f'"{now}"')
-            self.assertNotEqual(integrate.seen('claude-mod'), '没有记录')
+            self.assertNotEqual(integrate.seen('claude-mod'), '沒有記錄')
             (Path(tmp) / 'seen-claude-mod').write_text(str(now))
-            self.assertNotEqual(integrate.seen('claude-mod'), '没有记录')
+            self.assertNotEqual(integrate.seen('claude-mod'), '沒有記錄')
 
 
 class CursorIntegrationTests(unittest.TestCase):
@@ -289,7 +289,7 @@ class CursorIntegrationTests(unittest.TestCase):
         integrate.save_json(self.target, original)
         self.assertTrue(self.run_merge()[0])
         first = integrate.load_json(self.target)
-        # 默认不带角色参数：认不出的模型由当前角色来演
+        # 默認不帶角色參數：認不出的模型由當前角色來演
         self.assertEqual({integrate.cursor_character(entry) for entry in self.ours(first)}, {''})
         self.assertEqual(len(self.ours(first)), 13)
         self.assertTrue(self.run_merge()[0])
@@ -336,7 +336,7 @@ class CursorIntegrationTests(unittest.TestCase):
         before = self.target.read_bytes()
         success, output = self.run_merge()
         self.assertFalse(success)
-        self.assertIn('无法识别', output)
+        self.assertIn('無法識別', output)
         self.assertEqual(self.target.read_bytes(), before)
 
     def test_quoted_unicode_character_and_missing_argument(self):
@@ -385,7 +385,7 @@ class CursorIntegrationTests(unittest.TestCase):
                 self.assertEqual(after, first)
             first = after
 
-# Harness 加的服务商写在文件末尾，也就是我们那段的两行注释中间
+# Harness 加的服務商寫在文件末尾，也就是我們那段的兩行註釋中間
 DSH_USER = """- insert:
     - id: hello
       name: '@deepseek-ai/hello'
@@ -416,7 +416,7 @@ class OpenCodeIntegrationTests(unittest.TestCase):
         return out.getvalue()
 
     def test_skips_when_opencode_has_not_run(self):
-        self.assertIn('没找到 OpenCode', self.run_target(True))
+        self.assertIn('沒找到 OpenCode', self.run_target(True))
         self.assertFalse(self.home.exists())
         self.assertFalse(integrate.has_opencode())
 
@@ -461,7 +461,7 @@ class OpenCodeIntegrationTests(unittest.TestCase):
 
 
 class GrokIntegrationTests(unittest.TestCase):
-    """Grok Build：DeskPet-Lite 单独占 ~/.grok/hooks/deskpet-lite.json，接入写它、撤销删它，用户自己的钩子文件不动"""
+    """Grok Build：DeskPet-Lite 單獨佔 ~/.grok/hooks/deskpet-lite.json，接入寫它、撤銷刪它，用戶自己的鉤子文件不動"""
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix='deskpet-lite-grok-integration-')
         self.addCleanup(self.tmp.cleanup)
@@ -476,7 +476,7 @@ class GrokIntegrationTests(unittest.TestCase):
         return out.getvalue()
 
     def test_skips_when_grok_build_is_not_installed(self):
-        self.assertIn('没找到 Grok Build', self.run_target(True))
+        self.assertIn('沒找到 Grok Build', self.run_target(True))
         self.assertFalse(self.grok_home.exists())
         self.assertFalse(integrate.has_grok())
 
@@ -522,7 +522,7 @@ class DeepSeekPatchTests(unittest.TestCase):
         return out.getvalue()
 
     def test_install_never_writes_an_invalid_plugin_version(self):
-        # package.json 的版本号写错，Harness 装别的插件时会被拦住（1.3.8-beta.2 的 "1.3.8.1"）
+        # package.json 的版本號寫錯，Harness 裝別的插件時會被攔住（1.3.8-beta.2 的 "1.3.8.1"）
         self.run_dsh(True)
         ver = integrate.load_json(integrate.DSH_PLUGIN_DIR / 'package.json')['version']
         self.assertRegex(ver, integrate.SEMVER)
@@ -549,9 +549,9 @@ class DeepSeekPatchTests(unittest.TestCase):
         self.run_dsh(True)
         installed = self.patch.read_text(encoding='utf-8')
         self.assertEqual(installed, DSH_USER + integrate.DSH_BLOCK)
-        # 用户在 Harness 里加了服务商：落在我们两行注释中间
+        # 用戶在 Harness 里加了服務商：落在我們兩行註釋中間
         self.patch.write_text(installed.replace(integrate.DSH_BLOCK_END, DSH_PROVIDER + integrate.DSH_BLOCK_END), encoding='utf-8')
-        self.run_dsh(True)   # 更新时的刷新
+        self.run_dsh(True)   # 更新時的刷新
         self.run_dsh(True)
         after = self.patch.read_text(encoding='utf-8')
         self.assertEqual(after, DSH_USER + DSH_PROVIDER + integrate.DSH_BLOCK)
@@ -559,14 +559,14 @@ class DeepSeekPatchTests(unittest.TestCase):
         self.assertEqual(self.patch.read_text(encoding='utf-8'), DSH_USER + DSH_PROVIDER)
 
     def test_restore_provider_lost_by_old_version_once(self):
-        # 1.3.0 刷新前留下的备份里，服务商夹在我们两行注释中间；刷新后文件里没了
+        # 1.3.0 刷新前留下的備份裡，服務商夾在我們兩行註釋中間；刷新後文件裡沒了
         bak = self.profile / 'cordis.patch.yml.bak-deskpet-lite-20261010-205029'
         bak.write_text(DSH_USER + integrate.DSH_BLOCK.replace(integrate.DSH_BLOCK_END, DSH_PROVIDER + integrate.DSH_BLOCK_END), encoding='utf-8')
         self.patch.write_text(DSH_USER + integrate.DSH_BLOCK, encoding='utf-8')
         out = self.run_dsh(True)
-        self.assertIn('找回 1 条', out)
+        self.assertIn('找回 1 條', out)
         self.assertEqual(self.patch.read_text(encoding='utf-8'), DSH_USER + DSH_PROVIDER + integrate.DSH_BLOCK)
-        # 只找回一次：之后用户自己删掉的不再加回来
+        # 只找回一次：之後用戶自己刪掉的不再加回來
         self.patch.write_text(DSH_USER + integrate.DSH_BLOCK, encoding='utf-8')
         self.run_dsh(True)
         self.assertEqual(self.patch.read_text(encoding='utf-8'), DSH_USER + integrate.DSH_BLOCK)

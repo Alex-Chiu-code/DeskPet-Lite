@@ -3,19 +3,19 @@ const assert = require('node:assert/strict')
 const C = require('../app/web/companions.js')
 
 const NOW = 1_800_000_000_000
-const ago = sec => NOW / 1000 - sec   // 会话里的 ts 是秒
+const ago = sec => NOW / 1000 - sec   // 會話裡的 ts 是秒
 
 function byKey(list) { return Object.fromEntries(list.map(c => [c.key, c])) }
 
 // ---- clientsOf ----
 
-test('没有 client 的旧条目：客户端就用角色名，key 是 claude@claude', () => {
+test('沒有 client 的舊條目：客戶端就用角色名，key 是 claude@claude', () => {
   const list = C.clientsOf({ claude: { s1: { pose: 'running', event: 'PreToolUse', ts: ago(5) } } }, NOW)
   assert.equal(list.length, 1)
   assert.deepEqual(list[0], { key: 'claude@claude', character: 'claude', client: 'claude', working: true, lastTs: ago(5) })
 })
 
-test('claude-desktop 和 claude-cli 各一条：两个 key', () => {
+test('claude-desktop 和 claude-cli 各一條：兩個 key', () => {
   const list = C.clientsOf({ claude: {
     a: { pose: 'thinking', ts: ago(5), client: 'claude-desktop' },
     b: { pose: 'running', ts: ago(8), client: 'claude-cli' },
@@ -23,7 +23,7 @@ test('claude-desktop 和 claude-cli 各一条：两个 key', () => {
   assert.deepEqual(list.map(c => c.key).sort(), ['claude@claude-cli', 'claude@claude-desktop'])
 })
 
-test('同一个 key 的多个会话合并：任一干活就算干活，lastTs 取最大', () => {
+test('同一個 key 的多個會話合併：任一干活就算幹活，lastTs 取最大', () => {
   const list = C.clientsOf({ claude: {
     a: { pose: 'idle', ts: ago(2), client: 'claude-cli' },
     b: { pose: 'running', ts: ago(30), client: 'claude-cli' },
@@ -33,26 +33,26 @@ test('同一个 key 的多个会话合并：任一干活就算干活，lastTs �
   assert.equal(list[0].lastTs, ago(2))
 })
 
-test('proud 和其他待机类姿态不算干活', () => {
+test('proud 和其他待機類姿態不算幹活', () => {
   for (const pose of ['idle', 'sleeping', 'happy', 'proud', 'tired']) {
     const [c] = C.clientsOf({ gpt: { s: { pose, ts: ago(1), client: 'codex' } } }, NOW)
     assert.equal(c.working, false, pose)
   }
 })
 
-test('asking 算干活', () => {
+test('asking 算幹活', () => {
   const [c] = C.clientsOf({ gpt: { s: { pose: 'asking', ts: ago(1), client: 'codex' } } }, NOW)
   assert.equal(c.working, true)
 })
 
-test('asking 不受 3 分钟兜底，但最多算 10 分钟：9 分钟前算干活，11 分钟前不算', () => {
+test('asking 不受 3 分鐘兜底，但最多算 10 分鐘：9 分鐘前算幹活，11 分鐘前不算', () => {
   const at = sec => C.clientsOf({ gpt: { s: { pose: 'asking', ts: ago(sec), client: 'codex' } } }, NOW)[0].working
   assert.equal(at(9 * 60), true)
   assert.equal(at(11 * 60), false)
 })
 
-test('模型调用中（Antigravity 的 PreInvocation、Gemini CLI 的 BeforeModel）思考很久也算干活，最多 10 分钟；别的思考照旧 3 分钟', () => {
-  // Antigravity 一次思考可以 6 分钟以上（用户实测 367 秒），中间一个事件都不发
+test('模型調用中（Antigravity 的 PreInvocation、Gemini CLI 的 BeforeModel）思考很久也算幹活，最多 10 分鐘；別的思考照舊 3 分鐘', () => {
+  // Antigravity 一次思考可以 6 分鐘以上（用戶實測 367 秒），中間一個事件都不發
   const at = (event, sec) => C.clientsOf({ gemini: { s: { pose: 'thinking', event, ts: ago(sec), client: 'antigravity' } } }, NOW)[0].working
   assert.equal(at('PreInvocation', 6 * 60), true)
   assert.equal(at('BeforeModel', 6 * 60), true)
@@ -62,7 +62,7 @@ test('模型调用中（Antigravity 的 PreInvocation、Gemini CLI 的 BeforeMod
   assert.equal(C.stuckAfter({ pose: 'running', event: 'PreToolUse' }), 180_000)
 })
 
-test('一轮结束（Stop / SessionEnd）不管什么姿态都不算干活；中途出错的 oops 还算', () => {
+test('一輪結束（Stop / SessionEnd）不管什麼姿態都不算幹活；中途出錯的 oops 還算', () => {
   const w = s => C.clientsOf({ claude: { s: { ts: ago(5), client: 'claude-cli', ...s } } }, NOW)[0].working
   assert.equal(w({ pose: 'surprised', event: 'Stop' }), false)
   assert.equal(w({ pose: 'oops', event: 'Stop' }), false)
@@ -70,14 +70,14 @@ test('一轮结束（Stop / SessionEnd）不管什么姿态都不算干活；中
   assert.equal(w({ pose: 'oops', event: 'PostToolUseFailure' }), true)
 })
 
-test('4 分钟前的 running 不算干活（3 分钟卡住兜底）', () => {
+test('4 分鐘前的 running 不算幹活（3 分鐘卡住兜底）', () => {
   const [c] = C.clientsOf({ gpt: { s: { pose: 'running', ts: ago(240), client: 'codex' } } }, NOW)
   assert.equal(c.working, false)
   const [d] = C.clientsOf({ gpt: { s: { pose: 'running', ts: ago(170), client: 'codex' } } }, NOW)
   assert.equal(d.working, true)
 })
 
-test('导出时间常数', () => {
+test('導出時間常數', () => {
   assert.equal(C.STUCK_AFTER, 180_000)
   assert.equal(C.LEAVE_AFTER, 60_000)
   assert.equal(C.CLI_RECENT, 600_000)
@@ -92,59 +92,59 @@ const desktopCli = (desktop, cli) => C.clientsOf({ claude: {
   b: { ts: ago(20), pose: 'running', client: 'claude-cli', ...cli },
 } }, NOW)
 
-test('前台是 Claude 桌面：占着 claude@claude-desktop', () => {
-  const clients = desktopCli({ ts: ago(30) }, { ts: ago(1) })   // 终端那个事件更新，但前台对得上桌面
+test('前臺是 Claude 桌面：佔著 claude@claude-desktop', () => {
+  const clients = desktopCli({ ts: ago(30) }, { ts: ago(1) })   // 終端那個事件更新，但前臺對得上桌面
   const r = C.mainClaim({ mainCharacter: 'claude', foreground: { kind: 'ai', character: 'claude', client: 'claude-desktop' }, clients, last: null, nowMs: NOW })
   assert.equal(r.key, 'claude@claude-desktop')
   assert.equal(r.since, NOW)
 })
 
-test('前台是普通程序：占着最近有事件的那个', () => {
+test('前臺是普通程序：佔著最近有事件的那個', () => {
   const clients = desktopCli({ ts: ago(30) }, { ts: ago(1) })
   const r = C.mainClaim({ mainCharacter: 'claude', foreground: { kind: 'other' }, clients, last: null, nowMs: NOW })
   assert.equal(r.key, 'claude@claude-cli')
 })
 
-test('前台是终端：取这个角色最近干过活的命令行客户端', () => {
+test('前臺是終端：取這個角色最近幹過活的命令行客戶端', () => {
   const clients = desktopCli({ ts: ago(1) }, { ts: ago(30) })
   const r = C.mainClaim({ mainCharacter: 'claude', foreground: { kind: 'terminal' }, clients, last: null, nowMs: NOW })
   assert.equal(r.key, 'claude@claude-cli')
 })
 
-test('前台是 AI 但没给 client：取最近有事件的那个', () => {
+test('前臺是 AI 但沒給 client：取最近有事件的那個', () => {
   const clients = desktopCli({ ts: ago(30) }, { ts: ago(1) })
   const r = C.mainClaim({ mainCharacter: 'claude', foreground: { kind: 'ai' }, clients, last: null, nowMs: NOW })
   assert.equal(r.key, 'claude@claude-cli')
 })
 
-test('只看主桌宠当前角色的客户端；没有就是 null', () => {
+test('只看主桌寵當前角色的客戶端；沒有就是 null', () => {
   const clients = C.clientsOf({ gpt: { s: { pose: 'running', ts: ago(1), client: 'codex' } } }, NOW)
   const r = C.mainClaim({ mainCharacter: 'claude', foreground: { kind: 'other' }, clients, last: null, nowMs: NOW })
   assert.equal(r.key, null)
 })
 
-test('主桌宠角色只剩很久以前的会话：不算占着（Windows 反馈：前天的 deepseek@workbuddy 让主桌宠一直是 DeepSeek）', () => {
+test('主桌寵角色只剩很久以前的會話：不算佔著（Windows 反饋：前天的 deepseek@workbuddy 讓主桌寵一直是 DeepSeek）', () => {
   const stale = C.clientsOf({ deepseek: { w: { pose: 'proud', event: 'Stop', ts: ago(230780), client: 'workbuddy' } } }, NOW)
   assert.equal(C.mainClaim({ mainCharacter: 'deepseek', foreground: { kind: 'ai', character: 'gpt', client: 'codex' }, clients: stale, last: null, nowMs: NOW }).key, null)
-  // 上次占着它也一样：停下早过了粘住期，又没有新的会话
+  // 上次佔著它也一樣：停下早過了粘住期，又沒有新的會話
   const last = { key: 'deepseek@workbuddy', since: NOW - 300_000_000 }
   assert.equal(C.mainClaim({ mainCharacter: 'deepseek', foreground: { kind: 'other' }, clients: stale, last, nowMs: NOW }).key, null)
 })
 
-test('停下 29 分钟的会话还算占着，31 分钟不算', () => {
+test('停下 29 分鐘的會話還算佔著，31 分鐘不算', () => {
   const at = sec => C.clientsOf({ claude: { a: { pose: 'proud', event: 'Stop', ts: ago(sec), client: 'claude-desktop' } } }, NOW)
   assert.equal(C.mainClaim({ mainCharacter: 'claude', foreground: { kind: 'other' }, clients: at(29 * 60), last: null, nowMs: NOW }).key, 'claude@claude-desktop')
   assert.equal(C.mainClaim({ mainCharacter: 'claude', foreground: { kind: 'other' }, clients: at(31 * 60), last: null, nowMs: NOW }).key, null)
 })
 
-test('已经占着桌面、桌面还在干活，终端有更新的事件：不换', () => {
+test('已經佔著桌面、桌面還在幹活，終端有更新的事件：不換', () => {
   const last = { key: 'claude@claude-desktop', since: NOW - 300_000 }
   const clients = desktopCli({ ts: ago(60) }, { ts: ago(1) })
   const r = C.mainClaim({ mainCharacter: 'claude', foreground: { kind: 'terminal' }, clients, last, nowMs: NOW })
   assert.deepEqual(r, last)
 })
 
-test('桌面停了 59 秒不换，61 秒换', () => {
+test('桌面停了 59 秒不換，61 秒換', () => {
   const last = { key: 'claude@claude-desktop', since: NOW - 300_000 }
   const at59 = desktopCli({ pose: 'proud', ts: ago(59) }, { ts: ago(1) })
   assert.deepEqual(C.mainClaim({ mainCharacter: 'claude', foreground: { kind: 'other' }, clients: at59, last, nowMs: NOW }), last)
@@ -154,19 +154,19 @@ test('桌面停了 59 秒不换，61 秒换', () => {
   assert.equal(r.since, NOW)
 })
 
-test('粘住期过了、重新选还是同一个：since 不变', () => {
+test('粘住期過了、重新選還是同一個：since 不變', () => {
   const last = { key: 'claude@claude-desktop', since: NOW - 300_000 }
   const clients = desktopCli({ pose: 'proud', ts: ago(120) }, { pose: 'proud', ts: ago(200) })
   assert.deepEqual(C.mainClaim({ mainCharacter: 'claude', foreground: { kind: 'other' }, clients, last, nowMs: NOW }), last)
 })
 
-test('占着的客户端已经没有会话了：重新选', () => {
+test('佔著的客戶端已經沒有會話了：重新選', () => {
   const last = { key: 'claude@claude-desktop', since: NOW - 300_000 }
   const clients = C.clientsOf({ claude: { b: { pose: 'running', ts: ago(1), client: 'claude-cli' } } }, NOW)
   assert.equal(C.mainClaim({ mainCharacter: 'claude', foreground: { kind: 'other' }, clients, last, nowMs: NOW }).key, 'claude@claude-cli')
 })
 
-test('换了 mainCharacter：粘住失效，立刻重新选', () => {
+test('換了 mainCharacter：粘住失效，立刻重新選', () => {
   const last = { key: 'claude@claude-desktop', since: NOW - 300_000 }
   const clients = C.clientsOf({
     claude: { a: { pose: 'running', ts: ago(1), client: 'claude-desktop' } },
@@ -180,17 +180,17 @@ test('换了 mainCharacter：粘住失效，立刻重新选', () => {
 
 const codexAt = sec => C.clientsOf({ gpt: { s: { pose: 'proud', ts: ago(sec), client: 'codex' } } }, NOW)
 
-test('终端在前台、9 分钟前 codex 干过活 → 算；11 分钟 → 不算', () => {
+test('終端在前臺、9 分鐘前 codex 幹過活 → 算；11 分鐘 → 不算', () => {
   assert.equal(C.inAISoftware({ foreground: { kind: 'terminal' }, clients: codexAt(9 * 60), nowMs: NOW }), true)
   assert.equal(C.inAISoftware({ foreground: { kind: 'terminal' }, clients: codexAt(11 * 60), nowMs: NOW }), false)
 })
 
-test('终端在前台、只有 claude-desktop 干过活 → 不算', () => {
+test('終端在前臺、只有 claude-desktop 幹過活 → 不算', () => {
   const clients = C.clientsOf({ claude: { a: { pose: 'running', ts: ago(5), client: 'claude-desktop' } } }, NOW)
   assert.equal(C.inAISoftware({ foreground: { kind: 'terminal' }, clients, nowMs: NOW }), false)
 })
 
-test('终端在前台、没有 client 的旧 Claude 条目 5 分钟前有事件 → 算（按 claude-cli）', () => {
+test('終端在前臺、沒有 client 的舊 Claude 條目 5 分鐘前有事件 → 算（按 claude-cli）', () => {
   const clients = C.clientsOf({ claude: { s: { pose: 'proud', event: 'Stop', ts: ago(300) } } }, NOW)
   assert.equal(clients[0].key, 'claude@claude')
   assert.equal(C.inAISoftware({ foreground: { kind: 'terminal' }, clients, nowMs: NOW }), true)
@@ -204,7 +204,7 @@ test('ai / ours → 算；other → 不算', () => {
 
 // ---- decide ----
 
-// 一条会话 → clients；t 是相对 NOW 的毫秒（可正可负），sec 是会话距 t 的秒数
+// 一條會話 → clients；t 是相對 NOW 的毫秒（可正可負），sec 是會話距 t 的秒數
 const sess = (character, client, pose, sec, t = 0, event) =>
   ({ [character]: { [character + client]: { pose, ts: (NOW + t) / 1000 - sec, client, ...(event ? { event } : {}) } } })
 const merge = (...parts) => {
@@ -228,21 +228,21 @@ const desktopBusy = t => sess('claude', 'claude-desktop', 'running', 2, t)
 const codexBusy = t => sess('gpt', 'codex', 'running', 1, t)
 const codexDone = (t, sec = 1) => sess('gpt', 'codex', 'proud', sec, t, 'Stop')
 
-test('Claude 主桌宠占着 desktop，codex 干活 → pets 有 gpt@codex', () => {
+test('Claude 主桌寵佔著 desktop，codex 幹活 → pets 有 gpt@codex', () => {
   const r = run({ clients: cl(0, desktopBusy(0), codexBusy(0)) })
   assert.deepEqual(r.pets, [{ key: 'gpt@codex', character: 'gpt', client: 'codex', via: 'work', quota: true }])
   assert.deepEqual(r.leaving, [])
 })
 
-test('codex 干完、inAI 为 true 过了 5 分钟 → 还在', () => {
+test('codex 幹完、inAI 為 true 過了 5 分鐘 → 還在', () => {
   const a = run({ clients: cl(0, codexBusy(0)) })
-  const b = run({ t: 300_000, clients: cl(300_000, codexDone(0, 0)), prev: a.state })   // 刚干完
+  const b = run({ t: 300_000, clients: cl(300_000, codexDone(0, 0)), prev: a.state })   // 剛乾完
   const c = run({ t: 600_000, clients: cl(600_000, codexDone(300_000, 0)), prev: b.state })
   assert.deepEqual(keys(c), ['gpt@codex'])
   assert.deepEqual(c.leaving, [])
 })
 
-test('inAI 为 false 持续 59 秒 → 还在；61 秒 → 在 leaving 里', () => {
+test('inAI 為 false 持續 59 秒 → 還在；61 秒 → 在 leaving 裡', () => {
   const a = run({ clients: cl(0, codexBusy(0)) })
   const b = run({ t: 1000, inAI: false, clients: cl(1000, codexDone(1000)), prev: a.state })
   assert.deepEqual(keys(b), ['gpt@codex'])
@@ -254,7 +254,7 @@ test('inAI 为 false 持续 59 秒 → 还在；61 秒 → 在 leaving 里', () 
   assert.deepEqual(c61.leaving, ['gpt@codex'])
 })
 
-test('走开 50 秒、回到 AI 软件 1 秒、再走开 50 秒 → 还在', () => {
+test('走開 50 秒、回到 AI 軟件 1 秒、再走開 50 秒 → 還在', () => {
   const done = cl(0, codexDone(0))
   let r = run({ clients: cl(0, codexBusy(0)) })
   r = run({ t: 1000, inAI: false, clients: done, prev: r.state })
@@ -266,7 +266,7 @@ test('走开 50 秒、回到 AI 软件 1 秒、再走开 50 秒 → 还在', () 
   assert.deepEqual(r.leaving, [])
 })
 
-test('走开 5 分钟时她一直在干活、这才停下 → 停下后 59 秒还在，61 秒在 leaving 里', () => {
+test('走開 5 分鐘時她一直在幹活、這才停下 → 停下後 59 秒還在，61 秒在 leaving 裡', () => {
   let r = run({ clients: cl(0, codexBusy(0)) })
   for (let t = 1000; t <= 301_000; t += 60_000) r = run({ t, inAI: false, clients: cl(t, codexBusy(t)), prev: r.state })
   assert.deepEqual(keys(r), ['gpt@codex'])
@@ -280,8 +280,8 @@ test('走开 5 分钟时她一直在干活、这才停下 → 停下后 59 秒�
   assert.deepEqual(at61.leaving, ['gpt@codex'])
 })
 
-test('3 分钟卡住兜底让她变成不干活：从发现的那一刻起算 1 分钟，不按旧的 lastTs 立刻走', () => {
-  // 最后一条 running 在 t=0；走开很久；t=181 秒时兜底判成不干活
+test('3 分鐘卡住兜底讓她變成不幹活：從發現的那一刻起算 1 分鐘，不按舊的 lastTs 立刻走', () => {
+  // 最後一條 running 在 t=0；走開很久；t=181 秒時兜底判成不幹活
   let r = run({ clients: cl(0, codexBusy(0)) })
   r = run({ t: 1000, inAI: false, clients: cl(1000, codexBusy(0)), prev: r.state })
   r = run({ t: 120_000, inAI: false, clients: cl(120_000, codexBusy(0)), prev: r.state })
@@ -293,17 +293,17 @@ test('3 分钟卡住兜底让她变成不干活：从发现的那一刻起算 1 
   assert.deepEqual(r.leaving, ['gpt@codex'])
 })
 
-test('codex 会话全部消失 → 立刻在 leaving 里', () => {
+test('codex 會話全部消失 → 立刻在 leaving 裡', () => {
   const a = run({ clients: cl(0, codexBusy(0)) })
   const b = run({ t: 1000, clients: cl(1000, desktopBusy(1000)), prev: a.state })
   assert.deepEqual(keys(b), [])
   assert.deepEqual(b.leaving, ['gpt@codex'])
 })
 
-test("rest:'stay' 时走开 10 分钟 → 还在；running 不含它 → 走", () => {
-  // 主桌宠是 GPT、占着 codex；Claude 桌面（有窗口的程序）冒一只，codex（命令行）不看 running
+test("rest:'stay' 時走開 10 分鐘 → 還在；running 不含它 → 走", () => {
+  // 主桌寵是 GPT、佔著 codex；Claude 桌面（有窗口的程序）冒一隻，codex（命令行）不看 running
   const base = { rest: 'stay', mainCharacter: 'gpt', claimKey: 'gpt@codex' }
-  // 外壳认得 Claude 桌面：开始时 running 里有她（之后没了才算程序关掉）
+  // 外殼認得 Claude 桌面：開始時 running 裡有她（之後沒了才算程序關掉）
   const a = run({ ...base, running: new Set(['claude@claude-desktop']), clients: cl(0, desktopBusy(0), sess('gemini', 'gemini', 'running', 1)) })
   assert.deepEqual(keys(a), ['claude@claude-desktop', 'gemini@gemini'])
   const idle = t => cl(t, sess('claude', 'claude-desktop', 'proud', 1, 0, 'Stop'), sess('gemini', 'gemini', 'proud', 1, 0, 'Stop'))
@@ -316,24 +316,24 @@ test("rest:'stay' 时走开 10 分钟 → 还在；running 不含它 → 走", (
   assert.deepEqual(d.leaving, ['claude@claude-desktop'])
 })
 
-test('sentHome 后同一 key 旧会话还在 → 不出现；新一轮 working → 出现', () => {
+test('sentHome 後同一 key 舊會話還在 → 不出現；新一輪 working → 出現', () => {
   const a = run({ clients: cl(0, codexBusy(0)) })
   const sent = C.sendHome(a.state, 'gpt@codex', NOW + 1000)
-  const b = run({ t: 1000, clients: cl(1000, codexBusy(0)), prev: sent })   // 还是 1 秒前那条
+  const b = run({ t: 1000, clients: cl(1000, codexBusy(0)), prev: sent })   // 還是 1 秒前那條
   assert.deepEqual(keys(b), [])
   assert.deepEqual(b.leaving, ['gpt@codex'])
-  const c = run({ t: 5000, clients: cl(5000, codexDone(5000)), prev: b.state })   // 这一轮做完
+  const c = run({ t: 5000, clients: cl(5000, codexDone(5000)), prev: b.state })   // 這一輪做完
   assert.deepEqual(keys(c), [])
-  const d = run({ t: 9000, clients: cl(9000, codexBusy(9000)), prev: c.state })   // 新一轮
+  const d = run({ t: 9000, clients: cl(9000, codexBusy(9000)), prev: c.state })   // 新一輪
   assert.deepEqual(keys(d), ['gpt@codex'])
   assert.deepEqual(d.state.sentHome, {})
 })
 
-test('干活中途送回去：这一轮后面的事件不放她回来；Stop 后还不回来；新一轮开始才出现', () => {
+test('幹活中途送回去：這一輪後面的事件不放她回來；Stop 後還不回來；新一輪開始才出現', () => {
   let r = run({ clients: cl(0, codexBusy(0)) })
   r = run({ t: 1000, clients: cl(1000, codexBusy(1000)), prev: C.sendHome(r.state, 'gpt@codex', NOW + 1000) })
   assert.deepEqual(r.leaving, ['gpt@codex'])
-  for (const t of [3000, 6000, 9000, 12_000]) {   // 同一轮里接着来的 PreToolUse / PostToolUse
+  for (const t of [3000, 6000, 9000, 12_000]) {   // 同一輪裡接著來的 PreToolUse / PostToolUse
     r = run({ t, clients: cl(t, codexBusy(t)), prev: r.state })
     assert.deepEqual(keys(r), [], String(t))
   }
@@ -344,7 +344,7 @@ test('干活中途送回去：这一轮后面的事件不放她回来；Stop 后
   assert.deepEqual(r.state.sentHome, {})
 })
 
-test('集合来的收编了 gpt@codex，codex 会话全部结束 → 退回 gpt@gather；gpt 别的客户端干活由她再收编，不多冒一只', () => {
+test('集合來的收編了 gpt@codex，codex 會話全部結束 → 退回 gpt@gather；gpt 別的客戶端幹活由她再收編，不多冒一隻', () => {
   let r = run({ gathered: ['gpt'], clients: cl(0, codexBusy(0)) })
   assert.deepEqual(keys(r), ['gpt@codex'])
   r = run({ t: 1000, gathered: ['gpt'], clients: cl(1000, desktopBusy(1000)), prev: r.state })
@@ -354,17 +354,17 @@ test('集合来的收编了 gpt@codex，codex 会话全部结束 → 退回 gpt@
   assert.deepEqual(r.pets.map(p => [p.key, p.client, p.via]), [['gpt@chatgpt', 'chatgpt', 'gather']])
 })
 
-test('gathered 里有主桌宠正演着的角色：不叫她', () => {
+test('gathered 裡有主桌寵正演著的角色：不叫她', () => {
   const r = run({ gathered: ['claude', 'gpt'], clients: cl(0, desktopBusy(0), sess('claude', 'claude-cli', 'running', 1)) })
   assert.deepEqual(r.pets.map(p => [p.key, p.via]), [['gpt@gather', 'gather'], ['claude@claude-cli', 'work']])
 })
 
-test('sendHome 没有 state 时给的初始 state 和 decide 的同一个形状', () => {
+test('sendHome 沒有 state 時給的初始 state 和 decide 的同一個形狀', () => {
   const s = C.sendHome(null, 'gpt@codex', NOW)
   assert.deepEqual(Object.keys(s).sort(), ['awaySince', 'gatherKeys', 'idleSince', 'pets', 'sentHome'])
 })
 
-test("集合 ['gpt','deepseek'] → 两只 via:'gather'、client:null；codex 开始干活 → gpt 那只收编为 gpt@codex，只有一只 gpt", () => {
+test("集合 ['gpt','deepseek'] → 兩隻 via:'gather'、client:null；codex 開始幹活 → gpt 那隻收編為 gpt@codex，只有一隻 gpt", () => {
   const a = run({ gathered: ['gpt', 'deepseek'], clients: cl(0, desktopBusy(0)) })
   assert.deepEqual(a.pets.map(p => [p.character, p.client, p.via]), [['gpt', null, 'gather'], ['deepseek', null, 'gather']])
   const b = run({ t: 1000, gathered: ['gpt', 'deepseek'], clients: cl(1000, desktopBusy(1000), codexBusy(1000)), prev: a.state })
@@ -374,7 +374,7 @@ test("集合 ['gpt','deepseek'] → 两只 via:'gather'、client:null；codex �
   assert.equal(b.state.gatherKeys.gpt, 'gpt@codex')
 })
 
-test("解散（gathered:[]）→ 两只都在 leaving", () => {
+test("解散（gathered:[]）→ 兩隻都在 leaving", () => {
   const a = run({ gathered: ['gpt', 'deepseek'], clients: cl(0, desktopBusy(0)) })
   const b = run({ t: 1000, gathered: [], clients: cl(1000, desktopBusy(1000)), prev: a.state })
   assert.deepEqual(b.pets, [])
@@ -382,24 +382,24 @@ test("解散（gathered:[]）→ 两只都在 leaving", () => {
   assert.deepEqual(b.state.gatherKeys, {})
 })
 
-test('主桌宠 Claude 占着 desktop、cli 也在干活 → 冒一只 claude@claude-cli，quota:false', () => {
+test('主桌寵 Claude 佔著 desktop、cli 也在幹活 → 冒一隻 claude@claude-cli，quota:false', () => {
   const r = run({ clients: cl(0, desktopBusy(0), sess('claude', 'claude-cli', 'running', 1)) })
   assert.deepEqual(r.pets, [{ key: 'claude@claude-cli', character: 'claude', client: 'claude-cli', via: 'work', quota: false }])
 })
 
-test('主桌宠是 GPT，两只 Claude → 先出现的那只 quota:true', () => {
+test('主桌寵是 GPT，兩隻 Claude → 先出現的那隻 quota:true', () => {
   const base = { mainCharacter: 'gpt', claimKey: 'gpt@codex' }
   const a = run({ ...base, clients: cl(0, desktopBusy(0)) })
   const b = run({ ...base, t: 1000, clients: cl(1000, sess('claude', 'claude-cli', 'running', 1, 1000), desktopBusy(1000)), prev: a.state })
   assert.deepEqual(b.pets.map(p => [p.key, p.quota]), [['claude@claude-desktop', true], ['claude@claude-cli', false]])
 })
 
-test('coveredByStandIn 含 gpt → codex 干活不冒', () => {
+test('coveredByStandIn 含 gpt → codex 幹活不冒', () => {
   const r = run({ coveredByStandIn: new Set(['gpt']), gathered: ['gpt'], clients: cl(0, desktopBusy(0), codexBusy(0)) })
   assert.deepEqual(r.pets, [])
 })
 
-test('解散时收编的客户端还在干活 → 不走，转成 via:work 留着（不 bye、不重新冒）；没在干活的照常走', () => {
+test('解散時收編的客戶端還在幹活 → 不走，轉成 via:work 留著（不 bye、不重新冒）；沒在幹活的照常走', () => {
   const a = run({ gathered: ['gpt', 'deepseek'], clients: cl(0, desktopBusy(0), codexBusy(0)) })
   assert.equal(a.pets[0].key, 'gpt@codex')
   const b = run({ t: 1000, gathered: [], clients: cl(1000, desktopBusy(1000), codexBusy(1000)), prev: a.state })
@@ -408,14 +408,14 @@ test('解散时收编的客户端还在干活 → 不走，转成 via:work 留�
   assert.deepEqual(b.state.gatherKeys, {})
 })
 
-test('解散时收编的客户端已经停了 → 照常走', () => {
+test('解散時收編的客戶端已經停了 → 照常走', () => {
   const a = run({ gathered: ['gpt'], clients: cl(0, desktopBusy(0), codexBusy(0)) })
   const b = run({ t: 1000, gathered: [], clients: cl(1000, desktopBusy(1000), codexDone(1000)), prev: a.state })
   assert.deepEqual(b.pets, [])
   assert.deepEqual(b.leaving, ['gpt@codex'])
 })
 
-test('workPets:false（开关关着只集合）→ 干活的客户端不冒；集合来的照样收编；已站着的 work 那只走；解散后收编的也走', () => {
+test('workPets:false（開關關著只集合）→ 幹活的客戶端不冒；集合來的照樣收編；已站著的 work 那隻走；解散後收編的也走', () => {
   const r = run({ workPets: false, clients: cl(0, desktopBusy(0), codexBusy(0)) })
   assert.deepEqual(r.pets, [])
   const g = run({ workPets: false, gathered: ['gpt'], clients: cl(0, desktopBusy(0), codexBusy(0)) })
@@ -429,11 +429,11 @@ test('workPets:false（开关关着只集合）→ 干活的客户端不冒；�
   assert.deepEqual(d.leaving, ['gpt@codex'])
 })
 
-test("rest:'stay'、running 不含她但还在干活：只走一次，之后不再冒出来（不会 bye / 再冒循环）", () => {
+test("rest:'stay'、running 不含她但還在幹活：只走一次，之後不再冒出來（不會 bye / 再冒循環）", () => {
   const base = { rest: 'stay', mainCharacter: 'gpt', claimKey: 'gpt@codex' }
   const a = run({ ...base, running: new Set(['gpt@codex', 'claude@claude-desktop']), clients: cl(0, desktopBusy(0)) })
   assert.deepEqual(keys(a), ['claude@claude-desktop'])
-  const running = new Set(['gpt@codex'])   // Claude 桌面关掉了
+  const running = new Set(['gpt@codex'])   // Claude 桌面關掉了
   const b = run({ ...base, t: 1000, running, clients: cl(1000, desktopBusy(1000)), prev: a.state })
   assert.deepEqual(keys(b), [])
   assert.deepEqual(b.leaving, ['claude@claude-desktop'])
@@ -445,7 +445,7 @@ test("rest:'stay'、running 不含她但还在干活：只走一次，之后不�
   assert.deepEqual(d.leaving, [])
 })
 
-test("rest:'stay'：外壳认不出的有窗口的程序（从没在 running 里出现过）干活 → 出现，之后一直留着（只看 SessionEnd）", () => {
+test("rest:'stay'：外殼認不出的有窗口的程序（從沒在 running 裡出現過）幹活 → 出現，之後一直留著（只看 SessionEnd）", () => {
   const base = { rest: 'stay', mainCharacter: 'gpt', claimKey: 'gpt@codex' }
   const running = new Set(['gpt@codex'])
   const a = run({ ...base, running, clients: cl(0, desktopBusy(0)) })
@@ -455,13 +455,13 @@ test("rest:'stay'：外壳认不出的有窗口的程序（从没在 running 里
   const c = run({ ...base, t: 601_000, running, inAI: false, clients: idle(601_000), prev: b.state })
   assert.deepEqual(keys(c), ['claude@claude-desktop'])
   assert.deepEqual(c.leaving, [])
-  // 会话全部结束（SessionEnd 删掉）才走
+  // 會話全部結束（SessionEnd 刪掉）才走
   const d = run({ ...base, t: 602_000, running, clients: cl(602_000), prev: c.state })
   assert.deepEqual(keys(d), [])
   assert.deepEqual(d.leaving, ['claude@claude-desktop'])
 })
 
-test("rest:'stay'：程序关掉走了之后再打开、又干活 → 再出现", () => {
+test("rest:'stay'：程序關掉走了之後再打開、又幹活 → 再出現", () => {
   const base = { rest: 'stay', mainCharacter: 'gpt', claimKey: 'gpt@codex' }
   const open = new Set(['gpt@codex', 'claude@claude-desktop']), closed = new Set(['gpt@codex'])
   const a = run({ ...base, running: open, clients: cl(0, desktopBusy(0)) })
@@ -475,7 +475,7 @@ test("rest:'stay'：程序关掉走了之后再打开、又干活 → 再出现"
   assert.deepEqual(d.leaving, [])
 })
 
-test("rest:'stay'：没有 client 的旧 gpt@gpt 算命令行，不看 running", () => {
+test("rest:'stay'：沒有 client 的舊 gpt@gpt 算命令行，不看 running", () => {
   const base = { rest: 'stay', mainCharacter: 'claude', claimKey: 'claude@claude-desktop' }
   const old = t => ({ gpt: { s: { pose: 'running', ts: (NOW + t) / 1000 - 1 } } })
   const a = run({ ...base, running: new Set(), clients: cl(0, old(0)) })
@@ -485,7 +485,7 @@ test("rest:'stay'：没有 client 的旧 gpt@gpt 算命令行，不看 running",
   assert.deepEqual(b.leaving, [])
 })
 
-test('isCli：hermes 和各角色没有 client 的旧条目按默认接入算；claude-desktop / cursor 不算', () => {
+test('isCli：hermes 和各角色沒有 client 的舊條目按默認接入算；claude-desktop / cursor 不算', () => {
   assert.equal(C.CLI_CLIENTS.has('hermes'), true)
   for (const ch of ['claude', 'gpt', 'deepseek', 'gemini', 'qwen', 'grok']) assert.equal(C.isCli({ character: ch, client: ch }), true, ch)
   assert.equal(C.isCli({ character: 'claude', client: 'claude-desktop' }), false)
@@ -493,12 +493,12 @@ test('isCli：hermes 和各角色没有 client 的旧条目按默认接入算；
   assert.equal(C.isCli({ character: 'glm', client: 'glm' }), false)
 })
 
-// ---- rest:'open'：AI 程序开着就在 ----
-// characterOf：在跑的程序（running 里的客户端）还没有会话时出哪个角色（页面按 clientCharacter 算好交进来）
+// ---- rest:'open'：AI 程序開著就在 ----
+// characterOf：在跑的程序（running 裡的客戶端）還沒有會話時出哪個角色（頁面按 clientCharacter 算好交進來）
 
 const openBase = { rest: 'open', mainCharacter: 'gpt', claimKey: 'gpt@codex', characterOf: { 'claude-desktop': 'claude' } }
 
-test("rest:'open'：Claude 桌面开着、还没会话 → 出一只 claude@claude-desktop；程序关掉 → 走", () => {
+test("rest:'open'：Claude 桌面開著、還沒會話 → 出一隻 claude@claude-desktop；程序關掉 → 走", () => {
   const a = run({ ...openBase, running: new Set(['claude@claude-desktop', 'gpt@claude-desktop']), clients: [] })
   assert.deepEqual(keys(a), ['claude@claude-desktop'])
   const b = run({ ...openBase, t: 1000, running: new Set(), clients: [], prev: a.state })
@@ -506,7 +506,7 @@ test("rest:'open'：Claude 桌面开着、还没会话 → 出一只 claude@clau
   assert.deepEqual(b.leaving, ['claude@claude-desktop'])
 })
 
-test("rest:'open'：程序开着、会话闲着、你也离开 AI 软件很久 → 一直在", () => {
+test("rest:'open'：程序開著、會話閒著、你也離開 AI 軟件很久 → 一直在", () => {
   const running = new Set(['claude@claude-desktop'])
   const idle = t => cl(t, sess('claude', 'claude-desktop', 'proud', 1, 0, 'Stop'))
   const a = run({ ...openBase, running, clients: idle(0) })
@@ -516,11 +516,11 @@ test("rest:'open'：程序开着、会话闲着、你也离开 AI 软件很久 �
   assert.deepEqual(c.leaving, [])
 })
 
-test("rest:'open'：命令行 AI 有会话就在（10 分钟内有动静），10 分钟没动静先走，又干活再来", () => {
+test("rest:'open'：命令行 AI 有會話就在（10 分鐘內有動靜），10 分鐘沒動靜先走，又幹活再來", () => {
   const base = { ...openBase, mainCharacter: 'gpt', claimKey: 'gpt@codex', running: new Set() }
   const a = run({ ...base, clients: cl(0, sess('gemini', 'gemini', 'idle', 1, 0, 'SessionStart')) })
   assert.deepEqual(keys(a), ['gemini@gemini'])
-  // 之后一直没新事件：会话停在时刻 0 前 1 秒那次
+  // 之後一直沒新事件：會話停在時刻 0 前 1 秒那次
   const b = run({ ...base, t: 590_000, inAI: false, clients: cl(590_000, sess('gemini', 'gemini', 'idle', 1)), prev: a.state })
   assert.deepEqual(keys(b), ['gemini@gemini'])
   const c = run({ ...base, t: 601_000, inAI: false, clients: cl(601_000, sess('gemini', 'gemini', 'idle', 1)), prev: b.state })
@@ -530,16 +530,16 @@ test("rest:'open'：命令行 AI 有会话就在（10 分钟内有动静），10
   assert.deepEqual(keys(d), ['gemini@gemini'])
 })
 
-test("rest:'open'：codex 是命令行客户端，但程序（Codex 桌面 / codex 进程）在跑就算开着", () => {
+test("rest:'open'：codex 是命令行客戶端，但程序（Codex 桌面 / codex 進程）在跑就算開著", () => {
   const base = { ...openBase, mainCharacter: 'claude', claimKey: 'claude@claude-desktop', characterOf: { codex: 'gpt' } }
   const a = run({ ...base, running: new Set(['gpt@codex', 'claude@codex']), clients: cl(0, desktopBusy(0)) })
   assert.deepEqual(keys(a), ['gpt@codex'])
-  const old = t => cl(t, desktopBusy(t), sess('gpt', 'codex', 'proud', 1200, 0, 'Stop'))   // 会话 20 分钟没动静了
+  const old = t => cl(t, desktopBusy(t), sess('gpt', 'codex', 'proud', 1200, 0, 'Stop'))   // 會話 20 分鐘沒動靜了
   const b = run({ ...base, t: 1000, running: new Set(['gpt@codex']), clients: old(1000), prev: a.state })
   assert.deepEqual(keys(b), ['gpt@codex'])
 })
 
-test("rest:'open'：Cursor 开着，上次在里面的是 Claude → 先出 claude@cursor；开始用 GPT → 换成 gpt@cursor", () => {
+test("rest:'open'：Cursor 開著，上次在裡面的是 Claude → 先出 claude@cursor；開始用 GPT → 換成 gpt@cursor", () => {
   const base = { ...openBase, characterOf: { cursor: 'claude' } }
   const running = new Set(['claude@cursor', 'gpt@cursor'])
   const a = run({ ...base, running, clients: [] })
@@ -549,22 +549,22 @@ test("rest:'open'：Cursor 开着，上次在里面的是 Claude → 先出 clau
   assert.deepEqual(b.leaving, ['claude@cursor'])
 })
 
-test("rest:'open'：程序开着但不知道是谁（characterOf 里没有）→ 不出", () => {
+test("rest:'open'：程序開著但不知道是誰（characterOf 裡沒有）→ 不出", () => {
   const a = run({ ...openBase, characterOf: {}, running: new Set(['claude@cursor', 'gpt@cursor']), clients: [] })
   assert.deepEqual(keys(a), [])
 })
 
-test("rest:'open'：主桌宠还没占着客户端、程序是她自己的角色 → 不另出一只（她就是那只）", () => {
+test("rest:'open'：主桌寵還沒佔著客戶端、程序是她自己的角色 → 不另出一隻（她就是那隻）", () => {
   const a = run({ ...openBase, mainCharacter: 'claude', claimKey: null, running: new Set(['claude@claude-desktop']), clients: [] })
   assert.deepEqual(keys(a), [])
 })
 
-test("rest:'open'：workPets:false（开关关着）→ 程序开着也不出", () => {
+test("rest:'open'：workPets:false（開關關著）→ 程序開著也不出", () => {
   const a = run({ ...openBase, workPets: false, running: new Set(['claude@claude-desktop']), clients: [] })
   assert.deepEqual(keys(a), [])
 })
 
-test("rest:'open'：让她先回去 → 程序还开着也不回来；干活了再来", () => {
+test("rest:'open'：讓她先回去 → 程序還開著也不回來；幹活了再來", () => {
   const running = new Set(['claude@claude-desktop'])
   const a = run({ ...openBase, running, clients: [] })
   const sent = C.sendHome(a.state, 'claude@claude-desktop', NOW + 1000)
@@ -576,7 +576,7 @@ test("rest:'open'：让她先回去 → 程序还开着也不回来；干活了�
   assert.deepEqual(keys(d), ['claude@claude-desktop'])
 })
 
-test('clientCharacter：上次在里面的角色 > 程序默认的角色 > 客户端名就是角色；没装的角色不算', () => {
+test('clientCharacter：上次在裡面的角色 > 程序默認的角色 > 客戶端名就是角色；沒裝的角色不算', () => {
   const valid = new Set(['claude', 'gpt', 'gemini', 'deepseek'])
   assert.equal(C.clientCharacter('cursor', { cursor: 'gpt' }, valid), 'gpt')
   assert.equal(C.clientCharacter('cursor', {}, valid), null)
@@ -585,10 +585,10 @@ test('clientCharacter：上次在里面的角色 > 程序默认的角色 > 客�
   assert.equal(C.clientCharacter('claude-desktop', {}, valid), 'claude')
   assert.equal(C.clientCharacter('antigravity', {}, valid), 'gemini')
   assert.equal(C.clientCharacter('deepseek', {}, valid), 'deepseek')
-  assert.equal(C.clientCharacter('cursor', { cursor: 'grok' }, valid), null)   // 记着的角色没装
+  assert.equal(C.clientCharacter('cursor', { cursor: 'grok' }, valid), null)   // 記著的角色沒裝
 })
 
-test('rememberClients：每个客户端记最近有动静的那个角色；没变就返回原来那份', () => {
+test('rememberClients：每個客戶端記最近有動靜的那個角色；沒變就返回原來那份', () => {
   const was = { cursor: 'claude' }
   const clients = C.clientsOf(merge(sess('gpt', 'cursor', 'idle', 5), sess('claude', 'cursor', 'idle', 50), sess('gemini', 'gemini', 'idle', 1)), NOW)
   assert.deepEqual(C.rememberClients(was, clients), { cursor: 'gpt', gemini: 'gemini' })
@@ -596,9 +596,9 @@ test('rememberClients：每个客户端记最近有动静的那个角色；没�
   assert.equal(C.rememberClients(same, clients), same)
 })
 
-// ---- 集合 / 解散碰上已经在场的 ----
+// ---- 集合 / 解散碰上已經在場的 ----
 
-test("集合：这个角色已经有一只干活的站着 → 不另叫，归她，并在 answered 里（页面让她答到）", () => {
+test("集合：這個角色已經有一隻幹活的站著 → 不另叫，歸她，並在 answered 裡（頁面讓她答到）", () => {
   const running = new Set(['claude@claude-desktop'])
   const a = run({ ...openBase, running, clients: [] })
   assert.deepEqual(keys(a), ['claude@claude-desktop'])
@@ -611,7 +611,7 @@ test("集合：这个角色已经有一只干活的站着 → 不另叫，归她
   assert.deepEqual(c.answered, [])
 })
 
-test("rest:'open'：解散时程序还开着的那只不走（转回干活那只），别的照常走", () => {
+test("rest:'open'：解散時程序還開著的那隻不走（轉回幹活那隻），別的照常走", () => {
   const running = new Set(['claude@claude-desktop'])
   const a = run({ ...openBase, running, clients: [] })
   const b = run({ ...openBase, t: 1000, running, clients: [], gathered: ['claude', 'gemini'], prev: a.state })
@@ -624,7 +624,7 @@ test("rest:'open'：解散时程序还开着的那只不走（转回干活那只
   assert.deepEqual(d.leaving, [])
 })
 
-test("rest:'open'：集合来的那只，她的程序后来开了（没干活）→ 收编，不另冒一只；解散也不走", () => {
+test("rest:'open'：集合來的那隻，她的程序後來開了（沒幹活）→ 收編，不另冒一隻；解散也不走", () => {
   const a = run({ ...openBase, running: new Set(), clients: [], gathered: ['claude'] })
   assert.deepEqual(keys(a), ['claude@gather'])
   const running = new Set(['claude@claude-desktop'])
@@ -635,56 +635,56 @@ test("rest:'open'：集合来的那只，她的程序后来开了（没干活）
   assert.deepEqual(c.leaving, [])
 })
 
-// ---- swapMain：主桌宠换成在场那只的角色 → 对调 ----
+// ---- swapMain：主桌寵換成在場那隻的角色 → 對調 ----
 
-test("swapMain：集合来的 GPT 在场，主桌宠 Claude 换成 GPT → 那只就地换成集合来的 Claude（id 不变），名单 gpt 换成 claude", () => {
+test("swapMain：集合來的 GPT 在場，主桌寵 Claude 換成 GPT → 那隻就地換成集合來的 Claude（id 不變），名單 gpt 換成 claude", () => {
   const state = { pets: [{ id: 'gpt@gather', key: 'gpt@codex', character: 'gpt', client: 'codex', via: 'gather', quota: true }] }
   const r = C.swapMain(state, { from: 'claude', to: 'gpt', fromClaim: 'claude@claude-desktop', gathered: ['gpt', 'gemini'] })
   assert.deepEqual(r.state.pets, [{ id: 'gpt@gather', key: 'claude@gather', character: 'claude', client: null, via: 'gather', quota: false }])
   assert.deepEqual(r.gathered, ['gemini', 'claude'])
-  // 接着 decide：主桌宠是 GPT，Claude 桌面开着 → 收编，不另冒一只、也不走
+  // 接著 decide：主桌寵是 GPT，Claude 桌面開著 → 收編，不另冒一隻、也不走
   const d = run({ ...openBase, mainCharacter: 'gpt', claimKey: 'gpt@codex', running: new Set(['claude@claude-desktop', 'gpt@codex']), clients: [], gathered: r.gathered, prev: r.state })
   assert.deepEqual(keys(d).filter(k => k.startsWith('claude')), ['claude@claude-desktop'])
   assert.equal(d.pets.find(p => p.character === 'claude').id, 'gpt@gather')
   assert.deepEqual(d.leaving, [])
 })
 
-test("swapMain：干活冒出来的 GPT，主桌宠原来占着 claude@claude-desktop → 换成干活的 Claude 那只，名单不变", () => {
+test("swapMain：幹活冒出來的 GPT，主桌寵原來佔著 claude@claude-desktop → 換成幹活的 Claude 那隻，名單不變", () => {
   const state = { pets: [{ id: 'gpt@codex', key: 'gpt@codex', character: 'gpt', client: 'codex', via: 'work', quota: true }] }
   const r = C.swapMain(state, { from: 'claude', to: 'gpt', fromClaim: 'claude@claude-desktop', gathered: [] })
   assert.deepEqual(r.state.pets[0], { id: 'gpt@codex', key: 'claude@claude-desktop', character: 'claude', client: 'claude-desktop', via: 'work', quota: false })
   assert.deepEqual(r.gathered, [])
-  // 主桌宠没占着客户端（她的角色没有最近的会话）：不对调。主桌宠接着占走这个客户端，干活那只走，旧角色不留下来
+  // 主桌寵沒佔著客戶端（她的角色沒有最近的會話）：不對調。主桌寵接著佔走這個客戶端，幹活那隻走，舊角色不留下來
   const r2 = C.swapMain(state, { from: 'claude', to: 'gpt', fromClaim: null, gathered: [] })
   assert.equal(r2.state, state)
   assert.deepEqual(r2.gathered, [])
 })
 
-test("swapMain：没有 to 的那只、或者 from 已经站着 → 不对调", () => {
+test("swapMain：沒有 to 的那隻、或者 from 已經站著 → 不對調", () => {
   const state = { pets: [{ id: 'g', key: 'gemini@gather', character: 'gemini', client: null, via: 'gather' }] }
   assert.equal(C.swapMain(state, { from: 'claude', to: 'gpt', gathered: ['gemini'] }).state, state)
   const both = { pets: [{ id: 'a', key: 'gpt@gather', character: 'gpt', via: 'gather' }, { id: 'b', key: 'claude@claude-cli', character: 'claude', client: 'claude-cli', via: 'work' }] }
   assert.equal(C.swapMain(both, { from: 'claude', to: 'gpt', gathered: ['gpt'] }).state, both)
 })
 
-// ---- rest:'open' + 旧钩子（会话没写 client，key 是 角色@角色）----
-// 用户没在「接入 AI」里点「更新」时，Codex、Claude 桌面写的会话还是旧格式。程序开着补的那只不能另算一只
+// ---- rest:'open' + 舊鉤子（會話沒寫 client，key 是 角色@角色）----
+// 用戶沒在「接入 AI」裡點「更新」時，Codex、Claude 桌面寫的會話還是舊格式。程序開著補的那隻不能另算一隻
 
-test("rest:'open' 旧钩子：Codex 开着、旧会话 gpt@gpt 也在 → 只有一只 GPT（就是 gpt@gpt），不另补 gpt@codex", () => {
+test("rest:'open' 舊鉤子：Codex 開著、舊會話 gpt@gpt 也在 → 只有一隻 GPT（就是 gpt@gpt），不另補 gpt@codex", () => {
   const base = { ...openBase, mainCharacter: 'grok', claimKey: null, characterOf: { codex: 'gpt' } }
   const running = new Set(['gpt@codex', 'claude@codex', 'grok@codex'])
   const a = run({ ...base, running, clients: cl(0, sess('gpt', undefined, 'proud', 30, 0, 'Stop')) })
   assert.deepEqual(keys(a), ['gpt@gpt'])
-  // 旧会话 10 分钟没动静被钩子清掉了：程序还开着，她还在（还是 gpt@gpt，不换成另一只）
+  // 舊會話 10 分鐘沒動靜被鉤子清掉了：程序還開著，她還在（還是 gpt@gpt，不換成另一隻）
   const b = run({ ...base, t: 900_000, running, clients: [], prev: a.state })
   assert.deepEqual(keys(b), ['gpt@gpt'])
   assert.deepEqual(b.leaving, [])
-  // 点了「更新」：新钩子写的会话带 client → 按客户端分，旧的那只换成 gpt@codex
+  // 點了「更新」：新鉤子寫的會話帶 client → 按客戶端分，舊的那隻換成 gpt@codex
   const c = run({ ...base, t: 1_000_000, running, clients: cl(1_000_000, sess('gpt', 'codex', 'thinking', 1, 1_000_000)), prev: b.state })
   assert.deepEqual(keys(c), ['gpt@codex'])
 })
 
-test("rest:'open' 旧钩子：主桌宠 Claude 占着旧会话 claude@claude，Claude 桌面开着 → 不另冒一只「桌面」的 Claude", () => {
+test("rest:'open' 舊鉤子：主桌寵 Claude 佔著舊會話 claude@claude，Claude 桌面開著 → 不另冒一隻「桌面」的 Claude", () => {
   const base = { ...openBase, mainCharacter: 'claude', claimKey: 'claude@claude', characterOf: { 'claude-desktop': 'claude' } }
   const a = run({ ...base, running: new Set(['claude@claude-desktop']), clients: cl(0, sess('claude', undefined, 'running', 2, 0)) })
   assert.deepEqual(keys(a), [])

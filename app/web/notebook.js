@@ -1,27 +1,27 @@
-// 她的小本子：你和她的相处记录（轮数、时长、摸头、小成就……只记数字和日期，不记对话内容）。
-// 纯函数；只由主桌宠页面调用并存进 localStorage（deskpet-lite-notebook），外壳另存一份 notebook.json。
-// 设计：docs/superpowers/specs/2026-11-08-notebook-design.md
+// 她的小本子：你和她的相處記錄（輪數、時長、摸頭、小成就……只記數字和日期，不記對話內容）。
+// 純函數；只由主桌寵頁面調用並存進 localStorage（deskpet-lite-notebook），外殼另存一份 notebook.json。
+// 設計：docs/superpowers/specs/2026-11-08-notebook-design.md
 ;(function (root) {
   const Friendship = root.Friendship || (typeof require === 'function' ? require('./friendship.js') : null)
   const Diary = root.NotebookDiary || (typeof require === 'function' ? require('./notebook-diary.js') : null)
   const DAY = 86_400_000
-  // 按天的轮数只留最近这么多天（算「最忙的一天」用；最忙那天另外记着，删了也不丢）
+  // 按天的輪數只留最近這麼多天（算「最忙的一天」用；最忙那天另外記著，刪了也不丟）
   const KEEP_DAYS = 60
   const KINDS = ['pats', 'pokes', 'angry']
-  const LEVEL_NAMES = ['刚见面', '认识了', '好朋友', '挚友']
+  const LEVEL_NAMES = ['剛見面', '認識了', '好朋友', '摯友']
 
-  // 小成就：顺序就是检查顺序。label 是面板上的一行，line 是达成时她说的通用台词（character.json 的 milestones 可以覆盖）
+  // 小成就：順序就是檢查順序。label 是面板上的一行，line 是達成時她說的通用臺詞（character.json 的 milestones 可以覆蓋）
   const MILESTONES = {
-    days7: { label: '认识 7 天', line: '认识一个星期啦，以后也请多关照～' },
-    days30: { label: '认识 30 天', line: '认识一个月了呢！' },
-    days100: { label: '认识 100 天', line: '一百天了！谢谢你一直在。' },
-    days365: { label: '认识一周年', line: '一周年快乐！明年也一起吧。' },
-    round1: { label: '第 1 轮活', line: '第一轮活干完啦！' },
-    round100: { label: '第 100 轮活', line: '一起干了 100 轮啦！' },
-    round1000: { label: '第 1000 轮活', line: '1000 轮了……我们真能干。' },
-    busy50: { label: '一天干了 50 轮', line: '今天干了 50 轮，歇会儿吧？' },
-    night: { label: '凌晨 {h} 点还在陪你', line: '都凌晨 {h} 点了，早点睡呀。' },
-    pats100: { label: '摸头 100 次', line: '已经被摸了 100 次头了……' },
+    days7: { label: '認識 7 天', line: '認識一個星期啦，以後也請多關照～' },
+    days30: { label: '認識 30 天', line: '認識一個月了呢！' },
+    days100: { label: '認識 100 天', line: '一百天了！謝謝你一直在。' },
+    days365: { label: '認識一週年', line: '一週年快樂！明年也一起吧。' },
+    round1: { label: '第 1 輪活', line: '第一輪活幹完啦！' },
+    round100: { label: '第 100 輪活', line: '一起幹了 100 輪啦！' },
+    round1000: { label: '第 1000 輪活', line: '1000 輪了……我們真能幹。' },
+    busy50: { label: '一天干了 50 輪', line: '今天干了 50 輪，歇會兒吧？' },
+    night: { label: '凌晨 {h} 點還在陪你', line: '都凌晨 {h} 點了，早點睡呀。' },
+    pats100: { label: '摸頭 100 次', line: '已經被摸了 100 次頭了……' },
     friend: { label: '第一次有了好朋友', line: '我有好朋友啦！' },
   }
   const DAYS_AT = { days7: 7, days30: 30, days100: 100, days365: 365 }
@@ -32,7 +32,7 @@
     const pad = n => String(n).padStart(2, '0')
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
   }
-  // 本地日期那天的 0 点（跨夏令时也按日历日算）
+  // 本地日期那天的 0 點（跨夏令時也按日曆日算）
   const dayStart = ms => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() }
   const daysBetween = (fromMs, toMs) => Math.round((dayStart(toMs) - dayStart(fromMs)) / DAY)
   const addDays = (ms, n) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime() }
@@ -64,7 +64,7 @@
   }
 
   const pairKey = (a, b) => (a < b ? `${a}+${b}` : `${b}+${a}`)
-  // 在桌面上的一分钟：每只 +1；同时在场的每一对也 +1（第二页「一起站了多久」「第一次一起」）
+  // 在桌面上的一分鐘：每隻 +1；同時在場的每一對也 +1（第二頁「一起站了多久」「第一次一起」）
   function addMinute(store, chars, nowMs) {
     let out = store
     const list = [...new Set(chars || [])]
@@ -84,13 +84,13 @@
   function bump(store, ch, kind, nowMs) {
     if (!KINDS.includes(kind)) return store
     const rec = recOf(store, ch)
-    // 今天的摸 / 戳次数（第二页「今天被摸了好多次」用）：换天从 0 数
+    // 今天的摸 / 戳次數（第二頁「今天被摸了好多次」用）：換天從 0 數
     const day = localDay(nowMs), t = rec.today && rec.today.day === day ? rec.today : { day, pats: 0, pokes: 0 }
     const today = kind === 'angry' ? rec.today : { ...t, [kind]: t[kind] + 1 }
     return put(store, ch, { ...rec, firstMet: meet(rec, nowMs), [kind]: rec[kind] + 1, ...(today ? { today } : {}) })
   }
 
-  // 看有没有新达成的小成就；日期：认识 N 天按 firstMet 往后数，其余按 nowMs（这一轮结束 / 这次摸头的时刻）
+  // 看有沒有新達成的小成就；日期：認識 N 天按 firstMet 往後數，其餘按 nowMs（這一輪結束 / 這次摸頭的時刻）
   function checkMilestones(store, ch, nowMs, opts) {
     const rec = recOf(store, ch)
     const got = { ...rec.milestones }
@@ -112,7 +112,7 @@
 
   const milestoneLabel = (id, rec) => MILESTONES[id].label.replace('{h}', rec.nightHour == null ? '' : rec.nightHour)
 
-  // 和她分最高的那一对（还没有一对有分：null）
+  // 和她分最高的那一對（還沒有一對有分：null）
   function bestFriend(friendship, ch, names) {
     if (!Friendship) return null
     let best = null
@@ -148,7 +148,7 @@
     }
   }
 
-  // 第二页的朋友：友谊记录里有分、对方装着的那几对；心多的在前，同心看一起站得久的，最多 FRIENDS_MAX 个
+  // 第二頁的朋友：友誼記錄裡有分、對方裝著的那幾對；心多的在前，同心看一起站得久的，最多 FRIENDS_MAX 個
   const FRIENDS_MAX = 4
   function friendsOf(store, ch, { friendship, installed }) {
     if (!Friendship) return []
@@ -166,11 +166,11 @@
     out.sort((x, y) => y.points - x.points || y.minutes - x.minutes)
     return out.slice(0, FRIENDS_MAX).map(({ points, ...f }) => f)
   }
-  // 她参与的最近几段对话（第二页最下面）
+  // 她參與的最近幾段對話（第二頁最下面）
   const CHATS_SHOWN = 5
   const chatsOf = (store, ch) => (store.chats || []).filter(c => c.lines.some(([who]) => who === ch)).slice(0, CHATS_SHOWN)
 
-  // 外壳存的备份（notebook.json）并回网页的存储：每个角色留「多的那份」，绝不把数往回拉；坏记录丢掉
+  // 外殼存的備份（notebook.json）並回網頁的存儲：每個角色留「多的那份」，絕不把數往回拉；壞記錄丟掉
   const NUMS = ['firstMet', 'minutes', 'rounds', 'workMs', 'longestMs', 'pats', 'pokes', 'angry', 'before', 'lastTs']
   const validRec = r => r && typeof r === 'object' && !Array.isArray(r) && NUMS.every(k => r[k] === undefined || Number.isFinite(r[k]))
   const size = r => (r.rounds || 0) + (r.minutes || 0) + (r.pats || 0) + (r.pokes || 0) + (r.angry || 0) + (r.before || 0)
@@ -183,7 +183,7 @@
     for (const [ch, r] of Object.entries(saved.chars || {})) if (validRec(r) && (!chars[ch] || size(r) > size(chars[ch]))) chars[ch] = r
     const pos = [local.installedAt, saved.installedAt].filter(x => Number.isFinite(x) && x > 0)
     const live = [local.liveSince, saved.liveSince].filter(Number.isFinite)
-    // 每一对：分钟取多的、第一次取早的；对话按时间去重、新的在前
+    // 每一對：分鐘取多的、第一次取早的；對話按時間去重、新的在前
     const pairs = {}
     for (const src of [local.pairs, saved.pairs]) for (const [key, p] of Object.entries(isStore(src) ? src : {})) {
       if (!p || !Number.isFinite(p.minutes)) continue
@@ -205,7 +205,7 @@
     return out
   }
 
-  // 最近她们聊了什么（第二页最下面）：新的在前，全局留 CHAT_KEEP 段，只存角色和台词
+  // 最近她們聊了什麼（第二頁最下面）：新的在前，全局留 CHAT_KEEP 段，只存角色和臺詞
   const CHAT_KEEP = 30
   function logChat(store, lines, nowMs) {
     const entry = { t: nowMs, lines: lines.map(([who, text]) => [who, text]) }
