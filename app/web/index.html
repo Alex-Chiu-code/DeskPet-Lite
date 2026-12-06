@@ -56,7 +56,7 @@ html.aura-off #aura, html.aura-off .aura-rings { display: none; }
 #body img { position: absolute; top: 0; bottom: 0; left: -27.5%; width: 155%; height: 100%; object-fit: contain; object-position: 50% 100%;
   opacity: 0; transition: opacity .35s ease; }
 #body img.on { opacity: 1; }
-#body img#blink { transition: none; }
+#body img#blink { transition: none; z-index: 3; }
 #body img:not([src]), #body img[src=""] { visibility: hidden; }   /* 還沒換上立繪：WebKit 會給沒圖的 img 畫一圈灰框（額外那隻剛開窗口時閃一下） */
 #fx { position: absolute; inset: 0; transition: opacity .3s; pointer-events: none; }
 /* 閒著久了：身邊的特效淡出（見「特效省電」） */
@@ -376,12 +376,21 @@ function showImage(url, instant) {
   next.onload = () => {
     next.onload = null
     if (currentUrl !== url || next !== spare) return
-    next.classList.add('on'); active.classList.remove('on')
-    spare = active; active = next
+    // 新圖放上面淡入、舊圖整張留在底下，淡完才拿掉（DeskPet-Lite）。原本兩張交叉淡入，中間兩張都半透明，整個人透明閃一下
+    const old = active
+    next.style.zIndex = 2; old.style.zIndex = 1
+    next.classList.add('on')
+    spare = old; active = next
     swappedAt = Date.now()
+    clearTimeout(fadeOffTimer)
+    fadeOffTimer = setTimeout(() => {
+      if (old === active) return
+      old.style.transition = 'none'; old.classList.remove('on'); void old.offsetWidth; old.style.transition = ''
+    }, 400)
   }
   next.src = url
 }
+let fadeOffTimer = 0
 // 兜底：任何時候都保證正好有一張圖在顯示
 setInterval(() => {
   if (active === spare) spare = active === imgA ? imgB : imgA
