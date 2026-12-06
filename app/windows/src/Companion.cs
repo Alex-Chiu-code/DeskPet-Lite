@@ -17,7 +17,7 @@ namespace CrossPet
     /// 貼邊的計算和主桌寵共用 Pet.Dock.cs 裡的純函數；這裡只放她自己的狀態。和 macOS 的 Companion.swift 一一對應。
     /// 窗口是 DirectHost（系統直接合成網頁，開窗口不卡；見那個文件），鼠標由網頁交過來（pointer 消息）
     /// </summary>
-    sealed class Companion
+    sealed class Companion : ITossBody
     {
         readonly Pet pet;
         public string Id { get; private set; }  // 窗口身份（頁面給的，集合來的收編客戶端後 key 變、id 不變）
@@ -72,6 +72,7 @@ namespace CrossPet
             Host.HandleCreated += (_, __) =>
             {
                 hwnd = Host.Handle;
+                Toss.Register(this);   // 丟出去、被撞（DeskPet-Lite，Toss.cs）
                 var dpi = Host.DpiScale;   // 和主桌寵一樣大（共用人物大小、文字大小）
                 Host.Size = new System.Drawing.Size((int)Math.Round(pageW * Pet.Scale * dpi), (int)Math.Round(pageH * Pet.Scale * dpi));
                 if (this.parked) return;   // 備著的先不擺，Adopt 時再擺
@@ -272,6 +273,7 @@ namespace CrossPet
             if (closed) return;
             closed = true;
             ready = false;
+            Toss.Unregister(this);
             foreach (var t in timers) t.Stop();
             timers.Clear();
             slideTimer?.Stop();
@@ -326,13 +328,18 @@ namespace CrossPet
         void Drag()
         {
             if (closed) return;
+            Toss.Stop(this);   // 還在滑的時候又被抓起來
             Undock();
             // 甩：拖動時橫向來回反轉方向（往回超過 18（按 100% 縮放算）算一次反轉），0.9 秒內兩次以上就算在甩
             var turn = 18 * Host.DpiScale;
             bool shook = false; double swingX = Host.Left, swingDir = 0; var swings = new List<DateTime>(); var lastShake = DateTime.MinValue;
+            var trail = new List<(double t, double x, double y)>();   // 丟出去：記最近的移動，放手時算速度
             EventHandler onMove = (_, __) =>
             {
                 double x = Host.Left;
+                var now = Toss.Now;
+                trail.Add((now, Host.Left, Host.Top));
+                if (trail.Count > 64) trail.RemoveAll(p => now - p.t > TossPhysics.SampleWindow * 2);
                 if (swingDir == 0) { if (Math.Abs(x - swingX) > turn) { swingDir = x > swingX ? 1 : -1; swingX = x; } }
                 else if ((x - swingX) * swingDir > 0) swingX = x;
                 else if ((swingX - x) * swingDir > turn)
@@ -347,6 +354,10 @@ namespace CrossPet
             try { Host.DragMove(); } catch { }
             Host.LocationChanged -= onMove;
             if (closed) return;
+            // 放手時夠快：丟出去（滑到停才存位置，見 TossStopped）
+            trail.Add((Toss.Now, Host.Left, Host.Top));
+            var (vx, vy) = TossPhysics.ReleaseVelocity(trail, Toss.Now, TossPhysics.MaxSpeed * Host.DpiScale);
+            if (Toss.Launch(this, vx, vy)) return;
             SaveOrigin(force: true);
             if (!shook) CheckDock();
         }
@@ -580,6 +591,14 @@ namespace CrossPet
                 else if ((DateTime.UtcNow - dockLeaveAt.Value).TotalSeconds > 0.3) { dockHover = false; dockLeaveAt = null; ApplyDock(); }
             }
         }
+
+        // ---------------- 丟出去（DeskPet-Lite）：物理和計時器在 Toss.cs ----------------
+        IntPtr ITossBody.TossHandle => closed ? IntPtr.Zero : hwnd;
+        double ITossBody.TossDpi => closed ? 1 : Host.DpiScale;
+        bool ITossBody.TossReady => IsOpen && ready && !parked && !leaving && !concealedShown && dock == null;
+        void ITossBody.TossJs(string code) => Js(code);
+        void ITossBody.TossStopped() => SaveOrigin(force: true);
+        void ITossBody.TossDock(string side) { if (!closed && Pet.EdgeDockEnabled) SetDock(side); }
 
         /// <summary>窗口現在在哪（物理像素）；沒開好返回 null</summary>
         public CompanionPlace.Rect? Frame

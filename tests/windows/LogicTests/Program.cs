@@ -381,6 +381,7 @@ static class Program
             Check("hub：沒寫端口 = port 為 null（回頭查監聽端口）", h3 != null && h3.Value.port == null);
         }
 
+        TossTests();
         Console.WriteLine(fails == 0 ? "全部通過" : $"{fails} 項失敗");
         return fails == 0 ? 0 : 1;
     }
@@ -415,4 +416,83 @@ static class Program
         JsonValueKind.False => false,
         _ => null,
     };
+
+    // ---- 丟出去（DeskPet-Lite，TossPhysics.cs） ----
+    static void TossTests()
+    {
+        var one = new List<TossPhysics.Screen> { new TossPhysics.Screen(new TossPhysics.Rect(0, 0, 1920, 1080), new TossPhysics.Rect(0, 0, 1920, 1040)) };
+        TossPhysics.Mover M(double x, double y, double vx, double vy) => new TossPhysics.Mover { X = x, Y = y, W = 260, H = 362, Vx = vx, Vy = vy };
+        double Run(ref TossPhysics.Mover m, double decel, IList<TossPhysics.Screen> sc, out string side, double maxT = 20)
+        {
+            double t = 0; side = null;
+            while (m.Speed > 0 && t < maxT) { side = TossPhysics.Advance(ref m, 1 / 60.0, decel, sc, false); t += 1 / 60.0; if (side != null) break; }
+            return t;
+        }
+
+        // 放手速度
+        var trail = new List<(double, double, double)> { (0.0, 0, 0), (0.9, 100, 0), (0.95, 150, 0), (1.0, 200, 0) };
+        var (vx, vy) = TossPhysics.ReleaseVelocity(trail, 1.0, 4000);
+        Check("放手速度只看最後 0.12 秒", Math.Abs(vx - 1000) < 1 && vy == 0);
+        (vx, vy) = TossPhysics.ReleaseVelocity(new List<(double, double, double)> { (0.0, 0, 0), (0.5, 300, 0), (1.0, 300, 0) }, 1.0, 4000);
+        Check("放手前停住：速度 0", vx == 0 && vy == 0);
+        (vx, vy) = TossPhysics.ReleaseVelocity(new List<(double, double, double)> { (0.95, 0, 0), (1.0, 3000, 4000) }, 1.0, 4000);
+        Check("速度上限等比例縮", Math.Abs(Math.Sqrt(vx * vx + vy * vy) - 4000) < 1 && Math.Abs(vx / vy - 0.75) < 1e-6);
+
+        // 摩擦力：停下時間 = v / a，距離 = v² / 2a（和幀率無關）
+        var m1 = M(200, 300, 1400, 0);
+        var t1 = Run(ref m1, 2800, one, out _);
+        Check("木地板 1400 px/s 約 0.5 秒停", Math.Abs(t1 - 0.5) < 0.03);
+        Check("滑行距離 = v²/2a", Math.Abs((m1.X - 200) - 1400.0 * 1400 / 2 / 2800) < 2);
+        var m2 = M(200, 300, 700, 0);
+        var t2 = Run(ref m2, 2800, one, out _);
+        Check("越大力滑越久", t1 > t2 * 1.9);
+        var a60 = M(200, 300, 1000, 0); var a144 = M(200, 300, 1000, 0);
+        while (a60.Speed > 0) TossPhysics.Advance(ref a60, 1 / 60.0, 2800, one, false);
+        while (a144.Speed > 0) TossPhysics.Advance(ref a144, 1 / 144.0, 2800, one, false);
+        Check("60 和 144 FPS 滑一樣遠", Math.Abs(a60.X - a144.X) < 1);
+        Check("冰面比木地板滑", TossPhysics.Friction("ice") < TossPhysics.Friction("wood") && TossPhysics.Friction("wood") < TossPhysics.Friction("carpet") && TossPhysics.Friction("???") == TossPhysics.Friction("wood"));
+
+        // 撞牆
+        var w = M(1500, 300, 3000, 0);
+        string side;
+        Run(ref w, 2800, one, out side);
+        Check("撞右牆反彈回來、留在螢幕裡", side == null && w.X + w.W <= 1920 && w.X < 1660);
+        var d = M(1500, 300, 3000, 0);
+        side = null;
+        for (int i = 0; i < 120 && side == null; i++) side = TossPhysics.Advance(ref d, 1 / 60.0, 2800, one, true);
+        Check("貼邊模式：撞右牆回傳 right、停住", side == "right" && d.Speed == 0 && Math.Abs(d.X + d.W - 1920) < 0.01);
+        var down = M(800, 600, 0, 3000);
+        Run(ref down, 2800, one, out _);
+        Check("往下撞到工作列上緣反彈", down.Y + down.H <= 1040 && down.Y < 678);
+        var up = M(800, 100, 0, -3000);
+        Run(ref up, 2800, one, out side);
+        Check("往上撞到頂、貼邊模式也只反彈", side == null && up.Y >= 0);
+
+        // 雙螢幕：右邊接著一塊（比較矮）。可以滑過去；滑到矮螢幕下面的空洞會被夾回
+        var two = new List<TossPhysics.Screen> {
+            new TossPhysics.Screen(new TossPhysics.Rect(0, 0, 1920, 1080), new TossPhysics.Rect(0, 0, 1920, 1040)),
+            new TossPhysics.Screen(new TossPhysics.Rect(1920, 0, 3200, 720), new TossPhysics.Rect(1920, 0, 3200, 720)) };
+        var cross = M(1500, 200, 3000, 0);
+        Run(ref cross, 2800, two, out _);
+        Check("滑到相鄰的螢幕", cross.X > 1920);
+        var hole = M(1500, 650, 3000, 0);   // 中心 y = 831，右邊螢幕只到 720：右邊是牆
+        Run(ref hole, 2800, two, out _);
+        Check("右邊螢幕比較矮：下半段撞牆反彈", hole.X + hole.W <= 1920);
+        var left = new List<TossPhysics.Screen> {
+            new TossPhysics.Screen(new TossPhysics.Rect(-1280, 0, 0, 1024), new TossPhysics.Rect(-1280, 0, 0, 984)),
+            new TossPhysics.Screen(new TossPhysics.Rect(0, 0, 1920, 1080), new TossPhysics.Rect(0, 0, 1920, 1040)) };
+        var neg = M(300, 300, -3000, 0);
+        Run(ref neg, 2800, left, out _);
+        Check("左邊螢幕座標是負的也能滑過去", neg.X < 0 && neg.X >= -1280);
+
+        // 互撞
+        var a = M(0, 0, 2000, 0); var b = M(150, 0, 0, 0);
+        Check("撞到：交換速度", TossPhysics.Collide(ref a, ref b) && b.Vx > 1500 && a.Vx < 400 && a.Vx >= 0);
+        Check("撞完推開不再重疊", !TossPhysics.Overlap(TossPhysics.BodyBox(a), TossPhysics.BodyBox(b)));
+        var c = M(0, 0, -500, 0); var e = M(150, 0, 0, 0);
+        Check("正在分開不算撞", !TossPhysics.Collide(ref c, ref e) && e.Vx == 0);
+        var f = M(0, 0, 2000, 0); var g = M(600, 0, 0, 0);
+        Check("離很遠不算撞", !TossPhysics.Collide(ref f, ref g));
+        Check("傾斜方向跟著水平速度、有上限", TossPhysics.Lean(2000, 1) > 0 && TossPhysics.Lean(-2000, 1) < 0 && TossPhysics.Lean(99999, 1) == TossPhysics.MaxLean);
+    }
 }

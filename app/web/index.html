@@ -2476,6 +2476,37 @@ function shaken() {
   }
   shakeEndTimer = setTimeout(react, 900)
 }
+// 丟出去（DeskPet-Lite）：外殼放手時（tossed）、被撞到時（bumped）各呼叫一次，停下時 tossEnd。
+// 位置由外殼每幀移動；這裡只管整個人往水平方向傾斜，再用滑行時間慢慢轉回正（一次 CSS 過渡，不用每幀呼叫）。
+// 閒著時才換表情（用力丟會暈、被撞會驚訝）；在幹活、等你回答、貼邊、彩蛋、道別、更新中只傾斜
+let tossTimer = null
+function tossLean(deg, sec) {
+  const f = $('figure')
+  f.style.transition = 'none'
+  f.style.transformOrigin = '50% 83%'
+  f.style.transform = `rotate(${deg}deg)`
+  void f.offsetWidth
+  f.style.transition = `transform ${Math.max(0.2, sec)}s cubic-bezier(.2,.6,.4,1)`
+  f.style.transform = 'rotate(0deg)'
+}
+function tossFree() {
+  return !(egg || tucked || farewellLine !== null || updatingNow || devHeld() || sulking || multi) && !aiActivity()
+}
+function tossed(lean, sec, hard) {
+  tossLean(lean, sec)
+  lastActive = Date.now()
+  if (hard && tossFree()) show('dizzy', true)
+}
+function bumped(lean, sec) {
+  tossLean(lean, sec)
+  lastActive = Date.now()
+  if (tossFree() && pose !== 'dizzy') show('surprised', true)
+}
+function tossEnd() {
+  const f = $('figure')
+  clearTimeout(tossTimer)
+  tossTimer = setTimeout(() => { f.style.transition = 'transform .25s ease-out'; f.style.transform = '' }, 50)
+}
 // 甩停了：回到手上的活（AI 最新的那個動作；不換臺詞，抱怨還留在氣泡裡）
 function resumeWork() {
   if (aiActivity() !== 'work') return react()

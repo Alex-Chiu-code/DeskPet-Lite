@@ -64,7 +64,8 @@ def wanted_text() -> str:
 def t2s_map() -> dict:
     """简体模式的對照表（app/web/lang-t2s.js）：程式裡的文字現在是繁體，简体字型的子集要用轉回简体的文字做"""
     text = (ROOT / "app" / "web" / "lang-t2s.js").read_text(encoding="utf-8")
-    return json.loads(text[text.index("{"):text.rindex("}") + 1])
+    start = text.index("{", text.index("__deskpetT2S"))   # 註解裡可能有大括號：從變數名後面開始找
+    return json.loads(text[start:text.rindex("}") + 1])
 
 
 def rename(font, family: str) -> None:

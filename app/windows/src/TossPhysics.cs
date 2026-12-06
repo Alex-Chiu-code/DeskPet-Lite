@@ -1,0 +1,182 @@
+using System;
+using System.Collections.Generic;
+
+namespace CrossPet
+{
+    /// <summary>
+    /// 丟出去（DeskPet-Lite）的純計算：放手速度、摩擦力減速、撞牆、互撞。不碰視窗和介面，LogicTests 直接測。
+    /// 設計見 docs/superpowers/specs/2026-12-07-toss-design.md。座標、速度都是實體像素（速度：像素/秒）；
+    /// 手感常數用 DIP（100% 縮放的像素）寫，用的時候乘上螢幕縮放。
+    /// </summary>
+    static class TossPhysics
+    {
+        // ---- 手感常數（使用者試手感後調這裡） ----
+        public const double SampleWindow = 0.12;   // 放手速度只看最後這麼多秒
+        public const double MinThrow = 300;        // 低於這個速度（DIP/秒）不算丟，放手就停
+        public const double MaxSpeed = 4000;       // 速度上限（DIP/秒）
+        public const double HardThrow = 2800;      // 這麼快算用力丟：閒著時會暈
+        public const double WallBounce = 0.6;      // 撞牆後保留的速度比例
+        public const double BodyBounce = 0.7;      // 互撞的恢復係數（1 = 完全彈性）
+        public const double MaxLean = 14;          // 最大傾斜角度（度）
+        public const double MaxStep = 1 / 120.0;   // 每一小步最多推進幾秒（太大的一步拆開算，快速撞牆才不會穿過去）
+
+        /// <summary>地面材質 → 減速度（DIP/秒²）。認不得的值當木地板</summary>
+        public static double Friction(string floor)
+        {
+            switch (floor)
+            {
+                case "ice": return 900;
+                case "carpet": return 6500;
+                default: return 2800;   // wood
+            }
+        }
+
+        public struct Rect
+        {
+            public double L, T, R, B;
+            public Rect(double l, double t, double r, double b) { L = l; T = t; R = r; B = b; }
+            public bool Contains(double x, double y) => x >= L && x < R && y >= T && y < B;
+        }
+        /// <summary>一塊螢幕：Bounds 判斷相鄰，Work（扣掉工作列）是她能待的範圍</summary>
+        public struct Screen
+        {
+            public Rect Bounds, Work;
+            public Screen(Rect bounds, Rect work) { Bounds = bounds; Work = work; }
+        }
+
+        /// <summary>一隻在滑的：視窗左上角、大小、速度</summary>
+        public struct Mover
+        {
+            public double X, Y, Vx, Vy, W, H;
+            public double Speed => Math.Sqrt(Vx * Vx + Vy * Vy);
+        }
+
+        /// <summary>放手速度：samples 是拖曳中記下的 (秒, x, y)，只看 now 之前 SampleWindow 秒內的。
+        /// 不到兩點（放手前停住了）就是 0。超過上限時等比例縮到上限（maxSpeed 是實體像素/秒）</summary>
+        public static (double vx, double vy) ReleaseVelocity(IList<(double t, double x, double y)> samples, double now, double maxSpeed)
+        {
+            int first = -1;
+            for (int i = 0; i < samples.Count; i++) if (now - samples[i].t <= SampleWindow) { first = i; break; }
+            if (first < 0 || first == samples.Count - 1) return (0, 0);
+            var a = samples[first]; var b = samples[samples.Count - 1];
+            var dt = Math.Max(1 / 60.0, b.t - a.t);
+            double vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt;
+            var s = Math.Sqrt(vx * vx + vy * vy);
+            if (s > maxSpeed) { vx *= maxSpeed / s; vy *= maxSpeed / s; }
+            return (vx, vy);
+        }
+
+        /// <summary>傾斜角度（度）：照水平速度，往右丟向右倒</summary>
+        public static double Lean(double vx, double dpi) => Math.Max(-MaxLean, Math.Min(MaxLean, vx / dpi / MaxSpeed * MaxLean * 1.6));
+
+        /// <summary>照摩擦力從這個速度滑到停要幾秒</summary>
+        public static double StopTime(double speed, double decel) => decel > 0 ? speed / decel : 0;
+
+        /// <summary>
+        /// 往前推 dt 秒（內部拆成小步）。decel：減速度（實體像素/秒²）。dockSides：左右外牆是貼邊而不是反彈。
+        /// 回傳 "left" / "right"：撞到要貼邊的那一側（已經停住、位置夾在牆邊）；否則 null。
+        /// </summary>
+        public static string Advance(ref Mover m, double dt, double decel, IList<Screen> screens, bool dockSides)
+        {
+            int steps = Math.Max(1, (int)Math.Ceiling(dt / MaxStep));
+            double h = dt / steps;
+            for (int i = 0; i < steps; i++)
+            {
+                var s0 = m.Speed;
+                if (s0 <= 0) { m.Vx = m.Vy = 0; return null; }
+                var s1 = Math.Max(0, s0 - decel * h);
+                // 這一小步裡速度從 s0 線性降到 s1：位移用平均速度（摩擦力是固定減速，這樣算是精確的）
+                double avg = (s0 + s1) / 2 / s0;
+                m.X += m.Vx * avg * h; m.Y += m.Vy * avg * h;
+                m.Vx *= s1 / s0; m.Vy *= s1 / s0;
+                var side = Walls(ref m, screens, dockSides);
+                if (side != null) return side;
+            }
+            return null;
+        }
+
+        /// <summary>撞牆：夾回範圍、反彈或貼邊。範圍是中心所在螢幕的工作區；和別的螢幕相鄰的那一邊放行（可以滑過去）；
+        /// 中心在空洞（不屬於任何螢幕）時用最近的那一塊</summary>
+        public static string Walls(ref Mover m, IList<Screen> screens, bool dockSides)
+        {
+            if (screens == null || screens.Count == 0) return null;
+            double cx = m.X + m.W / 2, cy = m.Y + m.H / 2;
+            var s = Nearest(screens, cx, cy);
+            var lim = s.Work;
+            bool openL = Neighbor(screens, s, cx, cy, 0), openR = Neighbor(screens, s, cx, cy, 1),
+                 openT = Neighbor(screens, s, cx, cy, 2), openB = Neighbor(screens, s, cx, cy, 3);
+            if (!openL && m.X < lim.L)
+            {
+                m.X = lim.L;
+                if (m.Vx < 0) { if (dockSides) { m.Vx = m.Vy = 0; return "left"; } m.Vx = -m.Vx * WallBounce; }
+            }
+            if (!openR && m.X + m.W > lim.R)
+            {
+                m.X = lim.R - m.W;
+                if (m.Vx > 0) { if (dockSides) { m.Vx = m.Vy = 0; return "right"; } m.Vx = -m.Vx * WallBounce; }
+            }
+            if (!openT && m.Y < lim.T) { m.Y = lim.T; if (m.Vy < 0) m.Vy = -m.Vy * WallBounce; }
+            if (!openB && m.Y + m.H > lim.B) { m.Y = lim.B - m.H; if (m.Vy > 0) m.Vy = -m.Vy * WallBounce; }
+            return null;
+        }
+
+        /// <summary>點在哪塊螢幕；都不在（空洞）就找離得最近的那塊</summary>
+        public static Screen Nearest(IList<Screen> screens, double x, double y)
+        {
+            Screen best = screens[0]; double bd = double.MaxValue;
+            foreach (var s in screens)
+            {
+                if (s.Bounds.Contains(x, y)) return s;
+                double dx = Math.Max(0, Math.Max(s.Bounds.L - x, x - s.Bounds.R)), dy = Math.Max(0, Math.Max(s.Bounds.T - y, y - s.Bounds.B));
+                var d = dx * dx + dy * dy;
+                if (d < bd) { bd = d; best = s; }
+            }
+            return best;
+        }
+
+        /// <summary>這一邊（0 左、1 右、2 上、3 下）在中心這個高度／水平位置有沒有接著另一塊螢幕</summary>
+        static bool Neighbor(IList<Screen> screens, Screen s, double cx, double cy, int side)
+        {
+            foreach (var o in screens)
+            {
+                if (o.Bounds.L == s.Bounds.L && o.Bounds.T == s.Bounds.T && o.Bounds.R == s.Bounds.R && o.Bounds.B == s.Bounds.B) continue;
+                switch (side)
+                {
+                    case 0: if (Math.Abs(o.Bounds.R - s.Bounds.L) < 2 && cy >= o.Bounds.T && cy < o.Bounds.B) return true; break;
+                    case 1: if (Math.Abs(o.Bounds.L - s.Bounds.R) < 2 && cy >= o.Bounds.T && cy < o.Bounds.B) return true; break;
+                    case 2: if (Math.Abs(o.Bounds.B - s.Bounds.T) < 2 && cx >= o.Bounds.L && cx < o.Bounds.R) return true; break;
+                    case 3: if (Math.Abs(o.Bounds.T - s.Bounds.B) < 2 && cx >= o.Bounds.L && cx < o.Bounds.R) return true; break;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>碰撞範圍：視窗裡大約人物身體那一塊（名牌、額度、透明的邊不算）</summary>
+        public static Rect BodyBox(Mover m) => new Rect(m.X + m.W * 0.2, m.Y + m.H * 0.2, m.X + m.W * 0.8, m.Y + m.H * 0.83);
+
+        public static bool Overlap(Rect a, Rect b) => a.L < b.R && b.L < a.R && a.T < b.B && b.T < a.B;
+
+        /// <summary>
+        /// 互撞：兩塊身體重疊、而且正在靠近時，沿中心連線用等質量、恢復係數 BodyBounce 的碰撞交換速度，再把兩隻推開。
+        /// 回傳 true = 撞了（b 被撞）。a、b 誰在動都可以（b 原本停著也行）
+        /// </summary>
+        public static bool Collide(ref Mover a, ref Mover b)
+        {
+            Rect ra = BodyBox(a), rb = BodyBox(b);
+            if (!Overlap(ra, rb)) return false;
+            double nx = (rb.L + rb.R - ra.L - ra.R) / 2, ny = (rb.T + rb.B - ra.T - ra.B) / 2;
+            var len = Math.Sqrt(nx * nx + ny * ny);
+            if (len < 1e-6) { nx = 1; ny = 0; } else { nx /= len; ny /= len; }
+            var vrel = (a.Vx - b.Vx) * nx + (a.Vy - b.Vy) * ny;
+            if (vrel <= 0) return false;   // 已經在分開
+            var j = (1 + BodyBounce) / 2 * vrel;
+            a.Vx -= j * nx; a.Vy -= j * ny;
+            b.Vx += j * nx; b.Vy += j * ny;
+            // 推開：沿重疊比較少的那一軸，各退一半
+            double ox = Math.Min(ra.R, rb.R) - Math.Max(ra.L, rb.L), oy = Math.Min(ra.B, rb.B) - Math.Max(ra.T, rb.T);
+            if (ox < oy) { var d = ox / 2 * Math.Sign(nx == 0 ? 1 : nx); a.X -= d; b.X += d; }
+            else { var d = oy / 2 * Math.Sign(ny == 0 ? 1 : ny); a.Y -= d; b.Y += d; }
+            return true;
+        }
+    }
+}

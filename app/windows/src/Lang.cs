@@ -28,7 +28,7 @@ namespace CrossPet
                 try
                 {
                     var text = File.ReadAllText(Path.Combine(Store.Install, "web", "lang-t2s.js"));
-                    var i = text.IndexOf('{'); var j = text.LastIndexOf('}');
+                    var i = text.IndexOf('{', text.IndexOf("__deskpetT2S", StringComparison.Ordinal)); var j = text.LastIndexOf('}');   // 註解裡可能有大括號：從變數名後面開始找
                     if (Store.Json.DeserializeObject(text.Substring(i, j - i + 1)) is Dictionary<string, object> d)
                         foreach (var kv in d)
                             if (kv.Key.Length == 1 && kv.Value is string s && s.Length == 1) map[kv.Key[0]] = s[0];

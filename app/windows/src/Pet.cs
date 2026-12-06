@@ -78,6 +78,7 @@ namespace CrossPet
                 ResizeHost(Scale);
                 RestorePosition();
                 RegisterHideHotKey();
+                Toss.Register(this);   // 丟出去、被撞（DeskPet-Lite，Toss.cs）
             };
             // 拖動 / 單擊 / 右鍵：網頁收到鼠標後交給外殼（pointer 消息，見 HandlePointer），外殼照舊處理（和 macOS 版的 DragView 一樣）
             // 鼠標只在桌寵本體、氣泡、名牌、額度上才接（hitRects），窗口其餘地方穿過去，點擊直接落到後面的窗口

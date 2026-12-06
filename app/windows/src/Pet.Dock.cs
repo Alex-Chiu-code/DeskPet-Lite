@@ -92,7 +92,7 @@ namespace CrossPet
         internal static string DockSide(Native.RECT r, System.Drawing.Rectangle wa, System.Drawing.Rectangle screen, IEnumerable<System.Drawing.Rectangle> otherScreens, double pageW)
         {
             int w = r.Right - r.Left, mid = r.Left + w / 2;
-            double reach = w * (BaseWidth / pageW) * 0.3;
+            double reach = w * (BaseWidth / pageW) * 0.6;   // DeskPet-Lite：人物中心離邊緣 0.6 個身寬內就貼（原本 0.3，要推出去約 1/5，使用者覺得太難貼）
             bool Neighbor(bool left) => otherScreens.Any(o => o.Top < r.Bottom && o.Bottom > r.Top &&
                 (left ? Math.Abs(o.Right - screen.Left) < 2 : Math.Abs(o.Left - screen.Right) < 2));
             if (mid - wa.Left < reach && !Neighbor(true)) return "left";

@@ -52,13 +52,18 @@ namespace CrossPet
 
         void Drag()
         {
+            Toss.Stop(this);   // 還在滑的時候又被抓起來
             Undock();
             // 甩：拖動時橫向來回反轉方向（記住這個方向上的最遠點，往回超過 18（按 100% 縮放算）算一次反轉），0.9 秒內兩次以上就算在甩（惹她生氣）
             var turn = 18 * Host.DpiScale;
             bool shook = false; double swingX = Host.Left, swingDir = 0; var swings = new List<DateTime>(); var lastShake = DateTime.MinValue;
+            var trail = new List<(double t, double x, double y)>();   // 丟出去：記最近的移動，放手時算速度
             EventHandler onMove = (_, __) =>
             {
                 double x = Host.Left;
+                var now = Toss.Now;
+                trail.Add((now, Host.Left, Host.Top));
+                if (trail.Count > 64) trail.RemoveAll(p => now - p.t > TossPhysics.SampleWindow * 2);
                 if (swingDir == 0) { if (Math.Abs(x - swingX) > turn) { swingDir = x > swingX ? 1 : -1; swingX = x; } }
                 else if ((x - swingX) * swingDir > 0) swingX = x;
                 else if ((swingX - x) * swingDir > turn)
@@ -72,6 +77,10 @@ namespace CrossPet
             Host.LocationChanged += onMove;
             try { Host.DragMove(); } catch { }
             Host.LocationChanged -= onMove;
+            // 放手時夠快：丟出去（滑到停才存位置；丟出去不走「拖到邊貼邊」，撞到左右邊照「丟出去」的設定）
+            trail.Add((Toss.Now, Host.Left, Host.Top));
+            var (vx, vy) = TossPhysics.ReleaseVelocity(trail, Toss.Now, TossPhysics.MaxSpeed * Host.DpiScale);
+            if (Toss.Launch(this, vx, vy)) return;
             SavePosition();
             if (!shook) CheckDock();   // 甩她的時候鬆手不貼邊
         }

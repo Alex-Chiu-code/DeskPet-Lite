@@ -37,6 +37,9 @@ $out = Join-Path $buildDir 'windows\DeskPet-Lite'
 # 只刪這個固定位置：確認它確實在 repo 的 build\windows\ 底下
 $expected = [IO.Path]::GetFullPath((Join-Path $root 'build\windows\DeskPet-Lite'))
 if ([IO.Path]::GetFullPath($out) -ne $expected) { throw "輸出路徑不對：$out" }
+# 有人正從這個資料夾跑 DeskPet-Lite（例如桌面捷徑）：先停下來，不然刪到一半被鎖住，留下缺檔的資料夾
+$running = Get-Process -Name 'DeskPet-Lite' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($expected, [StringComparison]::OrdinalIgnoreCase) }
+if ($running) { throw "DeskPet-Lite 正從 $expected 執行中（PID $($running.Id -join ', ')），請先結束它再打包" }
 if (Test-Path -LiteralPath $expected) { Remove-Item -LiteralPath $expected -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $out 'tools') | Out-Null
 
