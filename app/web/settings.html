@@ -187,8 +187,6 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="dsQuota"><span></span></label></div></div>
   <div class="item"><div class="label">合并显示各家额度<small>额度小窗里把各家 AI 的额度排在一起，每行前面标名字；关着时只显示当前角色自己的</small></div>
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="quotaAggregate"><span></span></label></div></div>
-  <div class="item"><div class="label">Codex 重置提醒<small>官方提前宣布重置时，GPT 的额度下方多一行；右键「会重置吗？」可以问她。数据来自第三方网站 <button class="srclink" data-action="openCodexResets">codex-resets.com</button>，根据官方推文整理，预测不是 OpenAI 的承诺</small></div>
-    <div class="ctl"><label class="switch"><input type="checkbox" data-key="codexResets"><span></span></label></div></div>
   <div class="item"><div class="label">额度显示样式<small>额度条：每个额度一条，后面是剩余百分比和重置时间，剩得越少颜色越暖（蓝 → 橙 → 红）。DeepSeek 余额照旧是文字</small></div>
     <div class="ctl"><div class="seg" id="quotaStyle" data-key="quotaStyle"><button data-v="text">文字</button><button data-v="bars">额度条</button></div></div></div>
   <div class="item"><div class="label">额度栏显示峰谷时段<small>DeepSeek、GLM 的额度下面显示现在是高峰还是空闲（北京时间）。时间条：今天 24 小时，红色高峰、绿色空闲，竖线是现在；文字：只显示「高峰」或「空闲」。按 DeepSeek 官方 API 和 GLM 编程套餐的规则，其他渠道以各自价格为准；法定节假日暂不识别</small></div>
@@ -220,14 +218,10 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
     <div class="ctl"><select id="sitEvery" aria-label="久坐提醒间隔"><option value="30">每 30 分钟</option><option value="45">每 45 分钟</option><option value="60">每 60 分钟</option><option value="90">每 90 分钟</option><option value="120">每 120 分钟</option></select><label class="switch"><input type="checkbox" data-key="sitRemind"><span></span></label></div></div>
   <div class="item"><div class="label">喝水提醒<small>隔一阵提醒你喝口水；夜里 11 点到早上 7 点不提醒</small></div>
     <div class="ctl"><select id="waterEvery" aria-label="喝水提醒间隔"><option value="30">每 30 分钟</option><option value="45">每 45 分钟</option><option value="60">每 60 分钟</option><option value="90">每 90 分钟</option><option value="120">每 120 分钟</option></select><label class="switch"><input type="checkbox" data-key="waterRemind"><span></span></label></div></div>
-  <div class="item"><div class="label">检查更新</div>
-    <div class="ctl"><button data-action="checkUpdate">检查</button></div></div>
   <div class="item"><div class="label">文件夹<small>换立绘、加角色看「自定义角色」文档</small></div>
     <div class="ctl"><button data-action="openCharacters">角色</button><button data-action="openData">数据和状态</button></div></div>
   <div class="item"><div class="label">QQ 交流群<small>用着有问题、想要新角色、想先看到新版本，都可以来群里聊</small></div>
     <div class="ctl" id="qqCtl"></div></div>
-  <div class="item"><div class="label">反馈问题<small>点一下哪里要改就行，不用写长文</small></div>
-    <div class="ctl"><button data-action="feedback">反馈</button></div></div>
   <div class="item"><div class="label">开发者控制台<small>逐个检查姿态、跑场景演练</small></div>
     <div class="ctl"><button data-action="devConsole">打开</button></div></div>
 </div>

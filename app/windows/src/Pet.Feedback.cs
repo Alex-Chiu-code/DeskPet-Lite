@@ -24,7 +24,8 @@ namespace CrossPet
         // ---------------- 反馈问题 ----------------
         // 点选「哪方面」+ 必填一句「具体是哪里」，附上版本、系统、接入情况、最近日志，
         // 由页面拼成卡片，发到飞书群机器人。地址可在 settings.json 里用 "feedbackURL" 改（测试用）
-        const string FeedbackEndpoint = "https://open.feishu.cn/open-apis/bot/v2/hook/854f8a9a-d3f4-4705-b6f8-15cc007f714b";
+        // DeskPet-Lite：拿掉原作者的飛書群機器人地址，回報功能預設關閉（不會送出任何資料）
+        const string FeedbackEndpoint = "";
 
         void OpenFeedback()
         {

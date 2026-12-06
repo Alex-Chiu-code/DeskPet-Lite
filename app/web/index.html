@@ -584,12 +584,12 @@ setInterval(() => {
 // ---- Codex 重置提醒（设置里默认关；数据来自第三方网站 codex-resets.com，判断见 codex-resets.js）----
 // 只对 GPT 生效：官方提前宣布了重置，额度下方多一行；右键「会重置吗？」（外壳调 askReset）她按预测分档回答；
 // 出现新的强预测 / 新宣布，她闲着时主动说一次。连不上那个网站时安静失败（国内网络常见）
-const RESETS_URL = 'https://codex-resets.com/api/v1/status'
+const RESETS_URL = ''   // DeskPet-Lite：不連第三方網站 codex-resets.com，這個功能關閉
 let resetsOn = false, resetsData = null, resetsAt = 0, resetsTimer = null, codexResetSeenAt = 0, resetsWaiting = false
 let devResetsSaved = null   // 开发者控制台预演中：预演前的真实开关（见 devResetsPlay）
 function setCodexResets(on) {
   if (role !== 'main') return   // 额外那只不查、不提醒（只该做一次的事，见「多桌宠」）
-  resetsOn = !!on
+  resetsOn = !!on && RESETS_URL !== ''
   clearTimeout(resetsTimer)
   if (!resetsOn) { resetsData = null; resetsAt = 0; renderQuota(); return }
   pollResets()

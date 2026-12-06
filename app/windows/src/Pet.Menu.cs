@@ -96,7 +96,6 @@ namespace CrossPet
             }
             menu.Items.Add(layer);
             menu.Items.Add(Item("设置…", () => OpenSettings()));
-            menu.Items.Add(Item("反馈问题…", OpenFeedback));
             if (developer)
             {
                 menu.Items.Add(Item("开发者控制台…", OpenDev));

@@ -7,7 +7,8 @@ extension App {
     // MARK: 反馈问题
     // 右键「反馈问题…」：web/feedback.html 里点选「哪方面」+ 必填一句「具体是哪里」，App 附上版本、系统、接入情况、最近日志，
     // 由页面拼成卡片，发到飞书群机器人。地址可用 `defaults write io.github.crosspet feedbackURL <地址>` 改（测试用）
-    static let feedbackEndpoint = "https://open.feishu.cn/open-apis/bot/v2/hook/854f8a9a-d3f4-4705-b6f8-15cc007f714b"
+    // DeskPet-Lite：拿掉原作者的飛書群機器人地址，回報功能預設關閉
+    static let feedbackEndpoint = ""
 
     @objc func openFeedback() {
         if let w = feedbackWindow {

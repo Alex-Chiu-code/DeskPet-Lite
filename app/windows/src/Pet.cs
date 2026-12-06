@@ -26,7 +26,9 @@ namespace CrossPet
     /// </summary>
     sealed partial class Pet
     {
-        const string Repo = "lokicorvus/crosspet";
+        const string Repo = "Alex-Chiu-code/DeskPet-Lite";
+        // DeskPet-Lite：關閉自動更新（原版會下載 zip 並以 -ExecutionPolicy Bypass 執行裡面的 install.ps1，沒有簽章驗證）
+        const bool UpdatesEnabled = false;
         CoreWebView2Environment env;   // 浏览器进程崩溃后要换一个新的（见 RecoverWeb）
         public DirectHost Host { get; private set; }
         WebView2 web;
@@ -128,17 +130,20 @@ namespace CrossPet
                     }));
             };
             // 检查更新：启动后 20 秒、之后每 3 小时，电脑从睡眠中醒来时也查一次（很多人的电脑一直不关机，只是合盖）
-            Every(TimeSpan.FromHours(3), () => _ = CheckForUpdate());
-            Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) =>
+            if (UpdatesEnabled)
             {
-                if (e.Mode != Microsoft.Win32.PowerModes.Resume) return;
-                var wake = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };   // 等网络连上
-                wake.Tick += (__, ___) => { wake.Stop(); _ = CheckForUpdate(); };
-                wake.Start();
-            };
-            var first = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
-            first.Tick += (_, __) => { first.Stop(); _ = CheckForUpdate(); };
-            first.Start();
+                Every(TimeSpan.FromHours(3), () => _ = CheckForUpdate());
+                Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) =>
+                {
+                    if (e.Mode != Microsoft.Win32.PowerModes.Resume) return;
+                    var wake = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };   // 等网络连上
+                    wake.Tick += (__, ___) => { wake.Stop(); _ = CheckForUpdate(); };
+                    wake.Start();
+                };
+                var first = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+                first.Tick += (_, __) => { first.Stop(); _ = CheckForUpdate(); };
+                first.Start();
+            }
         }
 
         static void Every(TimeSpan t, Action a)

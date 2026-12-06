@@ -41,6 +41,7 @@ extension App {
     }
 
     func checkForUpdate(manual: Bool) {
+        return   // DeskPet-Lite：關閉自動更新（原版會 curl get.sh | bash，沒有簽章驗證）
         // 装的是测试版：也收下一个测试版。releases/latest 不含测试版，改看发布页的订阅源（releases.atom，不限流），
         // 在比现在新的版本里挑最新、且 macOS 安装包真的在的（测试版发布页删了、标签还留着的不算）；没有就照常查正式版
         if currentVersion.contains("-"), let feed = URL(string: "https://github.com/\(repoSlug)/releases.atom") {

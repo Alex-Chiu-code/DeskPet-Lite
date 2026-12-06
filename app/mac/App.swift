@@ -46,7 +46,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate {
 
 
     // 更新 用的
-    let repoSlug = "lokicorvus/crosspet"
+    let repoSlug = "Alex-Chiu-code/DeskPet-Lite"
     var lastUpdateCheck = "还没查过"
     var updating = false
 
