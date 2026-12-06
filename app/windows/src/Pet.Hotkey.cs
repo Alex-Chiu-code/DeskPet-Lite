@@ -22,12 +22,12 @@ namespace CrossPet
     sealed partial class Pet
     {
         // ---------------- 快捷键隐藏 ----------------
-        // 全局快捷键（默认 Ctrl+Alt+P）：按一下藏起来，再按一下出来；双击托盘图标也能叫出来。藏着时 AI 干活也不出来，重开恢复显示
+        // 全局快捷键（DeskPet-Lite 默认 Ctrl+Alt+L：L = Lite，也避开原版 CrossPet 的 Ctrl+Alt+P，两个可以同时开）：按一下藏起来，再按一下出来；双击托盘图标也能叫出来。藏着时 AI 干活也不出来，重开恢复显示
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hWnd, int id, uint mods, uint vk);
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hWnd, int id);
         const int HotKeyId = 0x4350;
-        static readonly (string id, string label, uint vk)[] HotkeyChoices = { ("p", "Ctrl+Alt+P", 0x50), ("h", "Ctrl+Alt+H", 0x48) };
-        static string HideHotkey => Store.Settings.TryGetValue("hideHotkey", out var v) && v is string s ? s : "p";
+        static readonly (string id, string label, uint vk)[] HotkeyChoices = { ("l", "Ctrl+Alt+L", 0x4C), ("p", "Ctrl+Alt+P", 0x50), ("h", "Ctrl+Alt+H", 0x48) };
+        static string HideHotkey => Store.Settings.TryGetValue("hideHotkey", out var v) && v is string s ? s : "l";
         static string HotkeyLabel => HotkeyChoices.FirstOrDefault(h => h.id == HideHotkey).label;
         bool userHidden, hotkeyFailed;
         void RegisterHideHotKey()
