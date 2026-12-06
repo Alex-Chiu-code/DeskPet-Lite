@@ -305,6 +305,12 @@ namespace CrossPet
             if (pose != null) LastPose = (pose, DateTime.UtcNow);
             Js($"applyCharState({Pet.Q(Character)}, {json})");
         }
+        /// <summary>她是 ai 的秘書（連線頁）：ai 的工作也交給她演，頁面裡按「代演」當成她自己的</summary>
+        public void ApplyStandIn(string ai, string json, string pose)
+        {
+            if (pose != null) LastPose = (pose, DateTime.UtcNow);
+            Js($"applyCharState({Pet.Q(ai)}, {json})");
+        }
 
         /// <summary>自動記位置（物理像素，和主桌寵的 position 一樣）。集合來、還沒收編客戶端的（&lt;角色&gt;@gather）不記：
         /// 下次集合要在主桌寵旁邊重新排開；你拖過的照樣記（force）</summary>

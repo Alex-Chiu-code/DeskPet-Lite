@@ -46,7 +46,8 @@ test('秘書：在場的秘書演、累積；不是秘書不演不累積；都�
   assert.deepStrictEqual(S.creditTo(L, C, 'claude', ['gemini', 'gpt'], 'gemini'), ['gemini'])
   assert.deepStrictEqual(S.creditTo(L, C, 'claude', ['gpt'], 'gpt'), [])
   assert.deepStrictEqual(S.creditTo(L, C, 'claude', ['kimi'], 'kimi'), ['kimi'])
-  assert.deepStrictEqual(S.creditTo(L, C, 'claude', ['gpt', 'kimi'], 'gpt'), [], '額外那幾隻只演自己那家')
+  assert.deepStrictEqual(S.creditTo(L, C, 'claude', ['gpt', 'kimi'], 'gpt'), ['kimi'], '站著的額外那隻是秘書也演、也累積')
+  assert.deepStrictEqual(S.creditTo(L, C, 'claude', ['gemini', 'kimi'], 'gemini'), ['gemini', 'kimi'], '在場的秘書都累積')
   assert.deepStrictEqual(S.creditTo({}, C, 'gpt', ['claude'], 'claude'), ['gpt'])
 })
 

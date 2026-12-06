@@ -61,6 +61,16 @@ namespace CrossPet
             return output;
         }
         internal static Dictionary<string, object> Links => CleanLinks(Store.Settings.TryGetValue("links", out var v) ? v : null);
+        /// <summary>ch 演不演 ai 的工作（和 stand-in.js 的 playsOf 同一套規則）：設過的看 to 和秘書開關；沒設過 = 她自己那家加上 character.json 的 reactTo</summary>
+        internal static bool Plays(Dictionary<string, object> links, string ch, string ai)
+        {
+            if (links.TryGetValue(ch, out var v) && v is Dictionary<string, object> d)
+                return d["sec"] is bool sec && sec && d["to"] is string[] to && to.Contains(ai);
+            if (ch == ai) return true;
+            var info = Store.ReadJson(Path.Combine(Store.Characters, ch, "character.json"));
+            if (info == null || !info.TryGetValue("reactTo", out var rt)) return false;
+            return rt as string == "*" || rt as string == ai || (rt is object[] list && list.OfType<string>().Contains(ai));
+        }
         internal static string LinksJs => $"setLinks({Store.Json.Serialize(Links)})";
         internal static string BubbleStyle => Store.Settings.TryGetValue("bubbleStyle", out var v) && v as string == "crosspet" ? "crosspet" : "dpa";
         static bool CodexResets => false;   // DeskPet-Lite：Codex 重置提醒關閉（原版會連第三方網站 codex-resets.com）

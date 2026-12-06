@@ -354,6 +354,7 @@ namespace CrossPet
                 if (Paused) continue;
                 Js($"applyClientState({Q(character)}, {Q(client)}, {json})");
                 foreach (var c in companions.Values.Where(c => c.Key == key)) c.ApplyState(json, pose);
+                ForwardToSecretaries(character, json, pose);
             }
         }
 
@@ -363,6 +364,14 @@ namespace CrossPet
             charStates[id] = (json, pose, at);
             if (!CompanionsForwarding || Paused || clientStateSeen.Contains(id)) return;
             foreach (var c in companions.Values.Where(c => c.Character == id && c.Client != null)) c.ApplyState(json, pose);
+            ForwardToSecretaries(id, json, pose);
+        }
+
+        /// <summary>連線頁（DeskPet-Lite）：站著的額外那幾隻裡，是 ai 秘書的也演這份工作（她的頁面按 setLinks 把它當成自己的，見 standsIn）</summary>
+        void ForwardToSecretaries(string ai, string json, string pose)
+        {
+            var links = Links;
+            foreach (var c in companions.Values.Where(c => c.Character != ai && Plays(links, c.Character, ai))) c.ApplyStandIn(ai, json, pose);
         }
 
         /// <summary>會話表變了（Poll 讀到 &lt;角色&gt;-sessions.json 時調）：每隻拿她自己客戶端的那份</summary>
