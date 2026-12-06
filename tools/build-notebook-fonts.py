@@ -117,9 +117,46 @@ def build_tc() -> int:
     return 0
 
 
+def build_bubble() -> int:
+    """DPA 風格對話框的字型（jf open 粉圓）：python tools/build-notebook-fonts.py --bubble
+    子集 = 網頁（app/web 的 html、js）和所有 character.json 裡出現的字。改名 Bubble Round TC（和小本子的一樣，避開保留字型名的問題）。
+    简体模式不用它，沿用原版對話框的字型（粉圓缺很多简体字，混著字型很難看）"""
+    src = SRC / "Huninn-Regular.ttf"
+    if not src.exists():
+        print(f"缺源字型，放進 {SRC}/ 後重跑：")
+        print("  Huninn-Regular.ttf  ← https://github.com/google/fonts/tree/main/ofl/huninn")
+        return 1
+    from fontTools import subset
+    from fontTools.ttLib import TTFont
+
+    web = ROOT / "app" / "web"
+    parts = [f.read_text(encoding="utf-8") for f in sorted(web.glob("*.html")) + sorted(web.glob("*.js")) if f.name != "lang-t2s.js"]
+    parts += [cj.read_text(encoding="utf-8") for cj in sorted((ROOT / "characters").glob("*/character.json"))]
+    parts.append("".join(chr(i) for i in range(0x20, 0x7F)))
+    parts.append("，。、；：？！…—～·「」『』（）《》“”‘’　♪♡☆★")
+    chars = "".join(sorted({ch for ch in "".join(parts) if ord(ch) >= 0x20}))
+    opts = subset.Options()
+    opts.flavor = "woff2"
+    opts.layout_features = ["*"]
+    opts.name_IDs = ["*"]
+    opts.notdef_outline = True
+    font = TTFont(str(src))
+    s = subset.Subsetter(opts)
+    s.populate(text=chars)
+    s.subset(font)
+    rename(font, "Bubble Round TC")
+    dest = ROOT / "app" / "web" / "fonts" / "bubble-round-tc.woff2"
+    font.flavor = "woff2"
+    font.save(str(dest))
+    print(f"{dest.relative_to(ROOT)}  {dest.stat().st_size // 1024} KB，{len(chars)} 個字")
+    return 0
+
+
 def main() -> int:
     if "--tc" in sys.argv[1:]:
         return build_tc()
+    if "--bubble" in sys.argv[1:]:
+        return build_bubble()
     missing = [(f, url) for _, f, url in FONTS if not (SRC / f).exists()]
     if missing:
         print(f"缺源字体，放进 {SRC}/ 后重跑：")

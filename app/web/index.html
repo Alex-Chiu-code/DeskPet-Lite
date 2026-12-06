@@ -203,6 +203,25 @@ html.no-name #caption { display: none; }
 #wrap.sunk { opacity: 0; }
 #wrap.surface { animation: surface .45s cubic-bezier(.2,.8,.2,1); }
 @keyframes surface { from { opacity: 0; transform: translateY(5%) scale(.97); } to { opacity: 1; transform: none; } }
+/* ---- DPA 風格對話框（DeskPet-Lite，設定「外觀 → 對話框樣式」）：美術照 DeskPet 動畫版（DPA）的 make_bubble：
+   每個角色自己的底色、框色、字色、形狀（圓角／雲朵／卷軸／蕾絲）和裝飾，尾巴朝下指著她，字用 jf open 粉圓。
+   外框畫在 SVG 裡（drawBubble 量好大小後生成，當作 ::before 的背景），文字照舊是 #bubble 本身的文字。
+   简体模式沿用原版對話框的字型（粉圓缺很多简体字） */
+@font-face { font-family: "Bubble Round TC"; src: url("fonts/bubble-round-tc.woff2") format("woff2"); font-display: swap; }
+html.bubble-dpa #bubble { background: none; border: none; box-shadow: none; margin-bottom: 0;
+  padding: calc(7px * var(--k)) calc(12px * var(--k)); border-radius: 0; color: var(--bubble-ink, #3a2a25);
+  font-family: "Bubble Round TC", var(--cjk-ui, "PingFang TC", "Microsoft JhengHei UI"), sans-serif; font-size: calc(14px * var(--k)); line-height: 1.4; }
+html.bubble-dpa[lang="zh-Hans"] #bubble { font-family: -apple-system, var(--cjk-ui, "PingFang SC", "Microsoft YaHei UI"), sans-serif; }
+html.bubble-dpa #bubble::before { content: ""; position: absolute; z-index: -1; pointer-events: none;
+  left: calc(-1px * var(--bubble-side, 0)); top: calc(-1px * var(--bubble-top, 0));
+  width: calc(100% + 2px * var(--bubble-side, 0)); height: calc(100% + 1px * var(--bubble-top, 0) + 1px * var(--bubble-bot, 0));
+  background: var(--bubble-bg) no-repeat 0 0 / 100% 100%; }
+html.bubble-dpa[data-bubble="qwen"] #bubble { font-family: "PMingLiU", "MingLiU", serif; padding-right: calc(30px * var(--k)); }
+html.bubble-dpa[data-bubble="qwen"][lang="zh-Hans"] #bubble { font-family: "SimSun", serif; }
+html.bubble-dpa[data-bubble="qwen"] #bubble::after { content: "問"; position: absolute; right: calc(5px * var(--k)); bottom: calc(4px * var(--k));
+  width: calc(15px * var(--k)); height: calc(15px * var(--k)); border-radius: 2px; background: rgba(190,40,40,.9); color: #fff0e6;
+  font: calc(11px * var(--k))/calc(15px * var(--k)) "PMingLiU", "MingLiU", serif; text-align: center; }
+html.bubble-dpa[data-bubble="qwen"][lang="zh-Hans"] #bubble::after { content: "问"; font-family: "SimSun", serif; }
 </style></head>
 <body>
 <div id="fit"><div id="wrap">
@@ -547,7 +566,112 @@ function say(line) {
   if (!line) { b.classList.add('hide'); return }
   b.textContent = line
   b.classList.remove('hide')
+  // DPA 風格：跟動畫版一樣，字越多留越久（2.5 秒 + 每字 0.15 秒，最多 7 秒），時間到自己收起；道別、更新中照舊釘著
+  clearTimeout(bubbleHideTimer)
+  if (bubbleStyle === 'dpa' && farewellLine === null && !updatingNow) {
+    bubbleHideTimer = setTimeout(() => { if (b.textContent === line) b.classList.add('hide') }, Math.min(7000, 2500 + [...line].length * 150))
+  }
+  drawBubble()
 }
+// ---- DPA 風格對話框（DeskPet-Lite）：外殼 setBubbleStyle('dpa' | 'crosspet')。主桌寵、陪伴角色各自畫自己的 ----
+// 樣式照 DeskPet 動畫版 render.py 的 THEMES／make_bubble；沒列的角色（豆包、自訂角色）用預設的暖白底、角色主題色的框
+const BUBBLE_THEMES = {
+  claude: { fill: '255,248,236', border: '232,163,61', ink: '90,58,34', shape: 'round', deco: 'flower' },
+  deepseek: { fill: '236,244,255', border: '59,91,181', ink: '34,50,94', shape: 'cloud', deco: 'bubbles' },
+  gpt: { fill: '246,248,251', border: '122,143,168', ink: '47,58,72', shape: 'round', deco: 'diamond' },
+  gemini: { fill: '245,240,255', border: '123,92,214', ink: '59,42,107', shape: 'round', deco: 'cat_ears' },
+  glm: { fill: '239,246,251', border: '75,90,138', ink: '36,44,74', shape: 'round', deco: 'fox_ears' },
+  qwen: { fill: '251,245,230', border: '140,47,47', ink: '58,42,26', shape: 'scroll', deco: 'seal' },
+  grok: { fill: '43,34,64', border: '212,160,23', ink: '255,243,196', shape: 'round', deco: 'stars' },
+  kimi: { fill: '255,240,246', border: '200,100,155', ink: '90,35,64', shape: 'lace', deco: 'sparkle' },
+}
+let bubbleStyle = 'dpa', bubbleHideTimer = null
+document.documentElement.classList.add('bubble-dpa')   // 預設 DPA 風格；外殼載入時再用 setBubbleStyle 對一次
+function setBubbleStyle(style) {
+  bubbleStyle = style === 'crosspet' ? 'crosspet' : 'dpa'
+  document.documentElement.classList.toggle('bubble-dpa', bubbleStyle === 'dpa')
+  drawBubble()
+}
+function bubbleKey() { return String(charId || '').replace(/^egg-/, '').split('-')[0] }
+function bubbleTheme() {
+  const t = BUBBLE_THEMES[bubbleKey()]
+  if (t) return t
+  const acc = getComputedStyle($('bubble')).getPropertyValue('--accent').trim()
+  return { fill: '255,253,248', border: null, accentCss: acc || '#e0b48a', ink: '58,42,37', shape: 'round', deco: null }
+}
+function bubbleStar(cx, cy, r, fill, points = 4, inner = 0.38) {
+  const pts = []
+  for (let i = 0; i < points * 2; i++) { const a = Math.PI / points * i - Math.PI / 2, rr = i % 2 ? r * inner : r; pts.push(`${(cx + Math.cos(a) * rr).toFixed(1)},${(cy + Math.sin(a) * rr).toFixed(1)}`) }
+  return `<polygon points="${pts.join(' ')}" fill="${fill}"/>`
+}
+// 量好 #bubble 的大小，生成外框 SVG（先整塊塗框色、再塗底色，外面就剩一圈框，和 DPA 的做法一樣）
+function drawBubble() {
+  const root = document.documentElement, b = $('bubble')
+  if (bubbleStyle !== 'dpa') { root.removeAttribute('data-bubble'); b.style.removeProperty('--bubble-bg'); return }
+  const key = bubbleKey(), t = bubbleTheme()
+  if (BUBBLE_THEMES[key]) root.setAttribute('data-bubble', key); else root.removeAttribute('data-bubble')
+  b.style.setProperty('--bubble-ink', `rgb(${t.ink})`)
+  const w = b.offsetWidth, h = b.offsetHeight
+  if (!w || !h) return
+  const k = parseFloat(getComputedStyle(root).getPropertyValue('--k')) || 1
+  const ears = t.deco === 'cat_ears' || t.deco === 'fox_ears'
+  const top = Math.round((ears ? 23 : t.shape === 'cloud' ? 10 : 6) * k), side = Math.round((t.shape === 'scroll' ? 11 : t.shape === 'cloud' ? 6 : 3) * k) + 2
+  const tail = Math.round(10 * k), bot = Math.round((t.shape === 'cloud' || t.shape === 'lace' ? 7 : 3) * k) + tail
+  const W = w + side * 2, H = h + top + bot, x0 = side, y0 = top, x1 = side + w, y1 = top + h, r = 12 * k, cx = W / 2
+  const border = t.border ? `rgb(${t.border})` : t.accentCss, fill = `rgb(${t.fill})`
+  let shape = ''
+  if (t.shape === 'scroll') {
+    shape += `<rect x="${x0}" y="${y0}" width="${w}" height="${h}"/>`
+    for (const rx of [x0, x1]) shape += `<rect x="${rx - side + 2}" y="${y0 - 4 * k}" width="${side * 1.35 - 2}" height="${h + 8 * k}" rx="4"/>`
+  } else shape += `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="${r}"/>`
+  if (t.shape === 'cloud') {   // 上下緣一顆一顆的雲
+    const step = 18 * k
+    for (let c = x0 + r; c <= x1 - r + 1; c += step) shape += `<ellipse cx="${c}" cy="${y0 + step * .1}" rx="${step * .6}" ry="${step * .45}"/><ellipse cx="${c}" cy="${y1 - step * .1}" rx="${step * .6}" ry="${step * .45}"/>`
+  }
+  if (t.shape === 'lace') {   // 女僕圍裙的蕾絲下緣
+    const step = 10 * k
+    for (let c = x0 + r; c <= x1 - r + 1; c += step) shape += `<circle cx="${c}" cy="${y1}" r="${step * .55}"/>`
+  }
+  shape += `<polygon points="${cx - 7 * k},${y1 - 2} ${cx + 7 * k},${y1 - 2} ${cx},${y1 + tail}"/>`   // 尾巴朝下指著她
+  const earPts = []
+  if (ears) {
+    const hgt = (t.deco === 'cat_ears' ? 15 : 19) * k, half = (t.deco === 'cat_ears' ? 10 : 8) * k
+    for (const ex of [x0 + w * .2, x1 - w * .2]) {
+      const p = [ex - half, y0 + 6 * k, ex + half, y0 + 6 * k, ex + (ex < cx ? 2 : -2) * k, y0 - hgt]
+      earPts.push(p); shape += `<polygon points="${p[0]},${p[1]} ${p[2]},${p[3]} ${p[4]},${p[5]}"/>`
+    }
+  }
+  const bw = 2 * k
+  let deco = ''
+  for (const [ex0, ey0, ex1, , tx, ty] of earPts) {   // 耳朵內側
+    const inner = t.deco === 'cat_ears' ? 'rgb(255,200,215)' : '#fff'
+    deco += `<polygon points="${ex0 + (ex1 - ex0) * .3},${ey0 - 2 * k} ${ex1 - (ex1 - ex0) * .3},${ey0 - 2 * k} ${tx},${ty + (ey0 - ty) * .4}" fill="${inner}"/>`
+  }
+  if (t.shape === 'scroll') {   // 卷軸兩端的軸
+    const roll = `rgb(${t.fill.split(',').map(v => Math.round(v * .9)).join(',')})`
+    for (const rx of [x0, x1]) deco += `<rect x="${rx - side + 4}" y="${y0 - 2 * k}" width="${side * 1.35 - 6}" height="${h + 4 * k}" rx="3" fill="${roll}" stroke="${border}" stroke-width="1"/>`
+  }
+  if (t.deco === 'flower') {
+    const fx = x0 + 6 * k, fy = y0 + 3 * k, pr = 4 * k
+    for (let i = 0; i < 5; i++) { const a = Math.PI * 2 * i / 5; deco += `<circle cx="${fx + Math.cos(a) * pr}" cy="${fy + Math.sin(a) * pr}" r="${pr}" fill="rgb(255,214,140)" stroke="${border}" stroke-width="1"/>` }
+    deco += `<circle cx="${fx}" cy="${fy}" r="${2.5 * k}" fill="${border}"/>`
+  } else if (t.deco === 'bubbles') {
+    for (const [bx, by, br] of [[x1 - 10 * k, y1 + 7 * k, 3.5 * k], [x1 - 3 * k, y1 + 2 * k, 2.5 * k], [x0 + 4 * k, y0 - 2 * k, 3 * k]])
+      deco += `<circle cx="${bx}" cy="${by}" r="${br}" fill="rgba(255,255,255,.8)" stroke="${border}" stroke-width="${Math.max(1, k)}"/>`
+  } else if (t.deco === 'diamond') {   // GPT：頂上一顆菱形、內側細框
+    deco += `<rect x="${x0 + 4 * k}" y="${y0 + 4 * k}" width="${w - 8 * k}" height="${h - 8 * k}" rx="${r - 3}" fill="none" stroke="${border}" stroke-opacity=".45" stroke-width="1"/>`
+    deco += `<polygon points="${cx - 5 * k},${y0} ${cx},${y0 - 5 * k} ${cx + 5 * k},${y0} ${cx},${y0 + 5 * k}" fill="${border}"/>`
+  } else if (t.deco === 'stars') {
+    for (const [sx, sy, sr] of [[x0 + 6 * k, y0 + 5 * k, 6 * k], [x1 - 7 * k, y1 - 6 * k, 5 * k], [x1 - 18 * k, y0 + 4 * k, 3 * k]]) deco += bubbleStar(sx, sy, sr, border)
+  } else if (t.deco === 'sparkle') {
+    deco += bubbleStar(x1 - 6 * k, y0 + 4 * k, 7 * k, 'rgb(255,210,90)') + bubbleStar(x1 - 15 * k, y0 + 10 * k, 3.5 * k, border)
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><g id="s">${shape}</g></defs>` +
+    `<use href="#s" fill="${border}" stroke="${border}" stroke-width="${bw * 2}" stroke-linejoin="round"/><use href="#s" fill="${fill}" fill-opacity=".98"/>${deco}</svg>`
+  b.style.setProperty('--bubble-side', side); b.style.setProperty('--bubble-top', top); b.style.setProperty('--bubble-bot', bot)
+  b.style.setProperty('--bubble-bg', `url("data:image/svg+xml,${encodeURIComponent(svg)}")`)
+}
+new ResizeObserver(() => drawBubble()).observe(document.getElementById('bubble'))
 // ---- 久坐、喝水提醒（設置裡默認關；計時規則在 break-reminders.js）----
 // 只按時間算；到點主桌寵伸個懶腰（久坐）或開心一下（喝水，以後畫了 drink 就用上），說一句，半分鐘後自己收起，不用點。
 // 她在忙就等著（最多 10 分鐘），夜裡不說；額外那隻不提醒。設計見 docs/superpowers/specs/2026-11-17-break-reminders-design.md
@@ -963,6 +1087,7 @@ function arriveNow() {
 }
 
 function setCharacter(id, quiet) {
+  queueMicrotask(drawBubble)   // DPA 對話框：換了角色，換她的樣式
   if (egg) { clearEggTimers(); egg = null; charId = null }
   if (!manifest.characters[id] || manifest.characters[id].egg || id === characterTarget) return
   if (id === charId && !characterTimer) return

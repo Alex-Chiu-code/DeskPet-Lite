@@ -32,7 +32,6 @@ h1 { font-size: 15px; margin: 0 0 2px; }
 .news-icon { width: 26px; height: 26px; border-radius: 7px; background: var(--hover); display: flex; align-items: center; justify-content: center; flex: none; }
 .news-item b { display: block; }
 .news-item small { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.45; }
-.news-qq-btn { margin-top: 6px; }
 .news-go { margin-left: auto; align-self: center; border: none; background: none; color: var(--accent); padding: 2px 0; white-space: nowrap; font-size: 12px; }
 .news-old { display: flex; justify-content: space-between; width: 100%; border: none; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--muted); text-align: left; padding: 8px 14px; }
 .news-more { display: block; width: 100%; border: none; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--accent); text-align: right; padding: 8px 14px; font-size: 12px; }
@@ -45,12 +44,6 @@ button { font: inherit; border: 1px solid var(--line); background: var(--field);
 button:hover { border-color: var(--accent); }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button:disabled { opacity: .5; cursor: default; }
-button.qq-copy { font: inherit; display: inline-block; border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); color: var(--ink); border-radius: 18px; padding: 5px 14px; cursor: pointer; white-space: nowrap; transition: background .12s, border-color .12s; }
-button.qq-copy b, button.qq-copy span { display: inline; }
-button.qq-copy b { color: var(--accent); font-size: 1.12em; letter-spacing: .5px; margin: 0 1px; }
-button.qq-copy span { color: var(--muted); font-size: .9em; }
-button.qq-copy:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, var(--panel)); }
-button.qq-copy.copied { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, var(--panel)); color: var(--ok); }
 input[type=text], select { font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px; }
 input[type=text] { width: 150px; }
 input[type=range] { width: 150px; accent-color: var(--accent); }
@@ -132,7 +125,7 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
 </div>
 
 <nav class="tabs" id="tabs">
-  <button data-tab="look">外觀</button><button data-tab="character">角色</button><button data-tab="quota">額度</button><button data-tab="ai">接入 AI</button><button data-tab="general">通用</button><button data-tab="news">新功能</button>
+  <button data-tab="look">外觀</button><button data-tab="character">角色</button><button data-tab="quota">額度</button><button data-tab="ai">接入 AI</button><button data-tab="general">通用</button><button data-tab="news">更新紀錄</button>
 </nav>
 
 <div class="card" data-tab="look">
@@ -143,6 +136,8 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
       <button class="link" id="textLink" title="鎖著時文字跟著人物大小"></button></div></div>
   <div class="item"><div class="label">顯示名字<small>名牌下面的額度不受影響</small></div>
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="showName"><span></span></label></div></div>
+  <div class="item"><div class="label">對話框樣式<small>角色風格：照 DeskPet 動畫版，每個角色有自己的顏色、形狀和小裝飾，字多的話留久一點，時間到自己收起；原版：CrossPet 的白色圓角框</small></div>
+    <div class="ctl"><div class="seg" id="bubbleStyle"><button data-v="dpa">角色風格</button><button data-v="crosspet">原版</button></div></div></div>
   <div class="item"><div class="label">背景光暈<small>深色背景上會變成一圈亮光，「自動」時深色模式下不顯示</small></div>
     <div class="ctl"><div class="seg" id="aura"><button data-v="auto">自動</button><button data-v="on">始終顯示</button><button data-v="off">關閉</button></div></div></div>
 </div>
@@ -202,36 +197,51 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
 <div class="card" data-tab="news" id="newsList"></div>
 
 <div class="card" data-tab="general">
+  <h2>基本</h2>
   <div class="item"><div class="label">介面語言<small>預設繁體；切換後所有視窗馬上換字，小本子也換回各語言原本的字型</small></div>
     <div class="ctl"><div class="seg" id="lang" data-keep-lang><button data-v="zh-Hant">繁體</button><button data-v="zh-Hans">简体</button></div></div></div>
   <div class="item"><div class="label" id="loginLabel">登錄時自動啟動</div>
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="login"><span></span></label></div></div>
+  <div class="item hidden" data-only="hotkeys"><div class="label">隱藏 / 顯示的快捷鍵<small id="hotkeyNote">按一下藏起來，再按一下出來；也可以點菜單欄的爪印（Windows 雙擊托盤圖標）叫她出來</small></div>
+    <div class="ctl"><select id="hideHotkey" aria-label="隱藏快捷鍵"></select></div></div>
   <div class="item"><div class="label">全屏時隱藏<small>看視頻、演示、玩遊戲等全屏時不出現；AI 程序（Codex、Claude、DeepSeek Harness……）全屏時照常陪著你</small></div>
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="hideFullscreen"><span></span></label></div></div>
+</div>
+
+<div class="card" data-tab="general">
+  <h2>拖曳與丟出去</h2>
   <div class="item"><div class="label">拖到屏幕邊緣時貼邊<small>拖到屏幕左右邊緣鬆手，她就縮到邊上只露半個身子；AI 幹活時自己跑出來，幹完縮回去</small></div>
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="edgeDock"><span></span></label></div></div>
   <div class="item"><div class="label">丟出去<small>拖著她甩一下再放手，她會照力道滑出去，慢慢停下；撞到別隻會把她撞開。關掉就是放手停在原地</small></div>
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="toss"><span></span></label></div></div>
-  <div class="item" id="tossFloorRow"><div class="label">地面材質<small>只影響摩擦力：冰面很滑、輕輕一推就滑很遠；地毯很澀，滑一下就停</small></div>
+  <div class="item indent" id="tossFloorRow"><div class="label">地面材質<small>只影響摩擦力：冰面很滑、輕輕一推就滑很遠；地毯很澀，滑一下就停</small></div>
     <div class="ctl"><div class="seg" id="tossFloor"><button data-v="ice">冰面</button><button data-v="wood">木地板</button><button data-v="carpet">地毯</button></div></div></div>
-  <div class="item" id="tossSpinRow"><div class="label">飛出去時<small>東倒西歪：跟著速度翻滾，慢下來晃幾下再站穩；微微傾斜：只往前傾一下</small></div>
+  <div class="item indent" id="tossSpinRow"><div class="label">飛出去時<small>東倒西歪：跟著速度翻滾，慢下來晃幾下再站穩；微微傾斜：只往前傾一下</small></div>
     <div class="ctl"><div class="seg" id="tossSpin"><button data-v="tumble">東倒西歪</button><button data-v="lean">微微傾斜</button></div></div></div>
-  <div class="item" id="tossEdgeRow"><div class="label">丟到左右邊時<small>螢幕頂和工作列那邊一律反彈；上面「貼邊」關著時也只會反彈</small></div>
+  <div class="item indent" id="tossEdgeRow"><div class="label">丟到左右邊時<small>螢幕頂和工作列那邊一律反彈；上面「貼邊」關著時也只會反彈</small></div>
     <div class="ctl"><div class="seg" id="tossEdge"><button data-v="bounce">反彈</button><button data-v="dock">貼邊</button></div></div></div>
-  <div class="item hidden" data-only="hotkeys"><div class="label">隱藏 / 顯示的快捷鍵<small id="hotkeyNote">按一下藏起來，再按一下出來；也可以點菜單欄的爪印（Windows 雙擊托盤圖標）叫她出來</small></div>
-    <div class="ctl"><select id="hideHotkey" aria-label="隱藏快捷鍵"></select></div></div>
-  <div class="item"><div class="label">省電模式<small>身邊的小特效刷新慢一點、閒著時更快停下；人物動作照舊。筆記本用電池時可以打開</small></div>
-    <div class="ctl"><label class="switch"><input type="checkbox" data-key="powerSave"><span></span></label></div></div>
+</div>
+
+<div class="card" data-tab="general">
+  <h2>陪伴與提醒</h2>
   <div class="item"><div class="label">不睡覺<small>平時 10 分鐘沒動靜、AI 會話結束時她會睡著；打開後一直醒著待機，偶爾哼歌、伸懶腰</small></div>
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="noSleep"><span></span></label></div></div>
   <div class="item"><div class="label">久坐提醒<small>坐久了她提醒你起來走走；夜裡 11 點到早上 7 點不提醒</small></div>
     <div class="ctl"><select id="sitEvery" aria-label="久坐提醒間隔"><option value="30">每 30 分鐘</option><option value="45">每 45 分鐘</option><option value="60">每 60 分鐘</option><option value="90">每 90 分鐘</option><option value="120">每 120 分鐘</option></select><label class="switch"><input type="checkbox" data-key="sitRemind"><span></span></label></div></div>
   <div class="item"><div class="label">喝水提醒<small>隔一陣提醒你喝口水；夜裡 11 點到早上 7 點不提醒</small></div>
     <div class="ctl"><select id="waterEvery" aria-label="喝水提醒間隔"><option value="30">每 30 分鐘</option><option value="45">每 45 分鐘</option><option value="60">每 60 分鐘</option><option value="90">每 90 分鐘</option><option value="120">每 120 分鐘</option></select><label class="switch"><input type="checkbox" data-key="waterRemind"><span></span></label></div></div>
+</div>
+
+<div class="card" data-tab="general">
+  <h2>效能</h2>
+  <div class="item"><div class="label">省電模式<small>身邊的小特效刷新慢一點、閒著時更快停下；人物動作照舊。筆記本用電池時可以打開</small></div>
+    <div class="ctl"><label class="switch"><input type="checkbox" data-key="powerSave"><span></span></label></div></div>
+</div>
+
+<div class="card" data-tab="general">
+  <h2>進階</h2>
   <div class="item"><div class="label">文件夾<small>換立繪、加角色看「自定義角色」文檔</small></div>
     <div class="ctl"><button data-action="openCharacters">角色</button><button data-action="openData">數據和狀態</button></div></div>
-  <div class="item"><div class="label">QQ 交流群<small>用著有問題、想要新角色、想先看到新版本，都可以來群裡聊</small></div>
-    <div class="ctl" id="qqCtl"></div></div>
   <div class="item"><div class="label">開發者控制檯<small>逐個檢查姿態、跑場景演練</small></div>
     <div class="ctl"><button data-action="devConsole">打開</button></div></div>
 </div>
@@ -241,9 +251,7 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
 <script src="text-size.js"></script>
 <script src="plugin-update.js"></script>
 <script src="whats-new.js"></script>
-<script src="qq-group.js"></script>
 <script>
-document.getElementById('qqCtl').append(QQGroup.button())
 // 和宿主（macOS 的 WKWebView / Windows 的 WebView2）通信：頁面發 {cmd, ...}，宿主改完設置後調 setState(state) 把最新狀態推回來
 const post = msg => window.chrome?.webview ? window.chrome.webview.postMessage(msg) : window.webkit?.messageHandlers?.settings?.postMessage(msg)
 const $ = id => document.getElementById(id)
@@ -278,6 +286,7 @@ function setState(s) {
   for (const b of $('lang').children) b.classList.toggle('on', b.dataset.v === (s.lang || 'zh-Hant'))
   for (const b of $('tossFloor').children) b.classList.toggle('on', b.dataset.v === (s.tossFloor || 'wood'))
   for (const b of $('tossEdge').children) b.classList.toggle('on', b.dataset.v === (s.tossEdge || 'bounce'))
+  for (const b of $('bubbleStyle').children) b.classList.toggle('on', b.dataset.v === (s.bubbleStyle || 'dpa'))
   for (const b of $('tossSpin').children) b.classList.toggle('on', b.dataset.v === (s.tossSpin || 'tumble'))
   for (const id of ['tossFloorRow', 'tossSpinRow', 'tossEdgeRow']) $(id).classList.toggle('hidden', s.toss === false)
   for (const b of $('minisFrom').children) b.classList.toggle('on', b.dataset.v === (s.minisFrom === 'own' ? 'own' : 'all'))
@@ -464,7 +473,7 @@ for (const b of $('peakStyle').children) b.onclick = () => post({ cmd: 'set', ke
 document.querySelector('input[data-key=toss]').addEventListener('change', e => {
   for (const id of ['tossFloorRow', 'tossSpinRow', 'tossEdgeRow']) $(id).classList.toggle('hidden', !e.target.checked)
 })
-for (const id of ['tossFloor', 'tossSpin', 'tossEdge']) for (const b of $(id).children) b.onclick = () => {
+for (const id of ['tossFloor', 'tossSpin', 'tossEdge', 'bubbleStyle']) for (const b of $(id).children) b.onclick = () => {
   for (const x of $(id).children) x.classList.toggle('on', x === b)
   post({ cmd: 'set', key: id, value: b.dataset.v })
 }
@@ -566,15 +575,6 @@ function renderNews() {
     toggle.onclick = () => { open ? newsOpen.delete(v.version) : newsOpen.add(v.version); renderNews() }
     box.append(toggle, ...(open ? v.items.map(itemRow) : []))
   })
-  // QQ 群：不跟著哪一版，一直在最下面（版本收起來也看得到）
-  const qq = el('div', 'news-item news-qq')
-  const qqBody = el('div'); qqBody.append(el('b', '', 'QQ 交流群'), el('small', '', '用著有問題、想要新角色、想先看到新版本，都可以來群裡聊。點群號就能複製。'))
-  const qqBtn = el('div', 'news-qq-btn'); qqBtn.append(QQGroup.button()); qqBody.append(qqBtn)
-  qq.append(el('div', 'news-icon', '💬'), qqBody)
-  box.append(qq)
-  const more = el('button', 'news-more', '更早的更新記錄 ›')
-  more.onclick = () => post({ cmd: 'action', name: 'openReleases' })
-  box.append(more)
 }
 for (const b of $('tabs').children) b.onclick = () => showTab(b.dataset.tab)
 let lastTab = null

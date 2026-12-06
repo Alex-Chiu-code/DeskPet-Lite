@@ -45,6 +45,8 @@ namespace CrossPet
         static bool QuotaAggregate => Store.Flag("quotaAggregate");
         static string QuotaStyle => Store.Settings.TryGetValue("quotaStyle", out var v) && v is string s && s == "bars" ? "bars" : "text";   // 額度怎麼顯示：text 文字（默認）/ bars 額度條（網頁層 quota-bars.js）
         static string PeakStyle => Store.Settings.TryGetValue("peakStyle", out var v) && v is string s && (s == "text" || s == "off") ? s : "bar";   // 額度欄怎麼顯示峰谷時段：bar 時間條（默認）/ text 一行文字 / off（規則在網頁層 peak-hours.js）
+        /// <summary>對話框樣式（DeskPet-Lite）：dpa 照 DeskPet 動畫版的角色風格對話框（預設）/ crosspet 原版</summary>
+        internal static string BubbleStyle => Store.Settings.TryGetValue("bubbleStyle", out var v) && v as string == "crosspet" ? "crosspet" : "dpa";
         static bool CodexResets => false;   // DeskPet-Lite：Codex 重置提醒關閉（原版會連第三方網站 codex-resets.com）
         /// <summary>按時段換衣服：{ 角色: { peak: 皮膚, valley: 皮膚 } }（"" = 原版，沒寫 = 不換）。判斷在網頁層（peak-hours.js），這裡只存（和 macOS 的 cleanPeakSkins 一致）</summary>
         static Dictionary<string, object> CleanPeakSkins(object v)
