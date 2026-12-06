@@ -100,8 +100,11 @@ namespace CrossPet
             if (!timer.IsEnabled) { last = Now; timer.Start(); }
         }
 
-        static void RefreshScreens() =>
-            screens = Forms.Screen.AllScreens.Select(s => new TossPhysics.Screen(R(s.Bounds), R(s.WorkingArea))).ToList();
+        static void RefreshScreens()
+        {
+            var fs = Native.FullscreenBounds();   // 全屏的那塊螢幕：地板是螢幕底（Pet.Floor）
+            screens = Forms.Screen.AllScreens.Select(s => new TossPhysics.Screen(R(s.Bounds), R(Pet.Floor(s, fs)))).ToList();
+        }
         static TossPhysics.Rect R(System.Drawing.Rectangle r) => new TossPhysics.Rect(r.Left, r.Top, r.Right, r.Bottom);
 
         static bool Read(ITossBody b, out TossPhysics.Mover m)

@@ -86,6 +86,7 @@ namespace CrossPet
             {
                 _ = UpdateHitRects();
                 if (++measureTick % 4 == 0 && !Toss.IsMoving(this)) _ = MeasureToss();   // 每秒量一次看得見的人物
+                if (IsOpen && !parked && !leaving) WatchFloor();
                 if (ready && !closed && !concealedShown) { var js = Pet.VisibleAreaJs(hwnd, tossInsets, pageW); if (js != null && js != lastVisibleJs) { lastVisibleJs = js; Js(js); } }   // 對話框縮進螢幕裡
             });
             Every(80, UpdateDockHover);
@@ -359,7 +360,9 @@ namespace CrossPet
                 }
             };
             Host.LocationChanged += onMove;
+            dragging = true;
             try { Host.DragMove(); } catch { }
+            dragging = false;
             Host.LocationChanged -= onMove;
             if (closed) return;
             // 放手時夠快：丟出去（滑到停才存位置，見 TossStopped）
@@ -382,6 +385,14 @@ namespace CrossPet
             Store.SaveSettings();
         }
         int measureTick;
+        bool dragging, floorFull;
+        void WatchFloor()   // 全屏結束：滑回工作列上面（同 Pet.WatchFloor）
+        {
+            var full = Native.FullscreenBounds() != null;
+            if (full == floorFull) return;
+            floorFull = full;
+            if (!full && dock == null && !dragging && !closed && !Toss.IsMoving(this)) SnapIntoScreen();
+        }
 
         /// <summary>精簡菜單：換角色、彩蛋、集合、更新、退出只在主桌寵菜單裡</summary>
         void ShowMenu()

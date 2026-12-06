@@ -42,11 +42,21 @@ namespace CrossPet
 
         /// <summary>夾回螢幕（DeskPet-Lite）：看得見的人物整個留在中心所在那塊螢幕的工作區裡，透明的邊可以超出去，
         /// 才能把她擺到螢幕的邊邊角角（原本整個窗口都要在螢幕裡，離邊總有一段）。主桌寵、陪伴角色共用</summary>
+        /// <summary>她能站的範圍：平時是工作區（腳踩在工作列上）；這塊螢幕有程式全屏（遊戲、影片，工作列不見了）就是整塊螢幕，腳可以踩到螢幕底。
+        /// fullscreen：Native.FullscreenBounds() 的結果（呼叫的地方量一次傳進來）</summary>
+        internal static System.Drawing.Rectangle Floor(System.Windows.Forms.Screen s, System.Drawing.Rectangle? fullscreen) =>
+            fullscreen is System.Drawing.Rectangle f && f == s.Bounds ? s.Bounds : s.WorkingArea;
+        static System.Drawing.Rectangle FloorAt(System.Drawing.Point p, System.Windows.Forms.Screen fallback)
+        {
+            var fs = Native.FullscreenBounds();
+            return Floor(System.Windows.Forms.Screen.AllScreens.FirstOrDefault(s => Floor(s, fs).Contains(p)) ?? fallback, fs);
+        }
+
         internal static (int, int) ClampFigure(int x, int y, int w, int h, double[] ins)
         {
             ins = ins ?? Toss.DefaultInsets;
             var center = new System.Drawing.Point((int)(x + w * (ins[0] + (1 - ins[0] - ins[2]) / 2)), (int)(y + h * (ins[1] + (1 - ins[1] - ins[3]) / 2)));
-            var wa = (System.Windows.Forms.Screen.AllScreens.FirstOrDefault(s => s.WorkingArea.Contains(center)) ?? System.Windows.Forms.Screen.PrimaryScreen).WorkingArea;
+            var wa = FloorAt(center, System.Windows.Forms.Screen.PrimaryScreen);
             double minX = wa.Left - w * ins[0], maxX = wa.Right - w + w * ins[2], minY = wa.Top - h * ins[1], maxY = wa.Bottom - h + h * ins[3];
             return ((int)Math.Round(Math.Max(minX, Math.Min(x, maxX))), (int)Math.Round(Math.Max(minY, Math.Min(y, maxY))));
         }
@@ -88,6 +98,15 @@ namespace CrossPet
             if (x != r.Left || y != r.Top) Native.MoveTo(window, x, y);
         }
         int measureTick;
+        bool dragging, floorFull;
+        /// <summary>全屏結束（工作列回來了）：站在工作列位置上的她滑回工作列上面</summary>
+        void WatchFloor()
+        {
+            var full = Native.FullscreenBounds() != null;
+            if (full == floorFull) return;
+            floorFull = full;
+            if (!full && dock == null && !dragging && !Toss.IsMoving(this)) SnapIntoScreen();
+        }
         /// <summary>每秒量一次看得見的人物（換了圖、名牌開關、立繪剛量好）：夾位置、對話框、撞牆都用最新的</summary>
         void MeasureNow() { if (++measureTick % 4 == 0 && !Toss.IsMoving(this)) _ = MeasureToss(); }
 
@@ -100,7 +119,7 @@ namespace CrossPet
             if (w <= 0 || h <= 0) return null;
             ins = ins ?? Toss.DefaultInsets;
             var c = new System.Drawing.Point((int)(r.Left + w * (ins[0] + (1 - ins[0] - ins[2]) / 2)), (int)(r.Top + h * (ins[1] + (1 - ins[1] - ins[3]) / 2)));
-            var wa = (System.Windows.Forms.Screen.AllScreens.FirstOrDefault(s => s.WorkingArea.Contains(c)) ?? System.Windows.Forms.Screen.FromHandle(window)).WorkingArea;
+            var wa = FloorAt(c, System.Windows.Forms.Screen.FromHandle(window));
             double z = w / pageW;   // 畫布像素 → 實體像素
             string N(double v) => Num(Math.Round(v, 1));
             return $"setVisibleArea({N((wa.Left - r.Left) / z)}, {N((wa.Top - r.Top) / z)}, {N((wa.Right - r.Left) / z)}, {N((wa.Bottom - r.Top) / z)})";

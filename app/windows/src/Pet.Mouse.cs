@@ -78,7 +78,9 @@ namespace CrossPet
                 }
             };
             Host.LocationChanged += onMove;
+            dragging = true;
             try { Host.DragMove(); } catch { }
+            dragging = false;
             Host.LocationChanged -= onMove;
             // 放手時夠快：丟出去（滑到停才存位置；丟出去不走「拖到邊貼邊」，撞到左右邊照「丟出去」的設定）
             UndoSystemNudge(hwnd, grab);

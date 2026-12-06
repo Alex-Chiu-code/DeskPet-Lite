@@ -534,6 +534,7 @@ function hitRects() {
     const cs = getComputedStyle(el)
     if (cs.display === 'none' || cs.visibility === 'hidden') continue
     const r = toCanvas(el.getBoundingClientRect())
+    if (visArea) r.height = Math.min(r.height, visArea.b - r.top)   // 工作列以下切掉了，點不到（見 clipBelowFloor）
     if (r.width < 1 || r.height < 1) continue
     out.push([r.left - 4, r.top - 4, r.width + 8, r.height + 8].map(Math.round))
   }
@@ -611,7 +612,17 @@ let visArea = null
 function setVisibleArea(l, t, r, b) {
   const same = visArea && visArea.l === l && visArea.t === t && visArea.r === r && visArea.b === b
   visArea = { l, t, r, b }
-  if (!same) drawBubble()
+  if (!same) { drawBubble(); clipBelowFloor() }
+}
+// 站得比工作列上緣低（腳下的名牌、額度伸到工作列那裡）：工作列以下的部分不畫，工作列永遠在最上面看得到（使用者要的）。
+// 全屏時外殼給的範圍是整塊螢幕，不會切。能點的範圍（hitRects）也照這條線切
+function clipBelowFloor() {
+  const f = $('fit')
+  if (!f) return
+  const h = fit === 1 ? f.offsetHeight : canvasH
+  const cut = visArea ? Math.max(0, h - visArea.b) : 0
+  const v = cut > 0.5 ? `inset(0 0 ${cut.toFixed(1)}px 0)` : ''
+  if (f.style.clipPath !== v) f.style.clipPath = v
 }
 // side／top：DPA 外框在 #bubble 外面多畫出去的寬度（耳朵、卷軸）。回傳往右挪了多少（尾巴要往回指）
 function placeBubble(side, top) {

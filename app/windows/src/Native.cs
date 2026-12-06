@@ -89,27 +89,40 @@ namespace CrossPet
         [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc proc, IntPtr lParam);
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public int dwFlags; }
-        public static bool InFullscreen(IntPtr pet)
+        public static bool InFullscreen(IntPtr pet) => pet != IntPtr.Zero && FullscreenMonitor(pet) is IntPtr m && m == MonitorFromWindow(pet, 2);   // 全屏的是她在的那塊屏幕
+
+        /// <summary>前臺窗口全屏蓋住的那塊螢幕的範圍（物理像素）；沒有全屏回 null（DeskPet-Lite：全屏時腳可以踩到螢幕底）</summary>
+        public static System.Drawing.Rectangle? FullscreenBounds()
+        {
+            if (!(FullscreenMonitor(IntPtr.Zero) is IntPtr mon)) return null;
+            var info = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+            if (!GetMonitorInfo(mon, ref info)) return null;
+            var m = info.rcMonitor;
+            return System.Drawing.Rectangle.FromLTRB(m.Left, m.Top, m.Right, m.Bottom);
+        }
+
+        /// <summary>前臺窗口全屏蓋住哪塊螢幕（monitor handle）；沒有回 null。ours：自己的窗口在前臺不算</summary>
+        static IntPtr? FullscreenMonitor(IntPtr ours)
         {
             try
             {
                 var front = GetForegroundWindow();
-                if (front == IntPtr.Zero || front == pet) return false;
+                if (front == IntPtr.Zero || front == ours) return null;
                 front = GetAncestor(front, 2) is var root && root != IntPtr.Zero ? root : front;   // GA_ROOT
+                if (front == ours) return null;
                 var cls = new StringBuilder(64); GetClassName(front, cls, 64);
                 var c = cls.ToString();
-                if (ZOrderRule.IsShell(c)) return false;   // 桌面、任務欄
-                var mon = MonitorFromWindow(pet, 2);   // MONITOR_DEFAULTTONEAREST
-                if (mon != MonitorFromWindow(front, 2)) return false;   // 全屏的是另一塊屏幕
+                if (ZOrderRule.IsShell(c)) return null;   // 桌面、任務欄
+                var mon = MonitorFromWindow(front, 2);   // MONITOR_DEFAULTTONEAREST
                 var info = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
-                if (!GetMonitorInfo(mon, ref info) || !GetWindowRect(front, out var r)) return false;
+                if (!GetMonitorInfo(mon, ref info) || !GetWindowRect(front, out var r)) return null;
                 var m = info.rcMonitor;
                 var covers = r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Right && r.Bottom >= m.Bottom;   // 蓋住整塊屏幕（連任務欄）
-                if (covers) return !ZOrderRule.JustMaximized(IsZoomed(front), GetWindowLong(front, -16));   // GWL_STYLE；任務欄自動隱藏時最大化窗口也蓋滿屏幕
+                if (covers) return ZOrderRule.JustMaximized(IsZoomed(front), GetWindowLong(front, -16)) ? (IntPtr?)null : mon;   // GWL_STYLE；任務欄自動隱藏時最大化窗口也蓋滿屏幕
                 // D3D 獨佔全屏 / 演示模式：系統狀態說了算，但也得是這塊屏幕上的前臺窗口
-                return SHQueryUserNotificationState(out var s) == 0 && (s == 3 || s == 4) && r.Right - r.Left >= m.Right - m.Left - 2;
+                return SHQueryUserNotificationState(out var s) == 0 && (s == 3 || s == 4) && r.Right - r.Left >= m.Right - m.Left - 2 ? mon : (IntPtr?)null;
             }
-            catch { return false; }
+            catch { return null; }
         }
 
         public static void MoveTo(IntPtr hwnd, int x, int y) =>
