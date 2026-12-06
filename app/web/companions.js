@@ -175,7 +175,7 @@
   // - 解散時收編著的客戶端還在幹活：她不走，轉成幹活冒出來的那隻（via 'work'）留著，不說 bye 再冒一次
   // - workPets 為 false（開關關著、只是集合）：不冒幹活的那幾只，已站著的幹活那隻走；集合來的照樣收編、解散就走
   // - quota：同一角色只有一隻為 true；主桌寵是這個角色時都為 false
-  function decide({ nowMs, clients, claimKey, mainCharacter, inAI, rest, gathered, running, coveredByStandIn, prev, workPets = true, characterOf }) {
+  function decide({ nowMs, clients, claimKey, mainCharacter, inAI, rest, gathered, running, coveredByStandIn, prev, workPets = true, characterOf, playerFor }) {
     const p = prev || {}
     const covered = coveredByStandIn || new Set()
     const open = rest === 'open'
@@ -291,8 +291,12 @@
     // 4. 新幹活的客戶端各冒一隻（open 下開著的都冒，blocked 裡已經去掉不開著的）
     for (const c of workPets ? list : []) {
       if ((!open && !c.working) || blocked(c) || taken.has(c.key)) continue
+      // 誰出來（DeskPet-Lite 連線頁）：playerFor 回這個客戶端由哪個角色出來演；null = 不叫（在場的秘書已經在演，或沒有秘書）。
+      // 位置照舊按客戶端（key）記，什麼時候走也照這個客戶端的規則，只是換一個角色站在這裡
+      const character = playerFor ? playerFor(c, kept) : c.character
+      if (!character) continue
       taken.add(c.key)
-      kept.push({ key: c.key, character: c.character, client: c.client, via: 'work', quota: false })
+      kept.push({ key: c.key, character, client: c.client, via: 'work', quota: false })
     }
 
     // 額度：同一角色只有先出現的那隻顯示；主桌寵是這個角色時都不顯示

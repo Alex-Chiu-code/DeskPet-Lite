@@ -689,3 +689,14 @@ test("rest:'open' 舊鉤子：主桌寵 Claude 佔著舊會話 claude@claude，C
   const a = run({ ...base, running: new Set(['claude@claude-desktop']), clients: cl(0, sess('claude', undefined, 'running', 2, 0)) })
   assert.deepEqual(keys(a), [])
 })
+
+// DeskPet-Lite 連線頁：playerFor 決定這個客戶端由誰出來演（代班的秘書站在客戶端的位置，key 不變）
+test('playerFor：換成代班的秘書站在客戶端位置；回 null 不叫', () => {
+  const clients = cl(0, desktopBusy(0), codexBusy(0))
+  const sub = run({ clients, playerFor: c => c.character === 'gpt' ? 'kimi' : c.character })
+  assert.deepEqual(sub.pets.map(p => [p.key, p.character]), [['gpt@codex', 'kimi']])
+  const none = run({ clients, playerFor: () => null })
+  assert.deepEqual(none.pets, [])
+  const kept = run({ clients, prev: sub.state, playerFor: () => null })
+  assert.deepEqual(kept.pets.map(p => [p.key, p.character]), [['gpt@codex', 'kimi']], '已經站著的照舊按客戶端留著')
+})

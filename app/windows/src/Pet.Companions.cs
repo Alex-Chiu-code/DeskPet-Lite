@@ -353,8 +353,8 @@ namespace CrossPet
                 clientStates[key] = (json, pose, fi.LastWriteTimeUtc);
                 if (Paused) continue;
                 Js($"applyClientState({Q(character)}, {Q(client)}, {json})");
-                foreach (var c in companions.Values.Where(c => c.Key == key)) c.ApplyState(json, pose);
-                ForwardToSecretaries(character, json, pose);
+                foreach (var c in companions.Values.Where(c => c.Key == key && c.Character == character)) c.ApplyState(json, pose);
+                ForwardToSecretaries(character, json, pose);   // 代班站在這個客戶端位置的秘書也從這裡拿
             }
         }
 

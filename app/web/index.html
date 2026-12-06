@@ -2069,8 +2069,14 @@ function updateCompanions() {
   claim = Companions.mainClaim({ mainCharacter: main, foreground, clients, last: claim, nowMs })
   if (nowMs < companionsReadyAt) return
   const covered = new Set(playsOf(main).filter(id => id !== main))   // 主桌寵連著、在演的那幾家：不另外叫一隻
-  // 連線頁：這家自己的角色不是秘書（或沒連自己）、主桌寵也沒在演：沒人演，不叫她出來
-  const playedClients = clients.filter(c => covered.has(c.character) || (c.character === main ? ownPlays() : playsOf(c.character).includes(c.character)))
+  // 連線頁：誰出來演這個客戶端。這家自己的角色是秘書就是她；不然在場已經有它的秘書就不叫（她在演）；
+  // 再不然叫第一位連著它的秘書來代班（站在這個客戶端的位置，走的規則照舊）；都沒有就不叫
+  const playerFor = (c, kept) => {
+    const ai = c.character
+    if (playsOf(ai).includes(ai)) return ai
+    if ([main, ...kept.map(p => p.character)].some(ch => playsOf(ch).includes(ai))) return null
+    return Object.keys(chars).find(ch => ch !== main && !chars[ch].egg && !kept.some(p => p.character === ch) && playsOf(ch).includes(ai)) || null
+  }
   const prevPets = companionsState?.pets || []
   const characterOf = {}
   if (multiPets.rest === 'open' && runningKeys) {
@@ -2078,7 +2084,7 @@ function updateCompanions() {
     for (const k of runningKeys) { const client = k.slice(k.indexOf('@') + 1); characterOf[client] = Companions.clientCharacter(client, clientChars, valid) }
   }
   const r = Companions.decide({
-    nowMs, clients: playedClients, claimKey: claim.key, mainCharacter: main, inAI: Companions.inAISoftware({ foreground, clients, nowMs }),
+    nowMs, clients, claimKey: claim.key, mainCharacter: main, playerFor, inAI: Companions.inAISoftware({ foreground, clients, nowMs }),
     rest: multiPets.rest, gathered, running: runningKeys, coveredByStandIn: covered, prev: companionsState, workPets: multiPets.on, characterOf,
   })
   // 新來的那隻的 id 不能和別的撞：集合接管了幹活那隻後 id 留著舊 key，那個客戶端之後可能又冒一隻同 key 的。
