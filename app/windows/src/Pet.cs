@@ -28,7 +28,7 @@ namespace CrossPet
     {
         const string Repo = "Alex-Chiu-code/DeskPet-Lite";
         // DeskPet-Lite：關閉自動更新（原版會下載 zip 並以 -ExecutionPolicy Bypass 執行裡面的 install.ps1，沒有簽章驗證）
-        const bool UpdatesEnabled = false;
+        static readonly bool UpdatesEnabled = false;
         CoreWebView2Environment env;   // 浏览器进程崩溃后要换一个新的（见 RecoverWeb）
         public DirectHost Host { get; private set; }
         WebView2 web;
