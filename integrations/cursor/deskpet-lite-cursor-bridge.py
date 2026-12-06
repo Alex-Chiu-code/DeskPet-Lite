@@ -1,4 +1,4 @@
-"""Cursor observer hooks -> the CrossPet character for the model each conversation uses."""
+"""Cursor observer hooks -> the DeskPet-Lite character for the model each conversation uses."""
 import contextlib
 import ctypes
 import hashlib
@@ -14,20 +14,20 @@ else:
     import fcntl
     import select
 
-# 每条事件都带 Cursor 里选的模型（model / model_id）：按它换成对应的角色，和 crosspet-hook.py 的多模型宿主一样。
+# 每条事件都带 Cursor 里选的模型（model / model_id）：按它换成对应的角色，和 deskpet-lite-hook.py 的多模型宿主一样。
 # 认不出的模型（Cursor 自家的 Composer、Auto……）用接入时指定的角色（命令末尾的参数），没指定就由当前角色来演
 FALLBACK = sys.argv[1] if len(sys.argv) > 1 else None
 
-# Same folders as crosspet-hook.py and the shells: the macOS pet reads /tmp/crosspet.
+# Same folders as deskpet-lite-hook.py and the shells: the macOS pet reads /tmp/deskpet-lite.
 if os.name == 'nt':
-    ROOT = Path(os.environ.get('CROSSPET_DATA_DIR') or Path(os.environ['LOCALAPPDATA']) / 'CrossPet')
-    STATE = Path(os.environ.get('CROSSPET_STATE_DIR') or ROOT / 'state')
+    ROOT = Path(os.environ.get('DESKPET_LITE_DATA_DIR') or Path(os.environ['LOCALAPPDATA']) / 'DeskPet-Lite')
+    STATE = Path(os.environ.get('DESKPET_LITE_STATE_DIR') or ROOT / 'state')
 else:
-    ROOT = Path(os.environ.get('CROSSPET_DATA_DIR') or Path.home() / 'Library/Application Support/CrossPet')
-    STATE = Path(os.environ.get('CROSSPET_STATE_DIR') or '/tmp/crosspet')
-# 多桌宠按客户端分：会话条目带 client，另写 <角色>@cursor-state.json（同 crosspet-hook.py 的 detect_client）
+    ROOT = Path(os.environ.get('DESKPET_LITE_DATA_DIR') or Path.home() / 'Library/Application Support/DeskPet-Lite')
+    STATE = Path(os.environ.get('DESKPET_LITE_STATE_DIR') or '/tmp/deskpet-lite')
+# 多桌宠按客户端分：会话条目带 client，另写 <角色>@cursor-state.json（同 deskpet-lite-hook.py 的 detect_client）
 CLIENT = 'cursor'
-BIG_JOB_TOOLS = 8  # Same as crosspet-hook.py: a turn with this many tools ends 'proud'.
+BIG_JOB_TOOLS = 8  # Same as deskpet-lite-hook.py: a turn with this many tools ends 'proud'.
 # Poses that mean a conversation is not working right now.
 RESTING = ('idle', 'happy', 'proud', 'oops', 'surprised')
 OBSERVERS = ('sessionStart', 'sessionEnd', 'beforeSubmitPrompt', 'postToolUse', 'postToolUseFailure',
@@ -135,7 +135,7 @@ def locked(name='.cursor-bridge.lock'):
 
 
 def character_for_model(model):
-    """和 crosspet-hook.py 的 character_for_model 同一套规则（tests/cursor_bridge_test.py 对拍两边）"""
+    """和 deskpet-lite-hook.py 的 character_for_model 同一套规则（tests/cursor_bridge_test.py 对拍两边）"""
     m = str(model).lower()
     if 'glm' in m or 'zhipu' in m or 'chatglm' in m or 'z.ai' in m or 'zai-' in m:
         return 'glm'
@@ -318,7 +318,7 @@ def handle(event):
         atomic(STATE / 'cursor-host.json', {'character': None if character == 'current' else character,
                                             'model': model, 'source': 'cursor', 'ts': now})
         atomic(STATE / f'{character}-state.json', activity)
-        # 多桌宠：另外按客户端写一份 <角色>@cursor-state.json（同 crosspet-hook.py，不管开关开没开都写）。
+        # 多桌宠：另外按客户端写一份 <角色>@cursor-state.json（同 deskpet-lite-hook.py，不管开关开没开都写）。
         # 主文件先写好；这份是附加的，写不了就算了，不能影响主文件和 Cursor
         try:
             atomic(STATE / f'{character}@{CLIENT}-state.json', {**activity, 'client': CLIENT})
@@ -330,9 +330,9 @@ def handle(event):
 
 def write_cards(character, sessions, now):
     """<character>-sessions.json drives the pet's per-conversation cards. Other integrations can
-    write the same file (crosspet-hook.py for the same character in another app), so only the
-    cursor_ entries are replaced. A card shows the tool being used, like crosspet-hook.py."""
-    # Use the same character-session lock as crosspet-hook.py, so its cards
+    write the same file (deskpet-lite-hook.py for the same character in another app), so only the
+    cursor_ entries are replaced. A card shows the tool being used, like deskpet-lite-hook.py."""
+    # Use the same character-session lock as deskpet-lite-hook.py, so its cards
     # cannot disappear between this bridge's read and atomic replacement.
     with locked(f'.{character}-sessions.lock'):
         _write_cards_locked(character, sessions, now)

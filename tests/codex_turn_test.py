@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HOOK = Path(__file__).resolve().parent.parent / "integrations" / "crosspet-hook.py"
+HOOK = Path(__file__).resolve().parent.parent / "integrations" / "deskpet-lite-hook.py"
 
 
 class CodexTurnTest(unittest.TestCase):
@@ -30,7 +30,7 @@ class CodexTurnTest(unittest.TestCase):
         ev = {"hook_event_name": name, "session_id": sid, "cwd": "/tmp", "model": "gpt-test", "tool_name": "exec_command", **extra}
         if tid is not None:
             ev["turn_id"] = tid
-        env = dict(os.environ, CROSSPET_STATE_DIR=str(self.state), CROSSPET_DATA_DIR=str(self.data),
+        env = dict(os.environ, DESKPET_LITE_STATE_DIR=str(self.state), DESKPET_LITE_DATA_DIR=str(self.data),
                    CODEX_HOME=str(Path(self.tmp.name, "no-codex")))
         r = subprocess.run([sys.executable, str(HOOK), host], input=json.dumps(ev).encode(), capture_output=True, env=env, timeout=10)
         self.assertEqual(r.returncode, 0, r.stderr)

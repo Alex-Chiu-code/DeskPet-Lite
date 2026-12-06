@@ -194,8 +194,8 @@ test('sub_nav_labels_and_position：带字的按钮、第几张，只有一张�
 
 test('avatar_always_base_character', () => {
   // 穿着皮肤也用原角色的头像；没有头像退回待机图
-  const skin = T.avatarImg('https://crosspet.data/characters/gpt-onesie/idle.webp', 'gpt')
-  assert.match(skin, /src="https:\/\/crosspet\.data\/characters\/gpt\/avatar\.webp" data-fallback="https:\/\/crosspet\.data\/characters\/gpt-onesie\/idle\.webp"/)
+  const skin = T.avatarImg('https://deskpet-lite.data/characters/gpt-onesie/idle.webp', 'gpt')
+  assert.match(skin, /src="https:\/\/deskpet-lite\.data\/characters\/gpt\/avatar\.webp" data-fallback="https:\/\/deskpet-lite\.data\/characters\/gpt-onesie\/idle\.webp"/)
   const own = T.avatarImg('../characters/gpt/idle.webp', 'gpt')
   assert.match(own, /src="\.\.\/characters\/gpt\/avatar\.webp" data-fallback="\.\.\/characters\/gpt\/idle\.webp"/)
   assert.equal(T.avatarImg(null, 'gpt'), '<span class="av"></span>')

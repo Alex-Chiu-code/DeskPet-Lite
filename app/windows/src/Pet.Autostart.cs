@@ -61,12 +61,12 @@ namespace CrossPet
         static string Exe => Process.GetCurrentProcess().MainModule.FileName;
         static bool LoginEnabled
         {
-            get { using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return (k?.GetValue("CrossPet") as string)?.Contains(Exe) == true; }
+            get { using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return (k?.GetValue("DeskPet-Lite") as string)?.Contains(Exe) == true; }
         }
         static void ToggleLogin()
         {
             using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
-                if (LoginEnabled) k.DeleteValue("CrossPet", false); else k.SetValue("CrossPet", $"\"{Exe}\"");
+                if (LoginEnabled) k.DeleteValue("DeskPet-Lite", false); else k.SetValue("DeskPet-Lite", $"\"{Exe}\"");
         }
     }
 }

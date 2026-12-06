@@ -277,7 +277,7 @@ namespace HostSpike
 
         public ControlForm()
         {
-            Text = "CrossPet 试验 C · 开窗口卡不卡";
+            Text = "DeskPet-Lite 试验 C · 开窗口卡不卡";
             Width = 760; Height = 640;
             StartPosition = FormStartPosition.Manual; Location = new Point(40, 40);
             var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 90, AutoSize = true, Padding = new Padding(6) };
@@ -295,7 +295,7 @@ namespace HostSpike
             Load += async (_, __) =>
             {
                 Probe.Start();
-                var dir = Path.Combine(Path.GetTempPath(), "CrossPetHostSpike");
+                var dir = Path.Combine(Path.GetTempPath(), "DeskPetLiteHostSpike");
                 Page.Env = await CoreWebView2Environment.CreateAsync(null, dir);
                 Probe.Mark($"WebView2 {Page.Env.BrowserVersionString} 准备好了；屏幕缩放 {DeviceDpi * 100 / 96}%");
                 summary.AppendText($"屏幕缩放 {DeviceDpi * 100 / 96}%，WebView2 {Page.Env.BrowserVersionString}\r\n");
@@ -349,7 +349,7 @@ namespace HostSpike
         void Save()
         {
             var text = summary.Text + "\r\n" + string.Join("\r\n", Probe.Lines);
-            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "CrossPet试验C-日志.txt");
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "DeskPet-Lite试验C-日志.txt");
             File.WriteAllText(path, text, new System.Text.UTF8Encoding(true));
             MessageBox.Show(this, "存到了 " + path);
         }

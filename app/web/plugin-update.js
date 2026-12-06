@@ -1,5 +1,5 @@
 // 插件更新提醒：外壳跑接入工具的只读检查（integrate.py plugins），把各插件的三个版本交过来——
-// CrossPet 自带的 / 装到对方那边的 / 对方正在跑的。这里决定要不要提醒、说什么。两个平台共用这一份。
+// DeskPet-Lite 自带的 / 装到对方那边的 / 对方正在跑的。这里决定要不要提醒、说什么。两个平台共用这一份。
 // 只提醒、不自动更新：改别家配置一律让用户自己点「更新」（1.3.0 自动刷新 DeepSeek Harness 接入时删过用户的服务商配置）
 ;(function (root) {
   const parse = v => String(v).split(/[.-]/).map(n => parseInt(n, 10) || 0)

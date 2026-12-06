@@ -3,7 +3,7 @@
 # 参数：锚点 旧x 旧y 旧宽 旧高 新宽 新高 旧底栏 新底栏 可见区底边（屏幕点，y 向上）
 set -eu
 cd "$(dirname "$0")/.."
-BIN=build/CrossPet.app/Contents/MacOS/CrossPet
+BIN=build/DeskPet-Lite.app/Contents/MacOS/DeskPet-Lite
 fail=0
 check() {   # 名字 期望输出 参数…
   name=$1; want=$2; shift 2

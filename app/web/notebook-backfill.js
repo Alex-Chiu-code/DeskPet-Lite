@@ -1,10 +1,10 @@
 // 小本子补算：外壳从各 AI 程序的本机记录里抽出精简事件（只有时间和模型名，没有内容），这里拼成「轮」记进小本子。
 // 精简事件（毫秒）：{ t, k: 'p' } 你发了一句；{ t, k: 'a', m } 她回了一句；{ t, k: 'r', m, end } 一整轮（Codex 直接给）。
-// 只补装 CrossPet 之后、新版开始记（store.liveSince）之前的；装之前的只进 before。新版第一次启动时在后台算一次。
+// 只补装 DeskPet-Lite 之后、新版开始记（store.liveSince）之前的；装之前的只进 before。新版第一次启动时在后台算一次。
 ;(function (root) {
   const Notebook = root.Notebook || (typeof require === 'function' ? require('./notebook.js') : null)
 
-  // 模型名 → 角色：逐条照搬 integrations/crosspet-hook.py 的 character_for_model（同顺序、同关键字），改这里也要改钩子
+  // 模型名 → 角色：逐条照搬 integrations/deskpet-lite-hook.py 的 character_for_model（同顺序、同关键字），改这里也要改钩子
   function characterForModel(model) {
     const m = String(model || '').toLowerCase()
     if (!m) return null

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CrossPet 设置</title>
+<title>DeskPet-Lite 设置</title>
 <style>
 /* 和开发者控制台同一套配色；跟着系统深浅色 */
 :root { --bg: #f6f3ee; --panel: #fff; --ink: #3b2a22; --muted: #8a7a70; --line: #e7dfd5; --accent: #c8792f; --ok: #2f9e5b; --warn: #b07a00; --field: #fffdfa; --hover: #faf5ee; --heart: #e0303f; --heart-line: #5a1f1f; --heart-empty: #d9cfc4; --heart-empty-hi: #ebe3da; --frame: #a9744a; --frame-hi: #e7c59a; --face-bg: #f3e6d2; }
@@ -123,7 +123,7 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
 #toast.show { opacity: .92; }
 </style></head>
 <body>
-<h1>CrossPet 设置</h1>
+<h1>DeskPet-Lite 设置</h1>
 <div class="sub" id="version"></div>
 
 <div class="card hidden" id="updateCard">
@@ -286,7 +286,7 @@ function setState(s) {
 
 // ---- 多桌宠（角色页）：开关关着时两个选项收起；「她们的友谊」开关打开过、又有记录才显示，关着时灰掉 ----
 // 「打开过」记在设置页自己的本机存储里（存不下就只在开着时显示）
-const MULTI_SEEN = 'crosspet-multi-pets-seen'
+const MULTI_SEEN = 'deskpet-lite-multi-pets-seen'
 function renderMultiPets(s) {
   const on = !!s.multiPets
   let seen = on
@@ -329,7 +329,7 @@ function renderMultiPets(s) {
 let friendFaces = {}
 // 0 心那一行的展开只在这一次打开设置里记着（重开设置都是收着的）；整张卡片收起记在本地存储里
 let zeroOpen = false
-const FOLD_KEY = 'crosspet-friendship-folded'
+const FOLD_KEY = 'deskpet-lite-friendship-folded'
 let folded = false   // 本地存储读不了时退到只在这一次里记着
 function showFriendFold() {
   try { folded = localStorage.getItem(FOLD_KEY) === '1' } catch {}
@@ -398,7 +398,7 @@ function friendRow(r) {
 const NEVER_SEEN = {
   'claude-hooks': '新开一个 Claude Code 会话、让它干点活试试',
   'claude-mod': '新开一个会话试试；终端里的 Claude Code 要 2.1.287 以上，公司账号可能禁了 mod，可以改用标准钩子',
-  codex: '在 Codex 里用 /hooks 把 CrossPet 的钩子「信任」一次；如果 Codex 在 WSL 里跑、或者改过 CODEX_HOME，暂时接不上',
+  codex: '在 Codex 里用 /hooks 把 DeskPet-Lite 的钩子「信任」一次；如果 Codex 在 WSL 里跑、或者改过 CODEX_HOME，暂时接不上',
   deepseek: '完全退出 DeepSeek Harness（Windows 包括托盘图标）再打开',
   gemini: '新开一个 Gemini CLI 会话试试',
   antigravity: '重开 Antigravity 试试（需要 2.0 以上）',
@@ -487,7 +487,7 @@ for (const r of document.querySelectorAll('input[name=petsRest]')) r.onchange = 
 function showTab(tab) {
   if (!document.querySelector(`.card[data-tab="${tab}"]`)) tab = 'look'
   for (const el of document.querySelectorAll('[data-tab]')) el.classList.toggle('on', el.dataset.tab === tab)
-  try { localStorage.setItem('crosspet-settings-tab', tab) } catch {}
+  try { localStorage.setItem('deskpet-lite-settings-tab', tab) } catch {}
   if (tab === 'news') markNewsSeen()
 }
 
@@ -549,7 +549,7 @@ function renderNews() {
 }
 for (const b of $('tabs').children) b.onclick = () => showTab(b.dataset.tab)
 let lastTab = null
-try { lastTab = localStorage.getItem('crosspet-settings-tab') } catch {}
+try { lastTab = localStorage.getItem('deskpet-lite-settings-tab') } catch {}
 showTab(lastTab || 'look')
 
 post({ cmd: 'get' })

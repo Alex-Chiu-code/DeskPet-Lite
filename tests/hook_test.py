@@ -1,5 +1,5 @@
 # 钩子脚本的回归测试：python tests/hook_test.py
-# 用沙箱数据目录跑真的 crosspet-hook.py，只看它写出了什么、花了多久、有没有报错，不碰本机任何配置
+# 用沙箱数据目录跑真的 deskpet-lite-hook.py，只看它写出了什么、花了多久、有没有报错，不碰本机任何配置
 #
 # 多模型宿主（claude / gpt / qwen）按模型选角色、模型表与会话状态分开存，以及角色还没画立绘时的降级。
 # #19 的 stdin 读取回归测试在上游的 tests/hook_stdin_test.py 里，这里不再重复一份。
@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-HOOK = REPO / 'integrations/crosspet-hook.py'
+HOOK = REPO / 'integrations/deskpet-lite-hook.py'
 
 
 class HookModelHostTests(unittest.TestCase):
@@ -34,7 +34,7 @@ class HookModelHostTests(unittest.TestCase):
             (d / 'idle.webp').write_bytes(b'x')   # installed() 只看这张在不在，内容无所谓
         return d
     def fire(self, character, event):
-        env = dict(os.environ, CROSSPET_DATA_DIR=str(self.data), CROSSPET_STATE_DIR=str(self.state))
+        env = dict(os.environ, DESKPET_LITE_DATA_DIR=str(self.data), DESKPET_LITE_STATE_DIR=str(self.state))
         p = subprocess.run([sys.executable, str(HOOK), character], input=json.dumps(event).encode(),
                            capture_output=True, env=env)
         out = p.stderr.decode('utf-8', 'replace')
@@ -135,7 +135,7 @@ class HookModelHostTests(unittest.TestCase):
 
 class HookGrokTests(unittest.TestCase):
     """Grok Build：字段是驼峰写法（sessionId / toolName / toolInput），每个钩子进程都带 GROK_HOOK_EVENT；
-    它还会读 ~/.claude/settings.json 里的钩子，那边的 CrossPet 钩子会被它以 claude 的名义触发"""
+    它还会读 ~/.claude/settings.json 里的钩子，那边的 DeskPet-Lite 钩子会被它以 claude 的名义触发"""
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
@@ -150,7 +150,7 @@ class HookGrokTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
     def fire(self, character, event, grok=True):
-        env = dict(os.environ, CROSSPET_DATA_DIR=str(self.data), CROSSPET_STATE_DIR=str(self.state), GROK_HOME=str(self.grok_home))
+        env = dict(os.environ, DESKPET_LITE_DATA_DIR=str(self.data), DESKPET_LITE_STATE_DIR=str(self.state), GROK_HOME=str(self.grok_home))
         env.pop('GROK_HOOK_EVENT', None)
         if grok:
             env['GROK_HOOK_EVENT'] = 'pre_tool_use'
@@ -193,7 +193,7 @@ class HookGrokTests(unittest.TestCase):
     def test_claude_hook_fired_by_grok_is_dropped_when_grok_is_integrated(self):
         # 两边都接了：Grok 自己那份会演，Claude 那份丢掉，免得演两遍
         (self.grok_home / 'hooks').mkdir()
-        (self.grok_home / 'hooks' / 'crosspet.json').write_text('{"hooks": {}}', encoding='utf-8')
+        (self.grok_home / 'hooks' / 'deskpet-lite.json').write_text('{"hooks": {}}', encoding='utf-8')
         self.fire('claude', {'hook_event_name': 'PreToolUse', 'sessionId': 's1', 'toolName': 'read_file', 'toolInput': {}})
         self.assertIsNone(self.read('grok-state.json'))
         self.assertIsNone(self.read('claude-state.json'))
@@ -205,7 +205,7 @@ class HookGrokTests(unittest.TestCase):
 
 class HookTraeTests(unittest.TestCase):
     """TRAE（字节）：事件格式和 Claude Code 一样，但没有模型名（2026-11-22 TRAE CN 3.4.22 实测），默认由豆包来演；
-    每个钩子进程都带 TRAE_PROJECT_DIR。打开「导入 CLAUDE 中的 Hooks 配置」后它也会以 claude 的名义触发 CrossPet 的 Claude 钩子"""
+    每个钩子进程都带 TRAE_PROJECT_DIR。打开「导入 CLAUDE 中的 Hooks 配置」后它也会以 claude 的名义触发 DeskPet-Lite 的 Claude 钩子"""
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
@@ -220,7 +220,7 @@ class HookTraeTests(unittest.TestCase):
         (c / 'character.json').write_text('{}', encoding='utf-8')
         (c / 'idle.webp').write_bytes(b'x')
     def fire(self, character, event, trae=True):
-        env = dict(os.environ, CROSSPET_DATA_DIR=str(self.data), CROSSPET_STATE_DIR=str(self.state), HOME=str(self.home))
+        env = dict(os.environ, DESKPET_LITE_DATA_DIR=str(self.data), DESKPET_LITE_STATE_DIR=str(self.state), HOME=str(self.home))
         for k in ('TRAE_PROJECT_DIR', 'GROK_HOOK_EVENT', 'ANTHROPIC_MODEL', 'ANTHROPIC_BASE_URL'):
             env.pop(k, None)
         if trae:
@@ -269,7 +269,7 @@ class HookTraeTests(unittest.TestCase):
     def test_claude_hook_fired_by_trae_is_dropped_when_trae_is_integrated(self):
         self.add_character('doubao')
         (self.home / '.trae-cn').mkdir()
-        (self.home / '.trae-cn' / 'hooks.json').write_text('{"version": 1, "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python3 crosspet-hook.py trae"}]}]}}', encoding='utf-8')
+        (self.home / '.trae-cn' / 'hooks.json').write_text('{"version": 1, "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python3 deskpet-lite-hook.py trae"}]}]}}', encoding='utf-8')
         self.fire('claude', self.ev('PreToolUse', tool_name='Read', tool_input={}))
         self.assertIsNone(self.read('doubao-state.json'))
         self.assertIsNone(self.read('claude-state.json'))
@@ -283,7 +283,7 @@ class HookTraeTests(unittest.TestCase):
         # TRAE 的沙箱只许写 /tmp：碰数据目录（事件记录和它的锁文件）整个钩子就被判出错
         self.add_character('doubao')
         before = sorted(p.relative_to(self.data) for p in self.data.rglob('*'))
-        env = dict(os.environ, CROSSPET_DATA_DIR=str(self.data), CROSSPET_STATE_DIR=str(self.state), HOME=str(self.home),
+        env = dict(os.environ, DESKPET_LITE_DATA_DIR=str(self.data), DESKPET_LITE_STATE_DIR=str(self.state), HOME=str(self.home),
                    TRAE_PROJECT_DIR=str(self.home), TRAE_SANDBOX_SBOX_ID='x')
         p = subprocess.run([sys.executable, str(HOOK), 'trae'], input=json.dumps(self.ev('PreToolUse', tool_name='Read', tool_input={})).encode(),
                            capture_output=True, env=env)

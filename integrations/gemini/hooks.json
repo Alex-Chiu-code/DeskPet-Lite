@@ -4,9 +4,9 @@
       {
         "hooks": [
           {
-            "name": "crosspet",
+            "name": "deskpet-lite",
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" gemini",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" gemini",
             "timeout": 5000
           }
         ]
@@ -16,9 +16,9 @@
       {
         "hooks": [
           {
-            "name": "crosspet",
+            "name": "deskpet-lite",
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" gemini",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" gemini",
             "timeout": 5000
           }
         ]
@@ -29,9 +29,9 @@
         "matcher": ".*",
         "hooks": [
           {
-            "name": "crosspet",
+            "name": "deskpet-lite",
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" gemini",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" gemini",
             "timeout": 5000
           }
         ]
@@ -42,9 +42,9 @@
         "matcher": ".*",
         "hooks": [
           {
-            "name": "crosspet",
+            "name": "deskpet-lite",
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" gemini",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" gemini",
             "timeout": 5000
           }
         ]
@@ -54,9 +54,9 @@
       {
         "hooks": [
           {
-            "name": "crosspet",
+            "name": "deskpet-lite",
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" gemini",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" gemini",
             "timeout": 5000
           }
         ]
@@ -66,9 +66,9 @@
       {
         "hooks": [
           {
-            "name": "crosspet",
+            "name": "deskpet-lite",
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" gemini",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" gemini",
             "timeout": 5000
           }
         ]
@@ -78,9 +78,9 @@
       {
         "hooks": [
           {
-            "name": "crosspet",
+            "name": "deskpet-lite",
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" gemini",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" gemini",
             "timeout": 5000
           }
         ]
@@ -90,9 +90,9 @@
       {
         "hooks": [
           {
-            "name": "crosspet",
+            "name": "deskpet-lite",
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" gemini",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" gemini",
             "timeout": 5000
           }
         ]

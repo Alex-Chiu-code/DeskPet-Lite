@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
 const template = await readFile(new URL('../integrations/ccgui/main.js', import.meta.url), 'utf8').catch(() => '')
-const config = { windows: false, python: '/usr/bin/python3', hook: '/pet/crosspet-hook.py', data: '/pet', state: '/state' }
+const config = { windows: false, python: '/usr/bin/python3', hook: '/pet/deskpet-lite-hook.py', data: '/pet', state: '/state' }
 
 async function harness(options = {}) {
   assert.ok(template, 'CC GUI bridge plugin exists')
@@ -48,7 +48,7 @@ test('all engines share start, tool, and completion events; only metadata crosse
   assert.ok(!JSON.stringify(p).includes('SECRET'))
   assert.ok(!JSON.stringify(p).includes('/secret/project'))
   assert.equal(h.calls[0].args[1], 'ccgui')
-  assert.equal(h.calls[0].env.CROSSPET_STATE_DIR, '/state')
+  assert.equal(h.calls[0].env.DESKPET_LITE_STATE_DIR, '/state')
 })
 
 test('selected model is captured per run, including a pending session', async () => {
@@ -218,7 +218,7 @@ test('unloading stops queued bridge calls', async () => {
 })
 
 test('Windows uses the bundled Python through a quoted, encoded PowerShell invocation', async () => {
-  const h = await harness({ windows: true, python: "C:/宠物's folder/python.exe", hook: "C:/pet's folder/crosspet-hook.py" })
+  const h = await harness({ windows: true, python: "C:/宠物's folder/python.exe", hook: "C:/pet's folder/deskpet-lite-hook.py" })
   h.turn.onTurnStarted(event())
   await h.flush()
   const c = h.calls[0]
@@ -226,7 +226,7 @@ test('Windows uses the bundled Python through a quoted, encoded PowerShell invoc
   assert.ok(c.args.includes('-NoProfile'))
   const script = Buffer.from(c.args.at(-1), 'base64').toString('utf16le')
   assert.ok(script.includes("'C:/宠物''s folder/python.exe'"))
-  assert.ok(script.includes("'C:/pet''s folder/crosspet-hook.py'"))
+  assert.ok(script.includes("'C:/pet''s folder/deskpet-lite-hook.py'"))
   assert.ok(script.includes('--event-base64'))
   assert.ok(script.includes('exit $LASTEXITCODE'))
 })

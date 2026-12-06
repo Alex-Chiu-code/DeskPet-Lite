@@ -2,8 +2,8 @@ param([switch]$Interactive)
 $ErrorActionPreference = 'Stop'
 $exitCode = 0
 $transcribing = $false
-$destination = Join-Path $env:LOCALAPPDATA 'Programs\CrossPet'
-$data = Join-Path $env:LOCALAPPDATA 'CrossPet'
+$destination = Join-Path $env:LOCALAPPDATA 'Programs\DeskPet-Lite'
+$data = Join-Path $env:LOCALAPPDATA 'DeskPet-Lite'
 $log = Join-Path $data 'uninstall.log'
 try {
     New-Item -ItemType Directory -Path $data -Force | Out-Null
@@ -13,22 +13,22 @@ try {
     Set-Location -LiteralPath ([IO.Path]::GetTempPath())
     [Environment]::CurrentDirectory = [IO.Path]::GetTempPath()
     if (!(Test-Path -LiteralPath $destination)) {
-        Write-Host '没有找到已安装的 CrossPet。解压后直接运行的，退出后删掉那个文件夹就行。'
+        Write-Host '没有找到已安装的 DeskPet-Lite。解压后直接运行的，退出后删掉那个文件夹就行。'
     } else {
-        $exe = Join-Path $destination 'CrossPet.exe'
+        $exe = Join-Path $destination 'DeskPet-Lite.exe'
         $python = Join-Path $destination 'python\python.exe'
         $integrator = Join-Path $destination 'tools\integrate.py'
         if (!(Test-Path -LiteralPath $python) -or !(Test-Path -LiteralPath $integrator)) {
             throw '安装不完整：请先用完整的安装包运行 install.cmd，再卸载。'
         }
         $env:PYTHONUTF8 = '1'
-        $env:CROSSPET_DATA_DIR = $data
+        $env:DESKPET_LITE_DATA_DIR = $data
         foreach ($target in @('claude-hooks', 'claude-mod', 'codex', 'deepseek', 'gemini', 'antigravity', 'workbuddy', 'zcode', 'hermes', 'qwen', 'kimi', 'trae', 'ccgui')) {
             & $python $integrator uninstall $target
             if ($LASTEXITCODE -ne 0) { throw "撤销 $target 的接入失败，程序文件已保留。" }
         }
-        # 只关掉这个位置的 CrossPet，等它释放文件
-        $processes = @(Get-Process CrossPet -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe })
+        # 只关掉这个位置的 DeskPet-Lite，等它释放文件
+        $processes = @(Get-Process -Name 'DeskPet-Lite' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe })
         foreach ($process in $processes) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
         if ($processes.Count -gt 0) {
             Wait-Process -Id $processes.Id -Timeout 10 -ErrorAction SilentlyContinue
@@ -44,14 +44,14 @@ try {
         # Missing/redirected Start Menu directories must not prevent application removal.
         $programs = [Environment]::GetFolderPath('Programs')
         if (![string]::IsNullOrWhiteSpace($programs)) {
-            $shortcut = Join-Path $programs 'CrossPet.lnk'
+            $shortcut = Join-Path $programs 'DeskPet-Lite.lnk'
             if (Test-Path -LiteralPath $shortcut) { Remove-Item -LiteralPath $shortcut }
         }
         for ($attempt = 0; $attempt -lt 5; $attempt++) {
             try { Remove-Item -LiteralPath $destination -Recurse -Force; break }
             catch { if ($attempt -eq 4) { throw }; Start-Sleep -Milliseconds 500 }
         }
-        Write-Host 'CrossPet 已卸载：各 AI 的接入都已撤销。角色和设置保留在 %LOCALAPPDATA%\CrossPet，不需要的话可以手动删除。' -ForegroundColor Green
+        Write-Host 'DeskPet-Lite 已卸载：各 AI 的接入都已撤销。角色和设置保留在 %LOCALAPPDATA%\DeskPet-Lite，不需要的话可以手动删除。' -ForegroundColor Green
     }
 } catch {
     $exitCode = 1

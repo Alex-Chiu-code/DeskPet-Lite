@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { apply } from '../integrations/deepseek/dsh-plugin-crosspet/lib/index.js'
+import { apply } from '../integrations/deepseek/dsh-plugin-deskpet-lite/lib/index.js'
 
 async function run(config) {
   let calls = 0
@@ -13,7 +13,7 @@ async function run(config) {
   const handlers = {}, effects = []
   const ctx = { on(n, f) { (handlers[n] ||= []).push(f) }, inject() { throw new Error('none') }, effect(f) { effects.push(f) }, logger: { warn() {} },
     credentials: { resolve: async () => ({ value: 'sk-test' }) } }
-  const tmp = mkdtempSync(join(tmpdir(), 'crosspet-dsh-'))
+  const tmp = mkdtempSync(join(tmpdir(), 'deskpet-lite-dsh-'))
   apply(ctx, { stateDir: tmp, dataDir: tmp, autostart: false, ...config })   // dataDir：事件记录也写进临时目录，别写到真实的数据目录
   const stops = effects.map((f) => f())
   const wait = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -40,7 +40,7 @@ async function timed(config, ms) {
   const effects = []
   const ctx = { on() {}, inject() { throw new Error('none') }, effect(f) { effects.push(f) }, logger: { warn() {} },
     credentials: { resolve: async () => ({ value: 'sk-test' }) } }
-  const tmp = mkdtempSync(join(tmpdir(), 'crosspet-dsh-'))
+  const tmp = mkdtempSync(join(tmpdir(), 'deskpet-lite-dsh-'))
   apply(ctx, { stateDir: tmp, dataDir: tmp, autostart: false, ...config })   // dataDir：事件记录也写进临时目录，别写到真实的数据目录
   const stops = effects.map((f) => f())
   await new Promise((r) => setTimeout(r, ms))

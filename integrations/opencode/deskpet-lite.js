@@ -1,4 +1,4 @@
-// CrossPet × OpenCode V2：只把事件元数据交给共同的 crosspet-hook.py。
+// DeskPet-Lite × OpenCode V2：只把事件元数据交给共同的 deskpet-lite-hook.py。
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import { homedir } from "node:os"
@@ -25,13 +25,13 @@ function createSender() {
 
   function dispatch(event) {
     if (closed) return Promise.resolve()
-    const root = process.env.CROSSPET_DATA_DIR || (process.platform === "win32"
-      ? join(process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "CrossPet")
-      : join(homedir(), "Library", "Application Support", "CrossPet"))
-    const hook = process.env.CROSSPET_HOOK || join(root, "crosspet-hook.py")
+    const root = process.env.DESKPET_LITE_DATA_DIR || (process.platform === "win32"
+      ? join(process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "DeskPet-Lite")
+      : join(homedir(), "Library", "Application Support", "DeskPet-Lite"))
+    const hook = process.env.DESKPET_LITE_HOOK || join(root, "deskpet-lite-hook.py")
     if (!existsSync(hook)) return Promise.resolve()
-    const python = process.env.CROSSPET_PYTHON || (process.platform === "win32"
-      ? join(process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "Programs", "CrossPet", "python", "python.exe")
+    const python = process.env.DESKPET_LITE_PYTHON || (process.platform === "win32"
+      ? join(process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "Programs", "DeskPet-Lite", "python", "python.exe")
       : "python3")
 
     return new Promise((resolve) => {
@@ -196,7 +196,7 @@ function v2Events(send, locationDirectory, sessions = sessionTracker(locationDir
 }
 
 export default {
-  id: "crosspet",
+  id: "deskpet-lite",
 
   async setup(ctx) {
     const send = createSender()

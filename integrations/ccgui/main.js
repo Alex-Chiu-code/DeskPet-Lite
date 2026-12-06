@@ -3,7 +3,7 @@
 const CONFIG = null
 
 export default function activate(ctx) {
-  if (!CONFIG) throw new Error('请在 CrossPet 的「设置 → 接入 AI」中接入 CC GUI')
+  if (!CONFIG) throw new Error('请在 DeskPet-Lite 的「设置 → 接入 AI」中接入 CC GUI')
   const runs = new Map(), selections = new Map()
   let activeSelection = null, disposed = false, queue = Promise.resolve()
   const keyOf = (engine, session) => JSON.stringify([engine, session])
@@ -46,7 +46,7 @@ export default function activate(ctx) {
       const encoded = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(payload))))
       let bin = 'python3', args = [CONFIG.hook, 'ccgui', '--event-base64', encoded]
       if (CONFIG.windows) {
-        // SDK 的 exec 授权只接受裸命令名；PowerShell 调用随 CrossPet 安装的 Python，
+        // SDK 的 exec 授权只接受裸命令名；PowerShell 调用随 DeskPet-Lite 安装的 Python，
         // 不要求用户另装 Python 或 Node。单引号转义后再用 UTF-16LE EncodedCommand 保留中文路径。
         const script = '& ' + [CONFIG.python, ...args].map(quotePS).join(' ') + '; exit $LASTEXITCODE'
         let bytes = ''
@@ -58,13 +58,13 @@ export default function activate(ctx) {
         args = ['-NoProfile', '-NonInteractive', '-EncodedCommand', btoa(bytes)]
       }
       const result = await ctx.bridge.invoke('plugin_exec_run', {
-        bin, args, env: { CROSSPET_DATA_DIR: CONFIG.data, CROSSPET_STATE_DIR: CONFIG.state,
-          CROSSPET_CCGUI_TOKEN: CONFIG.token, PYTHONUTF8: '1' }, timeoutMs: 5000,
+        bin, args, env: { DESKPET_LITE_DATA_DIR: CONFIG.data, DESKPET_LITE_STATE_DIR: CONFIG.state,
+          DESKPET_LITE_CCGUI_TOKEN: CONFIG.token, PYTHONUTF8: '1' }, timeoutMs: 5000,
       })
-      if (result.code !== 0) throw new Error('CrossPet 桥接未完成（退出码 ' + result.code + '）')
+      if (result.code !== 0) throw new Error('DeskPet-Lite 桥接未完成（退出码 ' + result.code + '）')
     }).catch(() => {
       // 不把宿主 / CLI 的错误正文带入日志，也不让桥接故障影响 AI 的轮次。
-      if (!disposed) console.warn('[CrossPet] 桥接未完成，请在 CrossPet 接入页更新 CC GUI')
+      if (!disposed) console.warn('[DeskPet-Lite] 桥接未完成，请在 DeskPet-Lite 接入页更新 CC GUI')
     })
   }
 

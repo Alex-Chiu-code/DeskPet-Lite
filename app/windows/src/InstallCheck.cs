@@ -17,12 +17,12 @@ namespace CrossPet
         public static List<string> Missing(string installDir) =>
             Required.Where(d => !Directory.Exists(Path.Combine(installDir, d))).ToList();
 
-        /// <summary>一键更新下载过的安装包（%TEMP%\CrossPet-update\&lt;版本&gt;\CrossPet）里，版本最新、本身完整、带 install.ps1 的那个；没有返回 null</summary>
+        /// <summary>一键更新下载过的安装包（%TEMP%\DeskPet-Lite-update\&lt;版本&gt;\DeskPet-Lite）里，版本最新、本身完整、带 install.ps1 的那个；没有返回 null</summary>
         public static string RepairPackage(string updateRoot)
         {
             if (!Directory.Exists(updateRoot)) return null;
             return Directory.GetDirectories(updateRoot)
-                .Select(v => (ver: Path.GetFileName(v), pkg: Path.Combine(v, "CrossPet")))
+                .Select(v => (ver: Path.GetFileName(v), pkg: Path.Combine(v, "DeskPet-Lite")))
                 .Where(x => File.Exists(Path.Combine(x.pkg, "install.ps1")) && Missing(x.pkg).Count == 0)
                 .OrderByDescending(x => VersionKey(x.ver))
                 .Select(x => x.pkg)
@@ -31,7 +31,7 @@ namespace CrossPet
 
         public enum Place { Installed, Package, InsideZip, Other }
 
-        /// <summary>CrossPet.exe 是从哪儿打开的（#28：直接运行解压出来的 exe，容易以为装好了，接入 AI 时钩子却记着下载文件夹的路径）。
+        /// <summary>DeskPet-Lite.exe 是从哪儿打开的（#28：直接运行解压出来的 exe，容易以为装好了，接入 AI 时钩子却记着下载文件夹的路径）。
         /// Installed：就在安装目录；Package：解压出来的完整安装包（有 install.ps1、文件夹齐全），可以一键安装；
         /// InsideZip：在资源管理器里直接双击压缩包里的 exe，Windows 只把它取到临时文件夹（路径里有「xxx.zip」这一层），要先解压；
         /// Other：别的（开发时从编译目录跑），照常启动</summary>
@@ -40,9 +40,9 @@ namespace CrossPet
             string Full(string d) { try { return Path.GetFullPath(d).TrimEnd('\\', '/'); } catch { return d.TrimEnd('\\', '/'); } }
             if (string.Equals(Full(exeDir), Full(installDir), StringComparison.OrdinalIgnoreCase)) return Place.Installed;
             // 宁可漏问，也不能把装好的当成安装包（那样每次打开都问要不要安装，点取消就退出，等于打不开）：
-            // AppData 被重定向、目录链接、短文件名都可能让上面对不上，所以只要本身就叫 …\Programs\CrossPet 也算装好了
+            // AppData 被重定向、目录链接、短文件名都可能让上面对不上，所以只要本身就叫 …\Programs\DeskPet-Lite 也算装好了
             var segs = Full(exeDir).Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries);
-            if (segs.Length >= 2 && string.Equals(segs[segs.Length - 1], "CrossPet", StringComparison.OrdinalIgnoreCase)
+            if (segs.Length >= 2 && string.Equals(segs[segs.Length - 1], "DeskPet-Lite", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(segs[segs.Length - 2], "Programs", StringComparison.OrdinalIgnoreCase)) return Place.Installed;
             // 先认压缩包：有的解压方式会把整包取到临时文件夹，看着齐全，可关掉压缩包窗口就被清掉，不能从那儿装
             if (exeDir.Split('\\', '/').Any(seg => seg.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))) return Place.InsideZip;

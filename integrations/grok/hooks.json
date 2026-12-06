@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" grok",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" grok",
             "timeout": 5
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" grok",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" grok",
             "timeout": 5
           }
         ]
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" grok",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" grok",
             "timeout": 5
           }
         ]
@@ -40,7 +40,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" grok",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" grok",
             "timeout": 5
           }
         ]
@@ -52,7 +52,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" grok",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" grok",
             "timeout": 5
           }
         ]
@@ -63,7 +63,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" grok",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" grok",
             "timeout": 5
           }
         ]
@@ -74,7 +74,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" grok",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" grok",
             "timeout": 5
           }
         ]
@@ -85,7 +85,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" grok",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" grok",
             "timeout": 5
           }
         ]
@@ -96,7 +96,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" grok",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" grok",
             "timeout": 5
           }
         ]
@@ -107,7 +107,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" grok",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" grok",
             "timeout": 5
           }
         ]
@@ -118,7 +118,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" grok",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" grok",
             "timeout": 5
           }
         ]
@@ -129,7 +129,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" grok",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" grok",
             "timeout": 5
           }
         ]
@@ -141,7 +141,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" grok",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" grok",
             "timeout": 5
           }
         ]
@@ -152,7 +152,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" grok",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" grok",
             "timeout": 5
           }
         ]

@@ -12,7 +12,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-HOOK = Path(__file__).resolve().parent.parent / "integrations" / "crosspet-hook.py"
+HOOK = Path(__file__).resolve().parent.parent / "integrations" / "deskpet-lite-hook.py"
 
 
 class HookLedgerTest(unittest.TestCase):
@@ -31,7 +31,7 @@ class HookLedgerTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_hook(self, ev, host="gpt", extra_args=(), raw=None):
-        env = dict(os.environ, CROSSPET_STATE_DIR=str(self.state), CROSSPET_DATA_DIR=str(self.data), CODEX_HOME=str(self.codex_home))
+        env = dict(os.environ, DESKPET_LITE_STATE_DIR=str(self.state), DESKPET_LITE_DATA_DIR=str(self.data), CODEX_HOME=str(self.codex_home))
         data = raw if raw is not None else json.dumps(ev).encode()
         r = subprocess.run([sys.executable, str(HOOK), host, *extra_args], input=data, capture_output=True, env=env, timeout=10)
         self.assertEqual(r.returncode, 0, r.stderr)

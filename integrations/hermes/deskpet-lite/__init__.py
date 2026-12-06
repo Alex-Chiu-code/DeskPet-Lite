@@ -1,6 +1,6 @@
-"""CrossPet 桌宠联动（Hermes Agent 插件）。
+"""DeskPet-Lite 桌宠联动（Hermes Agent 插件）。
 
-把 Hermes 的生命周期事件翻译成 CrossPet 钩子脚本认识的事件（Claude Code 那套名字），交给 crosspet-hook.py：
+把 Hermes 的生命周期事件翻译成 DeskPet-Lite 钩子脚本认识的事件（Claude Code 那套名字），交给 deskpet-lite-hook.py：
     on_session_start → SessionStart        pre_llm_call（每轮一次）→ UserPromptSubmit
     pre_tool_call → PreToolUse             post_tool_call → PostToolUse
     pre_approval_request / on_human_input_request → 等你回答（Notification permission_prompt）
@@ -24,16 +24,16 @@ _HERE = Path(__file__).resolve().parent
 
 
 def _hook_path() -> str:
-    """接入工具装插件时把钩子脚本的位置写在 crosspet.json；没有就用各平台的默认位置"""
+    """接入工具装插件时把钩子脚本的位置写在 deskpet-lite.json；没有就用各平台的默认位置"""
     try:
-        p = json.loads((_HERE / "crosspet.json").read_text(encoding="utf-8")).get("hook")
+        p = json.loads((_HERE / "deskpet-lite.json").read_text(encoding="utf-8")).get("hook")
         if p:
             return p
     except Exception:
         pass
     if os.name == "nt":
-        return str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local"))) / "CrossPet" / "crosspet-hook.py")
-    return str(Path.home() / "Library/Application Support/CrossPet/crosspet-hook.py")
+        return str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local"))) / "DeskPet-Lite" / "deskpet-lite-hook.py")
+    return str(Path.home() / "Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py")
 
 
 _queue: "queue.Queue[dict]" = queue.Queue(maxsize=500)
@@ -69,7 +69,7 @@ def _send(name: str, session_id=None, **fields):
     event.update(fields)
     try:
         if _worker is None or not _worker.is_alive():
-            _worker = threading.Thread(target=_run, name="crosspet-hook", daemon=True)
+            _worker = threading.Thread(target=_run, name="deskpet-lite-hook", daemon=True)
             _worker.start()
         _queue.put_nowait(event)
     except Exception:

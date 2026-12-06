@@ -48,7 +48,7 @@ namespace CrossPet
         public DirectHost(bool visible)
         {
             alpha = visible ? (byte)255 : (byte)0;
-            Text = "CrossPet";
+            Text = "DeskPet-Lite";
             FormBorderStyle = Forms.FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = Forms.FormStartPosition.Manual;

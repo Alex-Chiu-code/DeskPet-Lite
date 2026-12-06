@@ -1,6 +1,6 @@
 {
-  "id": "crosspet",
-  "name": "CrossPet 桌宠联动",
+  "id": "deskpet-lite",
+  "name": "DeskPet-Lite 桌宠联动",
   "version": "1.0.0",
   "sdkVersion": ">=0.3.24",
   "tier": "js",

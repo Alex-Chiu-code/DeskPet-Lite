@@ -44,7 +44,7 @@ test('按天的轮数只留最近 60 天', () => {
   assert.equal(s.chars.claude.rounds, 70)
 })
 
-test('装 CrossPet 之前的轮：只进 before，不算轮数、不定 firstMet', () => {
+test('装 DeskPet-Lite 之前的轮：只进 before，不算轮数、不定 firstMet', () => {
   let s = { ...N.empty(at(11, 1, 0)), installedAt: at(10, 5, 0) }
   s = N.recordRound(s, 'claude', at(10, 1, 10), at(10, 1, 11))
   assert.equal(s.chars.claude.before, 1)

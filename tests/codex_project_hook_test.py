@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HOOK = Path(__file__).resolve().parents[1] / "integrations" / "crosspet-hook.py"
+HOOK = Path(__file__).resolve().parents[1] / "integrations" / "deskpet-lite-hook.py"
 
 
 class CodexProjectHookTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class CodexProjectHookTests(unittest.TestCase):
             state, data = root / "state", root / "data"
             for d in (project, memory, state, data):
                 d.mkdir(parents=True)
-            env = dict(os.environ, CODEX_HOME=str(codex_home), CROSSPET_DATA_DIR=str(data), CROSSPET_STATE_DIR=str(state))
+            env = dict(os.environ, CODEX_HOME=str(codex_home), DESKPET_LITE_DATA_DIR=str(data), DESKPET_LITE_STATE_DIR=str(state))
             event = {"hook_event_name": "PostToolUse", "session_id": "s1", "tool_name": "bash"}
             state_file = state / "gpt-state.json"
 

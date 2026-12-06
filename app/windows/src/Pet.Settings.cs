@@ -187,7 +187,7 @@ namespace CrossPet
             {
                 var size = Store.Settings.TryGetValue("characterWindow", out var v) && v is Dictionary<string, object> d ? d : null;
                 double W(string k, double def) => size != null && size.TryGetValue(k, out var x) && x != null ? Convert.ToDouble(x) : def;
-                characterWindow = new SettingsWindow(this, env, "characters.html", "CrossPet 换角色", W("w", 760), W("h", 740));
+                characterWindow = new SettingsWindow(this, env, "characters.html", "DeskPet-Lite 换角色", W("w", 760), W("h", 740));
                 characterWindow.Closed += () =>
                 {
                     var s = characterWindow.Size;

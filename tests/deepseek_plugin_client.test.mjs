@@ -5,13 +5,13 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { apply } from '../integrations/deepseek/dsh-plugin-crosspet/lib/index.js'
+import { apply } from '../integrations/deepseek/dsh-plugin-deskpet-lite/lib/index.js'
 
 delete process.env.CLAUDE_CODE_ENTRYPOINT   // 测试本身跑在 Claude Code 里
 
 function harness() {
   globalThis.fetch = async () => ({ ok: true, json: async () => ({ is_available: false, balance_infos: [] }) })
-  const dataDir = mkdtempSync(join(tmpdir(), 'crosspet-dsh-client-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'deskpet-lite-dsh-client-'))
   const stateDir = join(dataDir, 'state')
   const handlers = {}
   const ctx = { on(n, f) { (handlers[n] ||= []).push(f) }, inject() { throw new Error('none') }, effect() {}, logger: { warn() {} },

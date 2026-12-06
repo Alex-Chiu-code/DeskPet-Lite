@@ -76,7 +76,7 @@ const cases = [
   }],
   ['store_written_and_sent_to_shell', async e => {
     e.run(`notePoke('claude')`)
-    const raw = e.run(`localStorage.getItem('crosspet-notebook')`)
+    const raw = e.run(`localStorage.getItem('deskpet-lite-notebook')`)
     assert(raw && JSON.parse(raw).chars.claude.pokes === 1, `localStorage ${raw}`)
     const sent = e.msgs().filter(m => m.notebookStore).slice(-1)[0]
     assert(sent && sent.notebookStore.chars.claude.pokes === 1, 'no notebookStore message')
@@ -112,7 +112,7 @@ const cases = [
     assert(nb(e, 'gpt').notes === null && nb(e, 'gpt').name === 'GPT', JSON.stringify(nb(e, 'gpt')))
   }],
   ['notebookFor_friend_has_image', async e => {
-    e.run(`localStorage.setItem('crosspet-friendship', JSON.stringify({ 'claude+gpt': { points: 40 } }))`)
+    e.run(`localStorage.setItem('deskpet-lite-friendship', JSON.stringify({ 'claude+gpt': { points: 40 } }))`)
     const f = nb(e).friend
     assert(f && f.id === 'gpt' && f.image === 'gpt/idle.webp', JSON.stringify(f))
   }],
@@ -122,7 +122,7 @@ const cases = [
     assert(c.msgs().some(m => m.poked === true), 'no poked message')
     c.run(`addAnger(90); react()`)
     assert(c.msgs().some(m => m.angered === true), 'no angered message')
-    assert(c.run(`localStorage.getItem('crosspet-notebook')`) === null, 'companion wrote the notebook')
+    assert(c.run(`localStorage.getItem('deskpet-lite-notebook')`) === null, 'companion wrote the notebook')
     assert(!c.msgs().some(m => m.notebookStore || m.notebookBackfill), 'companion did notebook work')
   }],
   ['pair_chat_logged_and_lingers', async e => {

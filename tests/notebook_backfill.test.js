@@ -65,7 +65,7 @@ test('不认识的来源跳过', () => {
 
 const payload = files => ({ installedAt: at(10, 5, 0), files })
 
-test('补算：装 CrossPet 之前的轮单独记 before', () => {
+test('补算：装 DeskPet-Lite 之前的轮单独记 before', () => {
   const s = B.apply(N.empty(at(11, 2, 0)), payload(claude([
     { t: at(10, 1, 10), k: 'p' }, { t: at(10, 1, 10, 5), k: 'a', m: 'claude-x' },
     { t: at(10, 6, 10), k: 'p' }, { t: at(10, 6, 10, 5), k: 'a', m: 'claude-x' },

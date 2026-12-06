@@ -5,11 +5,11 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { apply } from '../integrations/deepseek/dsh-plugin-crosspet/lib/index.js'
+import { apply } from '../integrations/deepseek/dsh-plugin-deskpet-lite/lib/index.js'
 
 async function hostCharacterFor(provider, model, config = {}) {
   globalThis.fetch = async () => ({ ok: true, json: async () => ({ is_available: false, balance_infos: [] }) })
-  const stateDir = mkdtempSync(join(tmpdir(), 'crosspet-dsh-char-'))
+  const stateDir = mkdtempSync(join(tmpdir(), 'deskpet-lite-dsh-char-'))
   const handlers = {}, effects = []
   const ctx = { on(n, f) { (handlers[n] ||= []).push(f) }, inject() { throw new Error('none') }, effect(f) { effects.push(f) },
     logger: { warn() {} }, credentials: { resolve: async () => ({ value: 'sk-test' }) } }

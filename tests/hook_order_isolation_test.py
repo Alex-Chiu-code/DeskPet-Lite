@@ -8,7 +8,7 @@ import tempfile
 import time
 import unittest
 
-HOOK = Path(__file__).resolve().parent.parent / "integrations/crosspet-hook.py"
+HOOK = Path(__file__).resolve().parent.parent / "integrations/deskpet-lite-hook.py"
 
 
 class HookOrderIsolationTest(unittest.TestCase):
@@ -20,7 +20,7 @@ class HookOrderIsolationTest(unittest.TestCase):
         self.state.mkdir()
         self.data.mkdir()
         (self.data / "ai-autostart-off").touch()
-        self.env = dict(os.environ, CROSSPET_STATE_DIR=str(self.state), CROSSPET_DATA_DIR=str(self.data),
+        self.env = dict(os.environ, DESKPET_LITE_STATE_DIR=str(self.state), DESKPET_LITE_DATA_DIR=str(self.data),
                         CODEX_HOME=str(self.root / "no-codex"), HOME=str(self.root), USERPROFILE=str(self.root))
         for key in ("ANTHROPIC_MODEL", "ANTHROPIC_BASE_URL"):
             self.env.pop(key, None)
@@ -167,16 +167,16 @@ class HookOrderIsolationTest(unittest.TestCase):
         self.assertEqual(state["pose"], "reading")
 
     def test_cursor_import_with_installed_bridge_is_not_duplicated(self):
-        self.cursor_config(["python crosspet-cursor-bridge.py gpt"])
+        self.cursor_config(["python deskpet-lite-cursor-bridge.py gpt"])
         self.assertIsNone(self.send("PreToolUse", tid=None, host="claude", cursor_version="2.0"))
         self.assertEqual(list(self.state.iterdir()), [])
 
     def test_cursor_import_with_legacy_bridge_is_not_duplicated(self):
-        self.cursor_config(["python crosspet_cursor_bridge.py grok"])
+        self.cursor_config(["python deskpet_lite_cursor_bridge.py grok"])
         self.assertIsNone(self.send("PreToolUse", tid=None, host="claude", cursor_version="2.0"))
 
     def test_cursor_import_after_bridge_uninstall_resumes_legacy_observer(self):
-        self.cursor_config(["python crosspet-cursor-bridge.py gpt", "custom-observer"])
+        self.cursor_config(["python deskpet-lite-cursor-bridge.py gpt", "custom-observer"])
         self.assertIsNone(self.send("PreToolUse", tid=None, host="claude", cursor_version="2.0"))
         self.cursor_config(["custom-observer"])
         self.assertEqual(self.send("PreToolUse", tid=None, host="claude", cursor_version="2.0")["pose"], "reading")
@@ -203,8 +203,8 @@ class HookOrderIsolationTest(unittest.TestCase):
         wrapper = self.root / "pause_before_state.py"
         wrapper.write_text('''import os, pathlib, runpy, sys, time
 hook = sys.argv[1]
-marker = pathlib.Path(os.environ["CROSSPET_TEST_PAUSED"])
-release = pathlib.Path(os.environ["CROSSPET_TEST_RELEASE"])
+marker = pathlib.Path(os.environ["DESKPET_LITE_TEST_PAUSED"])
+release = pathlib.Path(os.environ["DESKPET_LITE_TEST_RELEASE"])
 replace = pathlib.Path.replace
 def pause(self, target):
     if pathlib.Path(target).name == "gpt-state.json":
@@ -217,7 +217,7 @@ pathlib.Path.replace = pause
 sys.argv = [hook, "gpt"]
 runpy.run_path(hook, run_name="__main__")
 ''', encoding="utf-8")
-        env = dict(self.env, CROSSPET_TEST_PAUSED=str(marker), CROSSPET_TEST_RELEASE=str(release))
+        env = dict(self.env, DESKPET_LITE_TEST_PAUSED=str(marker), DESKPET_LITE_TEST_RELEASE=str(release))
         tool = subprocess.Popen([sys.executable, str(wrapper), str(HOOK)], stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
         stop = None

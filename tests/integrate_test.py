@@ -51,7 +51,7 @@ class IntegrationTests(unittest.TestCase):
             exe = Path(tmp) / 'codex'
             exe.write_text('#!/bin/sh\necho should-not-run\n'); exe.chmod(0o755)
             (Path(tmp) / 'resources.pak').write_text('')
-            with mock.patch.dict(os.environ, {'CROSSPET_CODEX_BIN': str(exe)}):
+            with mock.patch.dict(os.environ, {'DESKPET_LITE_CODEX_BIN': str(exe)}):
                 found = integrate.codex_programs()
         self.assertFalse(any(str(exe) in f for f in found), found)
     def test_codex_programs_lists_override_with_version(self):
@@ -67,7 +67,7 @@ class IntegrationTests(unittest.TestCase):
                 fake = Path(tmp) / 'fake_codex'
                 fake.write_text('#!/bin/sh\nexec ' + shlex.join([sys.executable, str(script)]) + ' "$@"\n', encoding='utf-8')
                 fake.chmod(0o755)
-            with mock.patch.dict(os.environ, {'CROSSPET_CODEX_BIN': str(fake)}):
+            with mock.patch.dict(os.environ, {'DESKPET_LITE_CODEX_BIN': str(fake)}):
                 found = integrate.codex_programs()
         self.assertTrue(found and found[0].startswith(str(fake)), found)
         self.assertIn('codex-cli 0.0.0-fake', found[0])
@@ -75,7 +75,7 @@ class IntegrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / 'settings.json'
             other = {'type': 'command', 'command': 'echo keep-me'}
-            integrate.save_json(p, {'theme': 'dark', 'hooks': {'Stop': [{'matcher': '*', 'hooks': [other, {'command': 'python crosspet-hook.py'}]}]}})
+            integrate.save_json(p, {'theme': 'dark', 'hooks': {'Stop': [{'matcher': '*', 'hooks': [other, {'command': 'python deskpet-lite-hook.py'}]}]}})
             integrate.remove_hooks(p)
             self.assertEqual(integrate.load_json(p), {'theme': 'dark', 'hooks': {'Stop': [{'matcher': '*', 'hooks': [other]}]}})
     def test_repeated_install_is_idempotent(self):
@@ -94,7 +94,7 @@ class IntegrationTests(unittest.TestCase):
         hooks = integrate.load_json(integrate.REPO / 'integrations/qwen/hooks.json')['hooks']
         entries = [c for gs in hooks.values() for g in gs for c in g['hooks']]
         self.assertTrue(entries)
-        self.assertEqual({e['command'] for e in entries}, {'python3 "$HOME/Library/Application Support/CrossPet/crosspet-hook.py" qwen'})
+        self.assertEqual({e['command'] for e in entries}, {'python3 "$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py" qwen'})
         self.assertTrue(all(e['type'] == 'command' for e in entries))
         # Qwen 的 timeout 是「秒」（Gemini CLI 才是毫秒）：抄 Gemini 模板的 5000 会被当成毫秒兼容值
         self.assertEqual({e['timeout'] for e in entries}, {5})
@@ -106,7 +106,7 @@ class IntegrationTests(unittest.TestCase):
         for e in entries:
             self.assertTrue(e['command'].startswith(integrate.win_arg(Path(sys.executable)) + ' '))  # 换成本机 Python
             self.assertNotIn('$HOME', e['command'])          # 换成绝对路径
-            self.assertIn('crosspet-hook.py', e['command'])
+            self.assertIn('deskpet-lite-hook.py', e['command'])
             self.assertTrue(e['command'].endswith(' qwen'))  # 角色参数不能被改写吃掉
         self.assertEqual(len({e['command'] for e in entries}), 1)
     def test_qwen_install_is_idempotent_and_reversible(self):
@@ -129,7 +129,7 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(integrate.QWEN_SETTINGS.parent.name, '.qwen')
     def test_qwen_template_covers_events_the_hook_understands(self):
         # 模板里的事件名必须都是钩子脚本认得的，否则加了也只会走到兜底分支
-        hook = (integrate.REPO / 'integrations/crosspet-hook.py').read_text(encoding='utf-8')
+        hook = (integrate.REPO / 'integrations/deskpet-lite-hook.py').read_text(encoding='utf-8')
         for event in integrate.load_json(integrate.REPO / 'integrations/qwen/hooks.json')['hooks']:
             self.assertIn(f'"{event}"', hook, event)
 
@@ -139,8 +139,8 @@ class IntegrationTests(unittest.TestCase):
         data = integrate.load_json(integrate.REPO / 'integrations/trae/hooks.json')
         self.assertEqual(data['version'], 1)
         entries = [c for gs in data['hooks'].values() for g in gs for c in g['hooks']]
-        self.assertEqual({e['command'] for e in entries}, {'python3 "$HOME/Library/Application Support/CrossPet/crosspet-hook.py" trae'})
-        hook = (integrate.REPO / 'integrations/crosspet-hook.py').read_text(encoding='utf-8')
+        self.assertEqual({e['command'] for e in entries}, {'python3 "$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py" trae'})
+        hook = (integrate.REPO / 'integrations/deskpet-lite-hook.py').read_text(encoding='utf-8')
         for event in data['hooks']:
             self.assertIn(f'"{event}"', hook, event)
     def test_trae_install_and_uninstall(self):
@@ -155,8 +155,8 @@ class IntegrationTests(unittest.TestCase):
                 self.assertTrue(integrate.has_trae())
                 self.assertFalse((intl / 'hooks.json').exists())
                 integrate.trae(False)
-                self.assertFalse((cn / 'hooks.json').exists())   # 只剩 CrossPet 写的空壳：删掉
-                # 用户自己也有钩子：撤销时只拿掉 CrossPet 的
+                self.assertFalse((cn / 'hooks.json').exists())   # 只剩 DeskPet-Lite 写的空壳：删掉
+                # 用户自己也有钩子：撤销时只拿掉 DeskPet-Lite 的
                 other = {'type': 'command', 'command': 'echo keep-me'}
                 integrate.save_json(cn / 'hooks.json', {'version': 1, 'hooks': {'Stop': [{'hooks': [other]}]}})
                 integrate.trae(True)
@@ -168,7 +168,7 @@ class IntegrationTests(unittest.TestCase):
         self.assertIn('trae', integrate.TARGETS)
         self.assertEqual(integrate.SEEN_KEY['trae'], 'trae')
 
-    # Kimi Code：钩子写在 ~/.kimi-code/config.toml 的 [[hooks]] 表里，CrossPet 的条目整段夹在两行标记之间
+    # Kimi Code：钩子写在 ~/.kimi-code/config.toml 的 [[hooks]] 表里，DeskPet-Lite 的条目整段夹在两行标记之间
     KIMI_TOML = 'default_model = "kimi-code/k3"\n\n[[hooks]]\nevent = "Notification"\ncommand = "terminal-notifier -message done"\n\n[thinking]\nenabled = true\n'
     def run_kimi(self, tmp, install, text=None):
         home = Path(tmp) / '.kimi-code'; home.mkdir(exist_ok=True)
@@ -186,7 +186,7 @@ class IntegrationTests(unittest.TestCase):
             first = self.run_kimi(tmp, True, self.KIMI_TOML)
             self.assertEqual(self.run_kimi(tmp, True), first)                      # 重复接入不叠加
             data = tomllib.loads(first)                                            # 还是合法的 TOML
-            ours = [h for h in data['hooks'] if 'crosspet-hook.py' in h['command']]
+            ours = [h for h in data['hooks'] if 'deskpet-lite-hook.py' in h['command']]
             self.assertEqual({h['event'] for h in ours}, set(integrate.KIMI_EVENTS))
             for h in data['hooks']:
                 self.assertLessEqual(set(h), {'event', 'matcher', 'command', 'timeout'})   # 多一个字段整个配置读不进去
@@ -195,14 +195,14 @@ class IntegrationTests(unittest.TestCase):
             self.assertEqual(data['thinking'], {'enabled': True})
             self.assertEqual(self.run_kimi(tmp, False).strip(), self.KIMI_TOML.strip())   # 撤销后和原来一样
     def test_kimi_uninstall_removes_entries_without_markers(self):
-        # 标记被人删了、只剩条目：按 [[hooks]] 表认出命令里有 crosspet-hook.py 的
-        loose = self.KIMI_TOML + '\n[[hooks]]\nevent = "Stop"\ncommand = \'python3 "x/crosspet-hook.py" kimi\'\n'
+        # 标记被人删了、只剩条目：按 [[hooks]] 表认出命令里有 deskpet-lite-hook.py 的
+        loose = self.KIMI_TOML + '\n[[hooks]]\nevent = "Stop"\ncommand = \'python3 "x/deskpet-lite-hook.py" kimi\'\n'
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(self.run_kimi(tmp, False, loose).strip(), self.KIMI_TOML.strip())
     def test_kimi_uninstall_leaves_untouched_config_alone(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(self.run_kimi(tmp, False, self.KIMI_TOML), self.KIMI_TOML)
-            self.assertEqual(list((Path(tmp) / '.kimi-code').glob('*.bak-crosspet-*')), [])   # 没改就不备份
+            self.assertEqual(list((Path(tmp) / '.kimi-code').glob('*.bak-deskpet-lite-*')), [])   # 没改就不备份
     def test_kimi_skips_when_not_installed(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp) / '.kimi-code'
@@ -213,12 +213,12 @@ class IntegrationTests(unittest.TestCase):
     def test_kimi_registered_and_events_known_to_hook(self):
         self.assertIn('kimi', integrate.TARGETS)
         self.assertEqual(integrate.SEEN_KEY['kimi'], 'kimi')
-        hook = (integrate.REPO / 'integrations/crosspet-hook.py').read_text(encoding='utf-8')
+        hook = (integrate.REPO / 'integrations/deskpet-lite-hook.py').read_text(encoding='utf-8')
         for event in integrate.KIMI_EVENTS:
             self.assertIn(f'"{event}"', hook, event)
     def test_toml_str_quotes(self):
         import tomllib
-        for value in ['python3 "$HOME/a b/crosspet-hook.py" kimi', "C:/it's/py.exe x kimi", 'C:\\x\\y "z"']:
+        for value in ['python3 "$HOME/a b/deskpet-lite-hook.py" kimi', "C:/it's/py.exe x kimi", 'C:\\x\\y "z"']:
             self.assertEqual(tomllib.loads('v = ' + integrate.toml_str(value))['v'], value)
 
 
@@ -262,7 +262,7 @@ class SeenTests(unittest.TestCase):
 
 class CursorIntegrationTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='crosspet-cursor-integration-')
+        self.tmp = tempfile.TemporaryDirectory(prefix='deskpet-lite-cursor-integration-')
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.home = self.root / 'profile'
@@ -298,7 +298,7 @@ class CursorIntegrationTests(unittest.TestCase):
         self.assertEqual(integrate.load_json(self.target), original)
 
     def test_refresh_preserves_custom_role_and_cleans_retired_events(self):
-        command = 'python3 "old/crosspet-cursor-bridge.py" grok'
+        command = 'python3 "old/deskpet-lite-cursor-bridge.py" grok'
         other = {'type': 'command', 'command': 'echo keep-user-hook'}
         integrate.save_json(self.target, {'version': 1, 'hooks': {
             'stop': [{'command': command}, other],
@@ -319,8 +319,8 @@ class CursorIntegrationTests(unittest.TestCase):
 
     def test_conflicting_roles_leave_config_and_bridge_untouched(self):
         integrate.save_json(self.target, {'version': 1, 'hooks': {
-            'stop': [{'command': 'python crosspet-cursor-bridge.py grok'}],
-            'sessionStart': [{'command': 'python crosspet-cursor-bridge.py gpt'}],
+            'stop': [{'command': 'python deskpet-lite-cursor-bridge.py grok'}],
+            'sessionStart': [{'command': 'python deskpet-lite-cursor-bridge.py gpt'}],
         }})
         before = self.target.read_bytes()
         success, output = self.run_merge()
@@ -328,11 +328,11 @@ class CursorIntegrationTests(unittest.TestCase):
         self.assertIn('保留原配置', output)
         self.assertEqual(self.target.read_bytes(), before)
         self.assertFalse((self.support / integrate.CURSOR_MARK).exists())
-        self.assertFalse(list(self.target.parent.glob('*.bak-crosspet-*')))
+        self.assertFalse(list(self.target.parent.glob('*.bak-deskpet-lite-*')))
 
     def test_unrecognized_command_leaves_config_untouched(self):
         integrate.save_json(self.target, {'version': 1, 'hooks': {'stop': [
-            {'command': 'python crosspet-cursor-bridge.py grok --custom-wrapper'}]}})
+            {'command': 'python deskpet-lite-cursor-bridge.py grok --custom-wrapper'}]}})
         before = self.target.read_bytes()
         success, output = self.run_merge()
         self.assertFalse(success)
@@ -343,7 +343,7 @@ class CursorIntegrationTests(unittest.TestCase):
         for role in ('"魅魔娘"', "'grok'", ''):
             with self.subTest(role=role):
                 integrate.save_json(self.target, {'version': 1, 'hooks': {'stop': [
-                    {'command': f'python "old/crosspet-cursor-bridge.py" {role}'}]}})
+                    {'command': f'python "old/deskpet-lite-cursor-bridge.py" {role}'}]}})
                 self.assertTrue(self.run_merge()[0])
                 expected = role.strip('"\'')
                 self.assertEqual({integrate.cursor_character(entry) for entry in self.ours(integrate.load_json(self.target))}, {expected})
@@ -361,10 +361,10 @@ class CursorIntegrationTests(unittest.TestCase):
     def test_cli_refresh_twice_uses_temp_profile_and_preserves_grok(self):
         other = {'command': 'echo keep-user-hook', 'type': 'command'}
         integrate.save_json(self.target, {'version': 1, 'userOption': True, 'hooks': {
-            'stop': [{'command': 'python3 "old/crosspet-cursor-bridge.py" grok'}, other]}})
+            'stop': [{'command': 'python3 "old/deskpet-lite-cursor-bridge.py" grok'}, other]}})
         env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home),
                    LOCALAPPDATA=str(self.home / 'AppData/Local'), APPDATA=str(self.home / 'AppData/Roaming'),
-                   CROSSPET_DATA_DIR=str(self.support), CROSSPET_STATE_DIR=str(self.support / 'state'),
+                   DESKPET_LITE_DATA_DIR=str(self.support), DESKPET_LITE_STATE_DIR=str(self.support / 'state'),
                    CODEX_HOME=str(self.home / '.codex'), CLAUDE_CONFIG_DIR=str(self.home / '.claude'),
                    DSH_PROFILE_DIR=str(self.home / 'dsh-profile'), DSH_HOME=str(self.home / 'dsh'),
                    WORKBUDDY_CONFIG_DIR=str(self.home / '.workbuddy'), HERMES_HOME=str(self.home / '.hermes'),
@@ -397,15 +397,15 @@ DSH_PROVIDER = """- insert:
         baseURL: https://api.siliconflow.cn/v1
         apiKey: sk-xxx
 """
-DSH_OURS_ONLY = "    - id: crosspet\n      name: '@local/dsh-plugin-crosspet'\n"
+DSH_OURS_ONLY = "    - id: deskpet-lite\n      name: '@local/dsh-plugin-deskpet-lite'\n"
 
 
 class OpenCodeIntegrationTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='crosspet-opencode-integration-')
+        self.tmp = tempfile.TemporaryDirectory(prefix='deskpet-lite-opencode-integration-')
         self.addCleanup(self.tmp.cleanup)
         self.home = Path(self.tmp.name) / 'config'
-        self.plugin = self.home / 'plugins/crosspet.js'
+        self.plugin = self.home / 'plugins/deskpet-lite.js'
         patch = mock.patch.multiple(integrate, OPENCODE_HOME=self.home, OPENCODE_PLUGIN=self.plugin)
         patch.start()
         self.addCleanup(patch.stop)
@@ -429,7 +429,7 @@ class OpenCodeIntegrationTests(unittest.TestCase):
         config.write_text('{"model":"keep/me"}\n', encoding='utf-8')
         self.run_target(True)
         self.assertTrue(integrate.has_opencode())
-        self.assertEqual(self.plugin.read_bytes(), (integrate.REPO / 'integrations/opencode/crosspet.js').read_bytes())
+        self.assertEqual(self.plugin.read_bytes(), (integrate.REPO / 'integrations/opencode/deskpet-lite.js').read_bytes())
         first = self.plugin.read_bytes()
         self.run_target(True)
         self.assertEqual(self.plugin.read_bytes(), first)
@@ -457,16 +457,16 @@ class OpenCodeIntegrationTests(unittest.TestCase):
         with mock.patch.object(integrate, 'STATE_DIR', Path(self.tmp.name) / 'state'):
             text = integrate.diagnose()
         self.assertIn('[OpenCode]', text)
-        self.assertIn('crosspet.js', text)
+        self.assertIn('deskpet-lite.js', text)
 
 
 class GrokIntegrationTests(unittest.TestCase):
-    """Grok Build：CrossPet 单独占 ~/.grok/hooks/crosspet.json，接入写它、撤销删它，用户自己的钩子文件不动"""
+    """Grok Build：DeskPet-Lite 单独占 ~/.grok/hooks/deskpet-lite.json，接入写它、撤销删它，用户自己的钩子文件不动"""
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='crosspet-grok-integration-')
+        self.tmp = tempfile.TemporaryDirectory(prefix='deskpet-lite-grok-integration-')
         self.addCleanup(self.tmp.cleanup)
         self.grok_home = Path(self.tmp.name) / '.grok'
-        patch = mock.patch.multiple(integrate, GROK_HOME=self.grok_home, GROK_HOOKS=self.grok_home / 'hooks/crosspet.json')
+        patch = mock.patch.multiple(integrate, GROK_HOME=self.grok_home, GROK_HOOKS=self.grok_home / 'hooks/deskpet-lite.json')
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -508,7 +508,7 @@ class DeepSeekPatchTests(unittest.TestCase):
         integrate.save_json(self.profile / 'package.json', {'dependencies': {}})
         self.saved = {k: getattr(integrate, k) for k in ('DSH_PROFILE', 'DSH_PLUGIN_DIR', 'DSH_RESTORED')}
         integrate.DSH_PROFILE = self.profile
-        integrate.DSH_PLUGIN_DIR = root / 'support/dsh-plugin-crosspet'
+        integrate.DSH_PLUGIN_DIR = root / 'support/dsh-plugin-deskpet-lite'
         integrate.DSH_RESTORED = root / 'support/dsh-patch-restored'
 
     def tearDown(self):
@@ -560,7 +560,7 @@ class DeepSeekPatchTests(unittest.TestCase):
 
     def test_restore_provider_lost_by_old_version_once(self):
         # 1.3.0 刷新前留下的备份里，服务商夹在我们两行注释中间；刷新后文件里没了
-        bak = self.profile / 'cordis.patch.yml.bak-crosspet-20261010-205029'
+        bak = self.profile / 'cordis.patch.yml.bak-deskpet-lite-20261010-205029'
         bak.write_text(DSH_USER + integrate.DSH_BLOCK.replace(integrate.DSH_BLOCK_END, DSH_PROVIDER + integrate.DSH_BLOCK_END), encoding='utf-8')
         self.patch.write_text(DSH_USER + integrate.DSH_BLOCK, encoding='utf-8')
         out = self.run_dsh(True)
@@ -572,7 +572,7 @@ class DeepSeekPatchTests(unittest.TestCase):
         self.assertEqual(self.patch.read_text(encoding='utf-8'), DSH_USER + integrate.DSH_BLOCK)
 
     def test_restore_skips_provider_user_already_readded(self):
-        bak = self.profile / 'cordis.patch.yml.bak-crosspet-20261010-205029'
+        bak = self.profile / 'cordis.patch.yml.bak-deskpet-lite-20261010-205029'
         bak.write_text(DSH_USER + integrate.DSH_BLOCK.replace(integrate.DSH_BLOCK_END, DSH_PROVIDER + integrate.DSH_BLOCK_END), encoding='utf-8')
         readded = DSH_PROVIDER.replace('sk-xxx', 'sk-new')
         self.patch.write_text(DSH_USER + integrate.DSH_BLOCK + readded, encoding='utf-8')

@@ -62,20 +62,20 @@ namespace CrossPet
                     var temp = Mark + ".tmp";
                     File.WriteAllText(temp, next.Serialize());
                     if (File.Exists(Mark)) File.Replace(temp, Mark, null); else File.Move(temp, Mark);
-                    Store.Log($"渲染线程挂了，自动重启 CrossPet（第 {next.Attempts}/{RenderRestartState.MaxAttempts} 次）");
+                    Store.Log($"渲染线程挂了，自动重启 DeskPet-Lite（第 {next.Attempts}/{RenderRestartState.MaxAttempts} 次）");
                 }
                 else Store.Log("渲染线程连续失败，重试预算已耗尽，停止自动重启并提示手动打开");
                 var parent = Process.GetCurrentProcess();
                 // 不经过 cmd/start（安装路径可能含空格、& 等）；子进程先等父进程真正退出，再抢单实例锁。
                 var args = $"--render-restart {parent.Id} {parent.StartTime.ToUniversalTime().Ticks} {(next == null ? "stop" : "retry")}";
-                if (Process.Start(new ProcessStartInfo(Path.Combine(Store.Install, "CrossPet.exe"), args)
+                if (Process.Start(new ProcessStartInfo(Path.Combine(Store.Install, "DeskPet-Lite.exe"), args)
                     { UseShellExecute = false, WorkingDirectory = Store.Install }) == null)
                     throw new InvalidOperationException("未能创建接班进程");
             }
             catch (Exception e)
             {
                 Store.Log("自动重启失败: " + e.Message);
-                MessageBoxW(IntPtr.Zero, "CrossPet 的画面出了问题，自动重启没有成功。请手动重新打开；若反复发生，请提交反馈。", "CrossPet", 0x10);
+                MessageBoxW(IntPtr.Zero, "DeskPet-Lite 的画面出了问题，自动重启没有成功。请手动重新打开；若反复发生，请提交反馈。", "DeskPet-Lite", 0x10);
             }
             // 只终止自身。让内核回收已损坏的进程，跳过 CLR 终结器和 WebView2 COM 清理。
             // 设置在正常操作时已保存；此处不尝试在坏掉的界面上再次保存/释放控件。
@@ -104,7 +104,7 @@ namespace CrossPet
             catch (Exception e) { Store.Log("渲染恢复接班失败: " + e.Message); return false; }
             if (args[3] == "stop")
             {
-                MessageBoxW(IntPtr.Zero, "CrossPet 的图形组件连续出错，已停止自动重启以免循环。请手动重新打开，并通过托盘提交反馈。设置和角色文件已保留。", "CrossPet", 0x30);
+                MessageBoxW(IntPtr.Zero, "DeskPet-Lite 的图形组件连续出错，已停止自动重启以免循环。请手动重新打开，并通过托盘提交反馈。设置和角色文件已保留。", "DeskPet-Lite", 0x30);
                 return false;
             }
             Store.Log("渲染恢复接班：旧进程已退出，开始重新打开");

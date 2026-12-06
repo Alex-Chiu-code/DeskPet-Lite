@@ -20,7 +20,7 @@ namespace CrossPet
 
         public NotebookHost()
         {
-            Text = "CrossPet 小本子";
+            Text = "DeskPet-Lite 小本子";
             FormBorderStyle = Forms.FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = Forms.FormStartPosition.Manual;
@@ -85,7 +85,7 @@ namespace CrossPet
         {
             if (notebookBackfilling) return;
             notebookBackfilling = true;
-            // 装 CrossPet 那天 = 数据目录建立的时间
+            // 装 DeskPet-Lite 那天 = 数据目录建立的时间
             long installedAt;
             try { installedAt = new DateTimeOffset(Directory.GetCreationTimeUtc(Store.Data), TimeSpan.Zero).ToUnixTimeMilliseconds(); }
             catch { installedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); }

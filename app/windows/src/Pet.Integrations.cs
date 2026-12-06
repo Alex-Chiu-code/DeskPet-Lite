@@ -22,8 +22,8 @@ namespace CrossPet
     sealed partial class Pet
     {
         // ---------------- 接入被别的工具冲掉时接回去 ----------------
-        // CC Switch 3.x 切换服务商会整个重写 .claude\settings.json，CrossPet 的 mod / 钩子跟着没了。每 3 秒看一眼这个文件，
-        // 有改动就等 2 秒（等对方写完）跑一次 integrate.py heal：只补 CrossPet 自己的那一项，在 CrossPet 里撤销过的不管。
+        // CC Switch 3.x 切换服务商会整个重写 .claude\settings.json，DeskPet-Lite 的 mod / 钩子跟着没了。每 3 秒看一眼这个文件，
+        // 有改动就等 2 秒（等对方写完）跑一次 integrate.py heal：只补 DeskPet-Lite 自己的那一项，在 DeskPet-Lite 里撤销过的不管。
         // 启动时也看一次。一小时最多接 6 次，免得和别的工具来回打架。和 macOS 版一样
         DateTime? claudeConfigStamp;
         readonly List<DateTime> healTimes = new List<DateTime>();
@@ -302,7 +302,7 @@ namespace CrossPet
         // ---------------- 接入 AI：用随包 Python 跑和 macOS 共用的 tools/integrate.py ----------------
         void Integrate(string action, string target, string label)
         {
-            if (!File.Exists(Store.Python)) { MessageBox.Show("没找到随包的 Python，请用完整的安装包重新安装。", "CrossPet AI 接入"); return; }
+            if (!File.Exists(Store.Python)) { MessageBox.Show("没找到随包的 Python，请用完整的安装包重新安装。", "DeskPet-Lite AI 接入"); return; }
             Task.Run(() =>
             {
                 var (output, code) = RunIntegrate($"{action} {target}");
@@ -312,7 +312,7 @@ namespace CrossPet
                     // 没找到 AI 的配置目录时脚本正常退出但什么都没改，不能显示成「已更新」
                     var missing = output.Contains("没找到");
                     var title = code != 0 ? "没有完成" : missing ? "没有接入：没找到这个 AI 的配置" : action == "install" ? "已接入" : "已撤销";
-                    MessageBox.Show($"{label}：{title}\n\n{output.Trim()}", "CrossPet AI 接入", MessageBoxButton.OK,
+                    MessageBox.Show($"{label}：{title}\n\n{output.Trim()}", "DeskPet-Lite AI 接入", MessageBoxButton.OK,
                         code != 0 ? MessageBoxImage.Error : missing ? MessageBoxImage.Warning : MessageBoxImage.Information);
                     RefreshIntegrated();
                 });
@@ -329,8 +329,8 @@ namespace CrossPet
             };
             psi.EnvironmentVariables["PYTHONUTF8"] = "1";
             psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
-            psi.EnvironmentVariables["CROSSPET_DATA_DIR"] = Store.Data;
-            psi.EnvironmentVariables["CROSSPET_STATE_DIR"] = Store.State;
+            psi.EnvironmentVariables["DESKPET_LITE_DATA_DIR"] = Store.Data;
+            psi.EnvironmentVariables["DESKPET_LITE_STATE_DIR"] = Store.State;
             string output; int code;
             try
             {

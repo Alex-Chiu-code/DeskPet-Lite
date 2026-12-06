@@ -10,7 +10,7 @@ namespace CrossPet
 {
     /// <summary>
     /// GPT（Codex）额度来源，和 macOS 版 CodexQuotaSource 同一套规则（docs/superpowers/specs/2026-10-12-codex-quota-design.md）：
-    /// 起 `codex app-server` 问 account/rateLimits/read（Codex 用自己的登录查实时额度，不对话、不耗额度；CrossPet 不碰凭据）。
+    /// 起 `codex app-server` 问 account/rateLimits/read（Codex 用自己的登录查实时额度，不对话、不耗额度；DeskPet-Lite 不碰凭据）。
     /// Windows 这边的 Codex 问不到（没装、没登录）时，WSL 开着的话在 WSL 里问。
     /// 不再读会话记录：Codex 回复了也不一定往里写额度，读出来的常常是旧数还看着像新的（1.3.3 测试里实测）。
     /// 排版在网页 codex-quota.js 里做，这里只交原始数据
@@ -21,7 +21,7 @@ namespace CrossPet
 
         public static string FindBinary()
         {
-            var o = Environment.GetEnvironmentVariable("CROSSPET_CODEX_BIN");
+            var o = Environment.GetEnvironmentVariable("DESKPET_LITE_CODEX_BIN");
             if (!string.IsNullOrEmpty(o)) return File.Exists(o) ? o : null;
             if (cached != null && File.Exists(cached)) return cached;
             cached = null;
@@ -105,7 +105,7 @@ namespace CrossPet
             {
                 p.ErrorDataReceived += (_, __) => { }; p.BeginErrorReadLine();   // 不读 stderr 会把管道塞满
                 stdin = new StreamWriter(p.StandardInput.BaseStream, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
-                stdin.WriteLine("{\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"crosspet\",\"version\":\"1\"}}}");
+                stdin.WriteLine("{\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"deskpet-lite\",\"version\":\"1\"}}}");
                 stdin.WriteLine("{\"method\":\"initialized\"}");
                 stdin.WriteLine("{\"id\":2,\"method\":\"account/rateLimits/read\"}");
                 var read = Task.Run(() =>

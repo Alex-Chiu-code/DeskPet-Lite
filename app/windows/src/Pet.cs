@@ -94,7 +94,7 @@ namespace CrossPet
             Host.Load += async (_, __) => await InitWeb();
             Host.Show();
 
-            tray = new Forms.NotifyIcon { Text = "CrossPet", Visible = true };
+            tray = new Forms.NotifyIcon { Text = "DeskPet-Lite", Visible = true };
             try { tray.Icon = new System.Drawing.Icon(Path.Combine(Store.Install, "AppIcon.ico")); } catch { tray.Icon = System.Drawing.SystemIcons.Application; }
             var trayMenu = new Forms.ContextMenuStrip();
             trayMenu.Opening += (_, e) => { FillMenu(trayMenu, false); e.Cancel = false; };
@@ -229,7 +229,7 @@ namespace CrossPet
             catch (Exception e)
             {
                 Store.Log("WebView2 初始化失败: " + e);
-                MessageBox.Show("桌宠画面启动失败：\n" + e.Message + "\n\n日志：" + Path.Combine(Store.Data, "windows.log"), "CrossPet");
+                MessageBox.Show("桌宠画面启动失败：\n" + e.Message + "\n\n日志：" + Path.Combine(Store.Data, "windows.log"), "DeskPet-Lite");
             }
         }
 

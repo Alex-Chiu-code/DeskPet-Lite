@@ -1,7 +1,7 @@
 # 钩子按客户端记状态的回归测试：python3 -m unittest tests.hook_client_test -v
 # 多桌宠按「角色 + 客户端」各站一只：会话条目带 client，另外写一份 <角色>@<客户端>-state.json。
 # 设计见 docs/superpowers/specs/2026-10-31-multi-pets-design.md 第一节、第六节「接入层」。
-# 和 tests/hook_test.py 一样用沙箱数据 / 状态目录跑真的 crosspet-hook.py，不碰本机配置，也不开桌宠
+# 和 tests/hook_test.py 一样用沙箱数据 / 状态目录跑真的 deskpet-lite-hook.py，不碰本机配置，也不开桌宠
 import json
 import os
 import subprocess
@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-HOOK = REPO / 'integrations/crosspet-hook.py'
+HOOK = REPO / 'integrations/deskpet-lite-hook.py'
 # 跑测试的终端本身可能就在 Claude Code / Grok Build 里，这些环境变量会被子进程继承，先清掉
 INHERITED = ('CLAUDE_CODE_ENTRYPOINT', 'GROK_HOOK_EVENT', 'ANTHROPIC_MODEL', 'ANTHROPIC_BASE_URL')
 
@@ -30,7 +30,7 @@ class HookClientTests(unittest.TestCase):
         self.tmp.cleanup()
     def fire(self, host, event, entrypoint=None):
         env = {k: v for k, v in os.environ.items() if k not in INHERITED}
-        env.update(CROSSPET_DATA_DIR=str(self.data), CROSSPET_STATE_DIR=str(self.state),
+        env.update(DESKPET_LITE_DATA_DIR=str(self.data), DESKPET_LITE_STATE_DIR=str(self.state),
                    CODEX_HOME=str(Path(self.tmp.name, 'no-codex')))
         if entrypoint:
             env['CLAUDE_CODE_ENTRYPOINT'] = entrypoint

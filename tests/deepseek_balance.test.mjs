@@ -1,7 +1,7 @@
 // DeepSeek 余额汇总（插件 lib/balance.js）：node --test tests/deepseek_balance.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { summarize, lowThresholds } from '../integrations/deepseek/dsh-plugin-crosspet/lib/balance.js'
+import { summarize, lowThresholds } from '../integrations/deepseek/dsh-plugin-deskpet-lite/lib/balance.js'
 
 const usd = { currency: 'USD', amount: '4.97' }, cny = { currency: 'CNY', amount: '10.00' }
 

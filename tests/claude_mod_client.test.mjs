@@ -1,6 +1,6 @@
 // Claude Code 增强版 mod 写客户端（多桌宠按「角色 + 客户端」各站一只）：node --test tests/claude_mod_client.test.mjs
-// 用假的引擎接口（$）跑 register.ts 的 tool.call：状态目录、HOME 都指到临时目录，不碰真实的 /tmp/crosspet 和数据目录。
-// 规则同 crosspet-hook.py 的 detect_client：CLAUDE_CODE_ENTRYPOINT 是 claude-desktop → claude-desktop，其他值或没有 → claude-cli
+// 用假的引擎接口（$）跑 register.ts 的 tool.call：状态目录、HOME 都指到临时目录，不碰真实的 /tmp/deskpet-lite 和数据目录。
+// 规则同 deskpet-lite-hook.py 的 detect_client：CLAUDE_CODE_ENTRYPOINT 是 claude-desktop → claude-desktop，其他值或没有 → claude-cli
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs'
@@ -11,13 +11,13 @@ import { register } from '../integrations/claude-code/mod/hooks/register.ts'
 
 delete process.env.CLAUDE_CODE_ENTRYPOINT   // 测试本身跑在 Claude Code 里，继承来的值不能算数
 
-const root = mkdtempSync(join(tmpdir(), 'crosspet-mod-client-'))
+const root = mkdtempSync(join(tmpdir(), 'deskpet-lite-mod-client-'))
 const stateDir = join(root, 'state')   // mod 把状态目录缓存在模块里，整个文件共用一个
 const handlers = {}
 register((name, f) => { handlers[name] = f })
 
 function engine(sid, entrypoint) {
-  const env = { CROSSPET_STATE_DIR: stateDir, HOME: root, CLAUDE_CODE_ENTRYPOINT: entrypoint }
+  const env = { DESKPET_LITE_STATE_DIR: stateDir, HOME: root, CLAUDE_CODE_ENTRYPOINT: entrypoint }
   return {
     env: { get: async (k) => env[k] },
     session: { id: async () => sid },
@@ -62,12 +62,12 @@ test('turn.step 按模型换角色：kimi / moonshot 认成 kimi，没装 kimi �
     return json('claude-host.json').character
   }
   assert.equal(await step('s-k0', 'kimi-k2.6'), 'claude')   // 角色文件夹里还没有 kimi
-  const dir = join(root, 'Library', 'Application Support', 'CrossPet', 'characters', 'kimi')
+  const dir = join(root, 'Library', 'Application Support', 'DeskPet-Lite', 'characters', 'kimi')
   await mkdir(dir, { recursive: true }); await writeFile(join(dir, 'character.json'), '{}')
   assert.equal(await step('s-k1', 'kimi-k2.6'), 'kimi')
   assert.equal(await step('s-k2', 'moonshot-v1-128k'), 'kimi')
   assert.equal(await step('s-d0', 'doubao-seed-code'), 'claude')   // 没装 doubao
-  const dd = join(root, 'Library', 'Application Support', 'CrossPet', 'characters', 'doubao')
+  const dd = join(root, 'Library', 'Application Support', 'DeskPet-Lite', 'characters', 'doubao')
   await mkdir(dd, { recursive: true }); await writeFile(join(dd, 'character.json'), '{}')
   assert.equal(await step('s-d1', 'doubao-seed-code'), 'doubao')
 })

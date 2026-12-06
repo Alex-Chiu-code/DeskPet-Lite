@@ -1,19 +1,19 @@
 import type { EngineInterface, Register } from 'claude-code'
 
-// CrossPet × Claude Code（增强版 mod）
+// DeskPet-Lite × Claude Code（增强版 mod）
 // 和标准钩子输出同一种状态（<状态目录>/claude-state.json，另按客户端写 claude@<客户端>-state.json），另外多两样：
 // - 额度：session.measure 推来的 5 小时 / 每周窗口 → claude-quota.json
 // - 被打断 / 出错：turn.complete 的 reason
 // - 压缩上下文：session.compact
 // - 等你回答：AskUserQuestion 提问、弹出授权框（Notification）
-// 状态目录和桌宠、其他接入一致：CROSSPET_STATE_DIR > Windows 的 %LOCALAPPDATA%\CrossPet\state > macOS 的 /tmp/crosspet。
+// 状态目录和桌宠、其他接入一致：DESKPET_LITE_STATE_DIR > Windows 的 %LOCALAPPDATA%\DeskPet-Lite\state > macOS 的 /tmp/deskpet-lite。
 
 let dir: string | undefined
 async function stateDir($: EngineInterface): Promise<string> {
   if (dir) return dir
-  const custom = await $.env.get('CROSSPET_STATE_DIR')
+  const custom = await $.env.get('DESKPET_LITE_STATE_DIR')
   const local = await $.env.get('LOCALAPPDATA')  // 只有 Windows 有这个变量
-  dir = custom || (local ? `${local}\\CrossPet\\state` : '/tmp/crosspet')
+  dir = custom || (local ? `${local}\\DeskPet-Lite\\state` : '/tmp/deskpet-lite')
   return dir
 }
 async function write($: EngineInterface, file: string, data: unknown): Promise<void> {
@@ -37,7 +37,7 @@ function characterForUrl(url: string): string | undefined {
 function characterForModel(model: string): string | undefined {
   const m = model.toLowerCase()
   if (/glm|zhipu|chatglm|z\.ai|zai-/.test(m)) return 'glm'
-  // 和 crosspet-hook.py 的 character_for_model 同一个顺序
+  // 和 deskpet-lite-hook.py 的 character_for_model 同一个顺序
   if (/qwen|dashscope|bailian|tongyi/.test(m)) return 'qwen'
   if (/kimi|moonshot/.test(m)) return 'kimi'
   if (m.includes('doubao')) return 'doubao'
@@ -52,7 +52,7 @@ function characterForModel(model: string): string | undefined {
 const actors = new Map<string, string>()
 async function charactersDir($: EngineInterface): Promise<string> {
   const local = await $.env.get('LOCALAPPDATA')
-  return local ? `${local}\\CrossPet\\characters` : `${await $.env.get('HOME')}/Library/Application Support/CrossPet/characters`
+  return local ? `${local}\\DeskPet-Lite\\characters` : `${await $.env.get('HOME')}/Library/Application Support/DeskPet-Lite/characters`
 }
 async function noteModel($: EngineInterface, model: string): Promise<void> {
   if (!model) return
@@ -77,7 +77,7 @@ async function dropSession($: EngineInterface, who: string, sid: string): Promis
   } catch {}
 }
 
-// 事件记录（反馈「AI 干活时她没反应」用）：<数据目录>/events/claude-mod.jsonl，格式和 crosspet-hook.py 一样（见 docs/架构.md「记录」）。
+// 事件记录（反馈「AI 干活时她没反应」用）：<数据目录>/events/claude-mod.jsonl，格式和 deskpet-lite-hook.py 一样（见 docs/架构.md「记录」）。
 // 只记事件名、工具名、会话 id 的哈希、结果，不记内容；只留最近 200 行。events 文件夹由桌宠启动时建好
 function shortHash(s: string): string {
   let h = 0x811c9dc5
@@ -101,7 +101,7 @@ async function writeLedger($: EngineInterface, ev: string, tool: string, sid: st
   } catch {}   // 记录写不了不能影响 Claude
 }
 
-// 这条事件来自哪个客户端（多桌宠按「角色 + 客户端」各站一只），规则同 crosspet-hook.py 的 detect_client：
+// 这条事件来自哪个客户端（多桌宠按「角色 + 客户端」各站一只），规则同 deskpet-lite-hook.py 的 detect_client：
 // Claude 桌面 App 和终端加载的是同一个 mod，只能看 CLAUDE_CODE_ENTRYPOINT 分，claude-desktop 是桌面，其他值（cli、sdk、IDE 插件）或没有都算终端
 async function clientOf($: EngineInterface): Promise<string> {
   let entry: string | undefined
@@ -160,18 +160,18 @@ async function ensurePet($: EngineInterface): Promise<void> {
   lastEnsure = Date.now()
   const local = await $.env.get('LOCALAPPDATA')
   if (local) {  // Windows：交给随包 Python 跑钩子脚本的 --ensure（查单实例互斥量、用独立进程打开）
-    await $.process.run([`${local}\\Programs\\CrossPet\\python\\python.exe`, `${local}\\CrossPet\\crosspet-hook.py`, '--ensure'], { timeoutMs: 10_000 })
+    await $.process.run([`${local}\\Programs\\DeskPet-Lite\\python\\python.exe`, `${local}\\DeskPet-Lite\\deskpet-lite-hook.py`, '--ensure'], { timeoutMs: 10_000 })
     return
   }
   // macOS：不用 Python（没装开发者工具的 Mac 上调 python3 会弹安装框）
-  const data = `${await $.env.get('HOME')}/Library/Application Support/CrossPet`
+  const data = `${await $.env.get('HOME')}/Library/Application Support/DeskPet-Lite`
   if (await $.fs.exists(`${data}/ai-autostart-off`)) return
   if (await $.fs.exists(`${data}/user-quit`) && await appStartedAt($) <= (await $.fs.stat(`${data}/user-quit`)).mtimeMs) return
   try {
     const pid = (await $.fs.read(`${await stateDir($)}/pet.pid`)).trim()
     if (/^\d+$/.test(pid) && (await $.process.run(['/bin/kill', '-0', pid])).exitCode === 0) return  // 在跑
   } catch {}
-  await $.process.run(['/usr/bin/open', '-g', '-b', 'io.github.crosspet'], { timeoutMs: 10_000 })  // -g：后台打开，不抢焦点
+  await $.process.run(['/usr/bin/open', '-g', '-b', 'io.github.deskpet-lite'], { timeoutMs: 10_000 })  // -g：后台打开，不抢焦点
 }
 
 type Limit = { kind: string; percentUsed: number; resetsAt?: string }
@@ -203,7 +203,7 @@ export function quotaOf(limits: Limit[]) {
     }
     return piece
   })
-  // 额度条样式（CrossPet 设置里「额度显示样式：额度条」）用的结构化数据：剩余比例 0–1、重置时刻 Unix 秒
+  // 额度条样式（DeskPet-Lite 设置里「额度显示样式：额度条」）用的结构化数据：剩余比例 0–1、重置时刻 Unix 秒
   const bars = shown.map(l => ({
     label: l.kind === 'five_hour' ? '5小时' : l.kind === 'seven_day' ? '本周' : '花费',
     left: Math.max(0, 100 - Math.round(l.percentUsed)) / 100,

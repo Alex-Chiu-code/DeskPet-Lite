@@ -5,12 +5,12 @@ import { join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import test from "node:test"
 
-const pluginUrl = pathToFileURL(fileURLToPath(new URL("../integrations/opencode/crosspet.js", import.meta.url))).href
+const pluginUrl = pathToFileURL(fileURLToPath(new URL("../integrations/opencode/deskpet-lite.js", import.meta.url))).href
 const { default: plugin } = await import(pluginUrl)
 const allowedFields = new Set(["hook_event_name", "session_id", "model", "tool_name", "notification_type", "trigger"])
 
 async function fixture(t) {
-  const root = await mkdtemp(join(tmpdir(), "crosspet-opencode-"))
+  const root = await mkdtemp(join(tmpdir(), "deskpet-lite-opencode-"))
   const capture = join(root, "events.jsonl")
   const hook = join(root, "capture.cjs")
   await writeFile(hook, `
@@ -22,13 +22,13 @@ async function fixture(t) {
     })
   `)
   const saved = {}
-  for (const key of ["CROSSPET_DATA_DIR", "CROSSPET_PYTHON", "CROSSPET_HOOK", "CAPTURE_FILE"]) {
+  for (const key of ["DESKPET_LITE_DATA_DIR", "DESKPET_LITE_PYTHON", "DESKPET_LITE_HOOK", "CAPTURE_FILE"]) {
     saved[key] = process.env[key]
   }
   Object.assign(process.env, {
-    CROSSPET_DATA_DIR: root,
-    CROSSPET_PYTHON: process.execPath,
-    CROSSPET_HOOK: hook,
+    DESKPET_LITE_DATA_DIR: root,
+    DESKPET_LITE_PYTHON: process.execPath,
+    DESKPET_LITE_HOOK: hook,
     CAPTURE_FILE: capture,
   })
   t.after(async () => {
@@ -298,7 +298,7 @@ test("全局表单和关闭后的事件不转发", async (t) => {
 })
 
 test("V2 插件到真实公共钩子的端到端链路", async (t) => {
-  const root = await mkdtemp(join(tmpdir(), "crosspet-opencode-e2e-"))
+  const root = await mkdtemp(join(tmpdir(), "deskpet-lite-opencode-e2e-"))
   const data = join(root, "data")
   const state = join(root, "state")
   const character = join(data, "characters", "claude")
@@ -309,10 +309,10 @@ test("V2 插件到真实公共钩子的端到端链路", async (t) => {
   await writeFile(join(data, "ai-autostart-off"), "test")
   const saved = {}
   const env = {
-    CROSSPET_DATA_DIR: data,
-    CROSSPET_STATE_DIR: state,
-    CROSSPET_PYTHON: "python3",
-    CROSSPET_HOOK: fileURLToPath(new URL("../integrations/crosspet-hook.py", import.meta.url)),
+    DESKPET_LITE_DATA_DIR: data,
+    DESKPET_LITE_STATE_DIR: state,
+    DESKPET_LITE_PYTHON: "python3",
+    DESKPET_LITE_HOOK: fileURLToPath(new URL("../integrations/deskpet-lite-hook.py", import.meta.url)),
   }
   for (const [key, value] of Object.entries(env)) {
     saved[key] = process.env[key]

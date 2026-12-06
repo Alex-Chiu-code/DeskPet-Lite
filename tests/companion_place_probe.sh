@@ -4,7 +4,7 @@
 # 规则：放在主桌宠左边，放不下放右边，再放不下往上一排；每只都在可见区里、两两不重叠、不压着主桌宠（Review Focus 5）
 set -eu
 cd "$(dirname "$0")/.."
-BIN=build/CrossPet.app/Contents/MacOS/CrossPet
+BIN=build/DeskPet-Lite.app/Contents/MacOS/DeskPet-Lite
 fail=0
 MODE=--companion-place-probe
 run() {   # 和 window_place_probe.sh 一样 5 秒超时：参数不认识时 App 会当成正常启动，别真开出一只桌宠来

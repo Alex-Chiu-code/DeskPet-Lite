@@ -12,7 +12,7 @@ static class Program
 
     static int Main()
     {
-        var root = Path.Combine(Path.GetTempPath(), "crosspet-sprite-test", "characters");
+        var root = Path.Combine(Path.GetTempPath(), "deskpet-lite-sprite-test", "characters");
         string file, mime;
 
         Check("普通立绘", SpritePath.TryResolve(root, "/characters/claude/idle.webp", out file, out mime)
@@ -127,34 +127,34 @@ static class Program
             Check("启动：[STAThread] 紧挨着 static void Main", System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(programCs), @"\[STAThread\]\s*static\s+void\s+Main\s*\("));
 
         // 安装是否完整（#24：一键更新删到一半，characters、integrations 没了，之后每次启动都崩）
-        var icRoot = Path.Combine(Path.GetTempPath(), "crosspet-installcheck-" + Guid.NewGuid().ToString("N"));
+        var icRoot = Path.Combine(Path.GetTempPath(), "deskpet-lite-installcheck-" + Guid.NewGuid().ToString("N"));
         string Make(string dir, params string[] parts) { Directory.CreateDirectory(dir); foreach (var x in parts) Directory.CreateDirectory(Path.Combine(dir, x)); return dir; }
         var full = Make(Path.Combine(icRoot, "full"), "characters", "web", "integrations", "tools", "python");
         Check("安装检查：齐全的不缺", InstallCheck.Missing(full).Count == 0);
         var half = Make(Path.Combine(icRoot, "half"), "web", "tools", "python");
         Check("安装检查：删到一半的列出缺了哪些", string.Join(",", InstallCheck.Missing(half)) == "characters,integrations");
         Check("安装检查：目录不存在时全缺", InstallCheck.Missing(Path.Combine(icRoot, "nope")).Count == 5);
-        var cache = Path.Combine(icRoot, "CrossPet-update");
+        var cache = Path.Combine(icRoot, "DeskPet-Lite-update");
         Check("修复包：没有缓存时找不到", InstallCheck.RepairPackage(cache) == null);
-        var oldPkg = Make(Path.Combine(cache, "v1.3.3", "CrossPet"), "characters", "web", "integrations", "tools", "python");
+        var oldPkg = Make(Path.Combine(cache, "v1.3.3", "DeskPet-Lite"), "characters", "web", "integrations", "tools", "python");
         File.WriteAllText(Path.Combine(oldPkg, "install.ps1"), "");
-        var badPkg = Make(Path.Combine(cache, "v1.3.6", "CrossPet"), "web");   // 下载 / 解压没完成的
+        var badPkg = Make(Path.Combine(cache, "v1.3.6", "DeskPet-Lite"), "web");   // 下载 / 解压没完成的
         File.WriteAllText(Path.Combine(badPkg, "install.ps1"), "");
-        var newPkg = Make(Path.Combine(cache, "v1.3.4", "CrossPet"), "characters", "web", "integrations", "tools", "python");
+        var newPkg = Make(Path.Combine(cache, "v1.3.4", "DeskPet-Lite"), "characters", "web", "integrations", "tools", "python");
         File.WriteAllText(Path.Combine(newPkg, "install.ps1"), "");
         Check("修复包：挑版本最新的完整安装包（不完整的跳过）", InstallCheck.RepairPackage(cache) == newPkg);
         // 从哪儿打开的（#28）：解压出来的安装包问要不要安装；还在压缩包里说先解压；开发时的编译目录照常启动
-        var pkgDir = Make(Path.Combine(icRoot, "Downloads", "CrossPet"), "characters", "web", "integrations", "tools", "python");
+        var pkgDir = Make(Path.Combine(icRoot, "Downloads", "DeskPet-Lite"), "characters", "web", "integrations", "tools", "python");
         File.WriteAllText(Path.Combine(pkgDir, "install.ps1"), "");
         Check("打开位置：就在安装目录", InstallCheck.Locate(full, full + "\\") == InstallCheck.Place.Installed);
         Check("打开位置：解压出来的完整安装包", InstallCheck.Locate(pkgDir, full) == InstallCheck.Place.Package);
-        Check("打开位置：压缩包里直接双击", InstallCheck.Locate(Path.Combine(icRoot, "Temp1_CrossPet-Windows.zip", "CrossPet"), full) == InstallCheck.Place.InsideZip);
+        Check("打开位置：压缩包里直接双击", InstallCheck.Locate(Path.Combine(icRoot, "Temp1_DeskPet-Lite-Windows.zip", "DeskPet-Lite"), full) == InstallCheck.Place.InsideZip);
         Check("打开位置：编译目录（没有 install.ps1）照常启动", InstallCheck.Locate(half, full) == InstallCheck.Place.Other);
-        // 宁可漏问也不误判：装好的那份路径和算出来的安装目录对不上时（AppData 重定向、目录链接……），只要叫 …\Programs\CrossPet 就算装好了
-        var redirected = Make(Path.Combine(icRoot, "OneDrive", "AppData", "Programs", "CrossPet"), "characters", "web", "integrations", "tools", "python");
+        // 宁可漏问也不误判：装好的那份路径和算出来的安装目录对不上时（AppData 重定向、目录链接……），只要叫 …\Programs\DeskPet-Lite 就算装好了
+        var redirected = Make(Path.Combine(icRoot, "OneDrive", "AppData", "Programs", "DeskPet-Lite"), "characters", "web", "integrations", "tools", "python");
         File.WriteAllText(Path.Combine(redirected, "install.ps1"), "");
-        Check("打开位置：安装目录对不上，但本身是 Programs\\CrossPet → 当作装好了", InstallCheck.Locate(redirected, full) == InstallCheck.Place.Installed);
-        Check("打开位置：大小写不同也算", InstallCheck.Locate(Path.Combine(icRoot, "x", "programs", "crosspet"), full) == InstallCheck.Place.Installed);
+        Check("打开位置：安装目录对不上，但本身是 Programs\\DeskPet-Lite → 当作装好了", InstallCheck.Locate(redirected, full) == InstallCheck.Place.Installed);
+        Check("打开位置：大小写不同也算", InstallCheck.Locate(Path.Combine(icRoot, "x", "programs", "deskpet-lite"), full) == InstallCheck.Place.Installed);
         try { Directory.Delete(icRoot, true); } catch { }
 
         // 「跟着 AI」取消置顶时插到谁下面（1.3.7 用户反馈：右键几次 / 换角色后她不见了——前台是桌面时被插到了壁纸下面）
@@ -166,14 +166,14 @@ static class Program
         Check("层级：前台是桌面（Progman），不插", !ZOrderRule.TuckBelow("Progman", false));
         Check("层级：前台是桌面（WorkerW），不插", !ZOrderRule.TuckBelow("WorkerW", false));
         Check("层级：前台是任务栏，不插", !ZOrderRule.TuckBelow("Shell_TrayWnd", false) && !ZOrderRule.TuckBelow("Shell_SecondaryTrayWnd", false));
-        Check("层级：前台是 CrossPet 自己（右键菜单、设置窗口），不插", !ZOrderRule.TuckBelow("WindowsForms10.Window.808.app.0.1", true));
+        Check("层级：前台是 DeskPet-Lite 自己（右键菜单、设置窗口），不插", !ZOrderRule.TuckBelow("WindowsForms10.Window.808.app.0.1", true));
         Check("层级：取不到类名，不插", !ZOrderRule.TuckBelow("", false) && !ZOrderRule.TuckBelow(null, false));
         // 记录文件（反馈用）：一行一个 JSON，超过 240 行截回 200 行（docs/架构.md「记录」）
         var line = Ledger.Line(new Dictionary<string, object> { ["char"] = "gpt", ["ev"] = "Pre\"Tool\nUse", ["ok"] = true, ["n"] = 3 });
         var parsed = JsonDocument.Parse(line).RootElement;
         Check("记录：一行能被解析、字段齐（含 t）", parsed.GetProperty("char").GetString() == "gpt" && parsed.GetProperty("ev").GetString() == "Pre\"Tool\nUse"
             && parsed.GetProperty("ok").GetBoolean() && parsed.GetProperty("n").GetInt32() == 3 && parsed.GetProperty("t").GetDouble() > 1_700_000_000);
-        var ledgerFile = Path.Combine(Path.GetTempPath(), "crosspet-ledger-" + Guid.NewGuid().ToString("N"), "pet.jsonl");
+        var ledgerFile = Path.Combine(Path.GetTempPath(), "deskpet-lite-ledger-" + Guid.NewGuid().ToString("N"), "pet.jsonl");
         for (int i = 0; i < 245; i++) Ledger.Append(ledgerFile, new Dictionary<string, object> { ["i"] = i });
         var rows = File.ReadAllLines(ledgerFile).Where(l => l.Trim() != "").ToList();
         Check("记录：245 次后在 200–240 行、最后一行是最后写的", rows.Count >= 200 && rows.Count <= 240 && JsonDocument.Parse(rows.Last()).RootElement.GetProperty("i").GetInt32() == 244);
@@ -202,15 +202,15 @@ static class Program
         Check("渲染恢复：无历史次数时不继承失败预算", new RenderRestartState(0, rn).Next(rn.AddMinutes(2))?.Attempts == 1);
         // 角色页卡片图：portrait 不算姿态；卡片图只给存在的文件（设置页据此退回待机图 / 色块）
         Check("卡片图：portrait、portrait-card、avatar 不算姿态", !CardImages.IsSprite("portrait") && !CardImages.IsSprite("portrait-card") && !CardImages.IsSprite("avatar") && CardImages.IsSprite("idle") && CardImages.IsSprite("happy-2"));
-        var cardRoot = Path.Combine(Path.GetTempPath(), "crosspet-cards-" + Guid.NewGuid().ToString("N"));
+        var cardRoot = Path.Combine(Path.GetTempPath(), "deskpet-lite-cards-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(cardRoot, "deepseek"));
         foreach (var f in new[] { "idle.webp", "idle-blink.webp", "portrait.webp", "avatar.png", "happy.webp" }) File.WriteAllText(Path.Combine(cardRoot, "deepseek", f), "");
         Directory.CreateDirectory(Path.Combine(cardRoot, "mine"));
         File.WriteAllText(Path.Combine(cardRoot, "mine", "default.png"), "");
-        var ci = CardImages.Of(cardRoot, "deepseek", "crosspet.data");
-        Check("卡片图：有展示图、头像和待机图", ci.Count == 3 && (string)ci["avatar"] == "https://crosspet.data/characters/deepseek/avatar.png" && (string)ci["portrait"] == "https://crosspet.data/characters/deepseek/portrait.webp" && (string)ci["idle"] == "https://crosspet.data/characters/deepseek/idle.webp");
-        Check("卡片图：只有 default 的自定义角色什么都不给", CardImages.Of(cardRoot, "mine", "crosspet.data").Count == 0);
-        Check("卡片图：文件夹不存在也不出错", CardImages.Of(cardRoot, "nobody", "crosspet.data").Count == 0);
+        var ci = CardImages.Of(cardRoot, "deepseek", "deskpet-lite.data");
+        Check("卡片图：有展示图、头像和待机图", ci.Count == 3 && (string)ci["avatar"] == "https://deskpet-lite.data/characters/deepseek/avatar.png" && (string)ci["portrait"] == "https://deskpet-lite.data/characters/deepseek/portrait.webp" && (string)ci["idle"] == "https://deskpet-lite.data/characters/deepseek/idle.webp");
+        Check("卡片图：只有 default 的自定义角色什么都不给", CardImages.Of(cardRoot, "mine", "deskpet-lite.data").Count == 0);
+        Check("卡片图：文件夹不存在也不出错", CardImages.Of(cardRoot, "nobody", "deskpet-lite.data").Count == 0);
         Directory.Delete(cardRoot, true);
         Check("缩放：#28 的 200% 下 195×271 是 0.75 倍，不冒充重复 DPI 的 0.5 倍", ZoomCheck.Off(260, 362, 195, 271, 195, 271)
             && ZoomCheck.Fix(260, 362, 195, 271, 2, 1) == null);

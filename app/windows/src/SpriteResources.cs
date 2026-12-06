@@ -5,8 +5,8 @@ using Microsoft.Web.WebView2.Core;
 
 namespace CrossPet
 {
-    /// <summary>立绘（https://crosspet.data/characters/…）由程序自己读文件交给 WebView2，不用「虚拟域名 → 文件夹」映射。
-    /// 为什么：有的用户那里，WebView2 把数据目录（%LOCALAPPDATA%\CrossPet）映射成虚拟域名时请求整个失败——
+    /// <summary>立绘（https://deskpet-lite.data/characters/…）由程序自己读文件交给 WebView2，不用「虚拟域名 → 文件夹」映射。
+    /// 为什么：有的用户那里，WebView2 把数据目录（%LOCALAPPDATA%\DeskPet-Lite）映射成虚拟域名时请求整个失败——
     /// 1.3.3 立绘全是破图，1.3.4 测试版 1 把网页也挪到数据目录后连网页都打不开；安装目录的映射一直正常。
     /// 根本原因没查清（数据目录里有 WebView2 自己的浏览器数据？新版 WebView2 的限制？），换成自己读文件后，
     /// 报告问题的用户那里 358 张立绘全部正常。这个办法是那位用户排查并实测的，感谢。
@@ -42,7 +42,7 @@ namespace CrossPet
             };
         }
 
-        // 网页在另一个域名（crosspet.app）：允许它读；立绘可能被用户换掉，不缓存
+        // 网页在另一个域名（deskpet-lite.app）：允许它读；立绘可能被用户换掉，不缓存
         static readonly string Headers = $"Access-Control-Allow-Origin: https://{Store.AppHost}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n";
 
         static CoreWebView2WebResourceResponse Reply(CoreWebView2 core, int status, string reason) =>

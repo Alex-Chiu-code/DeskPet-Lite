@@ -1,6 +1,6 @@
 // 小本子第二页的「事」：这一对升级了、今天聊过、过节、认识整 N 天、她昨天很忙、今天被摸 / 戳得多、隔了好久又碰面。
 // 发生的时候记（升级的日期、哪天聊过，事后都算不出来），只记 id、日期、种类和数字（chat 另记当时对方说的那一句，是写好的台词）。
-// 纯函数；主桌宠页面调用，存进小本子的存储（crosspet-notebook / notebook.json）的 events。
+// 纯函数；主桌宠页面调用，存进小本子的存储（deskpet-lite-notebook / notebook.json）的 events。
 // 设计：docs/superpowers/specs/2026-11-16-notebook-diary-design.md
 ;(function (root) {
   const Friendship = root.Friendship || (typeof require === 'function' ? require('./friendship.js') : null)

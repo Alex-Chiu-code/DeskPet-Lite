@@ -414,12 +414,12 @@ namespace CrossPet
 
         // ---------------- 前台程序、在跑的 AI 程序 ----------------
 
-        /// <summary>前台程序是哪一类：ai（「跟随前台」认得的 AI 程序，Claude 桌面带 client）、terminal、ours（CrossPet 自己的窗口）、other</summary>
+        /// <summary>前台程序是哪一类：ai（「跟随前台」认得的 AI 程序，Claude 桌面带 client）、terminal、ours（DeskPet-Lite 自己的窗口）、other</summary>
         Dictionary<string, object> ForegroundInfo()
         {
             var exe = Native.ForegroundExe();
             if (exe == "") return new Dictionary<string, object> { ["kind"] = "other" };
-            if (exe == "crosspet.exe") return new Dictionary<string, object> { ["kind"] = "ours" };   // 设置、换角色、反馈窗口（桌宠窗口从不拿焦点）
+            if (exe == "deskpet-lite.exe") return new Dictionary<string, object> { ["kind"] = "ours" };   // 设置、换角色、反馈窗口（桌宠窗口从不拿焦点）
             var match = ForegroundMatch(exe);
             if (!string.IsNullOrWhiteSpace(match))
             {

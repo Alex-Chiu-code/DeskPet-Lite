@@ -13,7 +13,7 @@ function manifest() {
   const ids = ['claude', 'gemini', ...EXTRA]
   return { characters: Object.fromEntries(ids.map(id => [id, { name: id, greeting: id + ' hello', lines: {}, poses: frames(id) }])) }
 }
-const FRIEND_KEY = 'crosspet-friendship'
+const FRIEND_KEY = 'deskpet-lite-friendship'
 async function fresh(store, startMs = START) {
   const e = makePage(startMs)
   e.run(`

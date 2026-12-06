@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""CrossPet 通用钩子脚本：把 AI 的工作状态写给桌宠。
+"""DeskPet-Lite 通用钩子脚本：把 AI 的工作状态写给桌宠。
 
 用法（在各 AI 的钩子配置里）：
-    python3 crosspet-hook.py <角色id>          # 角色id：claude / gpt / deepseek / gemini
-    python3 crosspet-hook.py <角色id> <事件名>  # 事件 JSON 里不带事件名的（Antigravity）
-    python3 crosspet-hook.py workbuddy          # 一个程序里能用好几家模型（WorkBuddy、ZCode、Hermes Agent）：按模型选角色
-    python3 crosspet-hook.py trae               # TRAE（字节）：事件里没有模型名，默认由豆包来演
-    python3 crosspet-hook.py --ensure           # 只确保桌宠在跑（没开着就打开；用户手动退出过或关了这个功能就不管）
+    python3 deskpet-lite-hook.py <角色id>          # 角色id：claude / gpt / deepseek / gemini
+    python3 deskpet-lite-hook.py <角色id> <事件名>  # 事件 JSON 里不带事件名的（Antigravity）
+    python3 deskpet-lite-hook.py workbuddy          # 一个程序里能用好几家模型（WorkBuddy、ZCode、Hermes Agent）：按模型选角色
+    python3 deskpet-lite-hook.py trae               # TRAE（字节）：事件里没有模型名，默认由豆包来演
+    python3 deskpet-lite-hook.py --ensure           # 只确保桌宠在跑（没开着就打开；用户手动退出过或关了这个功能就不管）
 钩子事件 JSON 从 stdin 传入。认得 Claude Code、Codex、DeepSeek Harness、Gemini CLI、Antigravity 的事件。
 
-只写状态目录（默认 /tmp/crosspet，可用环境变量 CROSSPET_STATE_DIR 改）里的两个小文件：
+只写状态目录（默认 /tmp/deskpet-lite，可用环境变量 DESKPET_LITE_STATE_DIR 改）里的两个小文件：
     <角色id>-state.json   当前状态，桌宠读取
     <宿主id>-turn-tools.json  按会话和轮次记录用了几次工具（判断「大活」用）
 不影响 AI 本身的行为：一般不向 stdout 输出；Antigravity 要求回一个 JSON，就回空的 {}。
@@ -27,10 +27,10 @@ from pathlib import Path
 BIG_JOB_TOOLS = 8  # 一轮里用了这么多次工具，结束时「得意」一下
 
 character = sys.argv[1] if len(sys.argv) > 1 else "claude"
-default_data = Path(os.environ.get("CROSSPET_DATA_DIR") or str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local"))) / "CrossPet"))
-# 桌宠的数据目录（角色、退出记号）：设了 CROSSPET_DATA_DIR 就用它（测试也靠它），没设时 Windows 在 %LOCALAPPDATA%\CrossPet，macOS 在 Application Support
-app_data = default_data if (os.name == "nt" or os.environ.get("CROSSPET_DATA_DIR")) else Path.home() / "Library/Application Support/CrossPet"
-state_dir = Path(os.environ.get("CROSSPET_STATE_DIR") or (str(default_data / "state") if os.name == "nt" else "/tmp/crosspet"))
+default_data = Path(os.environ.get("DESKPET_LITE_DATA_DIR") or str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local"))) / "DeskPet-Lite"))
+# 桌宠的数据目录（角色、退出记号）：设了 DESKPET_LITE_DATA_DIR 就用它（测试也靠它），没设时 Windows 在 %LOCALAPPDATA%\DeskPet-Lite，macOS 在 Application Support
+app_data = default_data if (os.name == "nt" or os.environ.get("DESKPET_LITE_DATA_DIR")) else Path.home() / "Library/Application Support/DeskPet-Lite"
+state_dir = Path(os.environ.get("DESKPET_LITE_STATE_DIR") or (str(default_data / "state") if os.name == "nt" else "/tmp/deskpet-lite"))
 
 # ---- 事件记录（反馈「AI 干活时她没反应」用）：数据目录 events/<接入名>.jsonl，每条事件一行，记处理结果 ----
 # 只记事件名、工具名、会话 id 的哈希前 6 位、有没有轮次号、结果（shown 演了 / dropped 被哪条规则丢了 / error 出错）。
@@ -114,7 +114,7 @@ def ledger(result: str, detail: str) -> None:
 # 跟着 AI 出现：开始干活（会话开始 / 发消息 / 调模型）时桌宠没开着就把它打开。
 # 用户从菜单手动退出过（user-quit）就先不管，直到这个 AI 程序关掉重开、或者重启电脑：
 # 看 AI 程序（钩子往上找到的顶层进程）是在退出之后才打开的，记号就作废。设置里关掉了（ai-autostart-off）就不管。
-# 也可以单独调用：crosspet-hook.py --ensure（不读事件、不写状态，只确保桌宠在跑；Windows 上 Claude Code 的 mod 用它）
+# 也可以单独调用：deskpet-lite-hook.py --ensure（不读事件、不写状态，只确保桌宠在跑；Windows 上 Claude Code 的 mod 用它）
 LAUNCH_EVENTS = ("SessionStart", "UserPromptSubmit", "BeforeAgent", "PreInvocation")
 
 
@@ -227,16 +227,16 @@ def ensure_pet() -> str:
         import ctypes
         kernel32 = ctypes.windll.kernel32
         # 桌宠在跑时握着这个互斥量（单实例）；能打开就是在跑
-        handle = kernel32.OpenMutexW(0x00100000, False, "Local\\CrossPet-" + os.environ.get("USERNAME", ""))
+        handle = kernel32.OpenMutexW(0x00100000, False, "Local\\DeskPet-Lite-" + os.environ.get("USERNAME", ""))
         if handle:
             kernel32.CloseHandle(handle)
             return "已经在跑"
-        exe = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local"))) / "Programs/CrossPet/CrossPet.exe"
+        exe = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local"))) / "Programs/DeskPet-Lite/DeskPet-Lite.exe"
         if not exe.exists():
             return f"不打开：没找到 {exe}"
         # 一律交给已经在跑的资源管理器去打开（和从开始菜单打开一样），不由钩子直接启动：
         # - 商店装的 AI（Windows 版 ChatGPT / Codex 是打包应用）直接启动的子程序会带着它的沙箱身份，
-        #   桌宠往 %LOCALAPPDATA%\CrossPet 写的好感度、小本子等被系统悄悄转进那个应用的私有目录；
+        #   桌宠往 %LOCALAPPDATA%\DeskPet-Lite 写的好感度、小本子等被系统悄悄转进那个应用的私有目录；
         #   下次从开始菜单打开读的是真目录，看着像清零了，两份还各涨各的（用户反馈，1.3.10）
         # - 有的 AI（WorkBuddy）把钩子放进不许脱离的作业对象，一轮结束就把里面的进程全关掉，直接打开的桌宠会跟着闪退
         detached = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
@@ -252,7 +252,7 @@ def ensure_pet() -> str:
         except Exception:
             pass
         # -g：在后台打开，不抢你正在用的窗口的焦点
-        subprocess.Popen(["/usr/bin/open", "-g", "-b", "io.github.crosspet"], start_new_session=True, **quiet)
+        subprocess.Popen(["/usr/bin/open", "-g", "-b", "io.github.deskpet-lite"], start_new_session=True, **quiet)
         return fresh_note + "已打开"
 
 
@@ -351,7 +351,7 @@ if character == "ccgui":
     try:
         enabled = json.loads((app_data / "ccgui-bridge.json").read_text(encoding="utf-8"))
         token = enabled.get("token") if isinstance(enabled, dict) else None
-        if not isinstance(token, str) or not token or token != os.environ.get("CROSSPET_CCGUI_TOKEN"):
+        if not isinstance(token, str) or not token or token != os.environ.get("DESKPET_LITE_CCGUI_TOKEN"):
             raise ValueError("retired bridge")
     except (OSError, ValueError):
         ledger("dropped", "ccgui-disconnected")
@@ -381,7 +381,7 @@ def cursor_bridge_installed() -> bool:
         if not isinstance(hooks, dict):
             return False
         return any(isinstance(entry, dict) and isinstance(entry.get("command"), str)
-                   and any(mark in entry["command"] for mark in ("crosspet-cursor-bridge.py", "crosspet_cursor_bridge.py"))
+                   and any(mark in entry["command"] for mark in ("deskpet-lite-cursor-bridge.py", "deskpet_lite_cursor_bridge.py"))
                    for entries in hooks.values() if isinstance(entries, list) for entry in entries)
     except (OSError, ValueError):
         return False  # 正在写配置 / 未安装时，保留已有 observer 的行为。
@@ -392,23 +392,23 @@ if event.get("cursor_version") and cursor_bridge_installed():
     ledger("dropped", "cursor-imported-claude-hook")
     sys.exit(0)
 
-# Grok Build：每个钩子进程都带 GROK_HOOK_EVENT。它还会读 ~/.claude/settings.json 的钩子，那边的 CrossPet 钩子
-# 就会以 claude 的名义被它触发：单独接入了 Grok（~/.grok/hooks/crosspet.json）时丢掉，免得同一件事演两遍；
+# Grok Build：每个钩子进程都带 GROK_HOOK_EVENT。它还会读 ~/.claude/settings.json 的钩子，那边的 DeskPet-Lite 钩子
+# 就会以 claude 的名义被它触发：单独接入了 Grok（~/.grok/hooks/deskpet-lite.json）时丢掉，免得同一件事演两遍；
 # 没接入时改成 Grok 来演，不能让 Grok 的活算到 Claude 头上
 if os.environ.get("GROK_HOOK_EVENT") and character != "grok":
     grok_home = Path(os.environ.get("GROK_HOME") or Path.home() / ".grok")
-    if (grok_home / "hooks" / "crosspet.json").exists():
+    if (grok_home / "hooks" / "deskpet-lite.json").exists():
         ledger("dropped", "grok-imported-claude-hook")
         sys.exit(0)
     character = "grok"
 
 # TRAE（字节）：每个钩子进程都带 TRAE_PROJECT_DIR。在 TRAE 设置 → Hooks 里打开「导入 CLAUDE 中的 Hooks 配置」后，
-# 它也跑 ~/.claude/settings.json 的钩子，CrossPet 的 Claude 钩子就会以 claude 的名义被触发（还带着 CLAUDE_PROJECT_DIR）。
+# 它也跑 ~/.claude/settings.json 的钩子，DeskPet-Lite 的 Claude 钩子就会以 claude 的名义被触发（还带着 CLAUDE_PROJECT_DIR）。
 # 和 Grok 一样：单独接入了 TRAE 时丢掉，没接入时改成 TRAE 来演
 def trae_hooks_installed() -> bool:
     for d in (".trae-cn", ".trae"):
         try:
-            if "crosspet-hook.py" in (Path.home() / d / "hooks.json").read_text(encoding="utf-8"):
+            if "deskpet-lite-hook.py" in (Path.home() / d / "hooks.json").read_text(encoding="utf-8"):
                 return True
         except (OSError, ValueError):
             pass

@@ -1,5 +1,5 @@
 // 多桌宠的友谊记账：每对角色攒好感点，换算成 0–10 颗心。
-// 纯函数；只由主桌宠页面调用 award 并存进 localStorage（crosspet-friendship），设置页只读 rows。
+// 纯函数；只由主桌宠页面调用 award 并存进 localStorage（deskpet-lite-friendship），设置页只读 rows。
 ;(function (root) {
   // 一起在场每 10 分钟记一次 together
   const TOGETHER_MS = 600_000

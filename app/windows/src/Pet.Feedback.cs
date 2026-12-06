@@ -139,7 +139,7 @@ namespace CrossPet
                         case "perf":
                             var me = Process.GetCurrentProcess();
                             var webviews = Process.GetProcessesByName("msedgewebview2");
-                            o[id] = $"CrossPet 进程：CPU 时间 {(int)me.TotalProcessorTime.TotalSeconds} 秒（运行 {(int)(DateTime.Now - launchedAt).TotalMinutes} 分钟），内存 {me.WorkingSet64 / 1048576} MB；"
+                            o[id] = $"DeskPet-Lite 进程：CPU 时间 {(int)me.TotalProcessorTime.TotalSeconds} 秒（运行 {(int)(DateTime.Now - launchedAt).TotalMinutes} 分钟），内存 {me.WorkingSet64 / 1048576} MB；"
                                 + $"网页进程（所有程序的 WebView2 合计）{webviews.Length} 个、内存 {webviews.Sum(x => { try { return x.WorkingSet64; } catch { return 0L; } }) / 1048576} MB；省电 {(PowerSave ? "开" : "关")}；"
                                 + $"GPT 额度 {(Store.Flag("gptQuota") ? "开" : "关")}，Gemini 额度 {(Store.Flag("agyQuota") ? "开" : "关")}，DeepSeek 余额 {(DsQuotaEnabled ? "开" : "关")}";
                             break;

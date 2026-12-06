@@ -10,9 +10,9 @@ namespace CrossPet
     static class Store
     {
         public static readonly string Install = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
-        public static readonly string Data = Env("CROSSPET_DATA_DIR") ??
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CrossPet");
-        public static readonly string State = Env("CROSSPET_STATE_DIR") ?? Path.Combine(Data, "state");
+        public static readonly string Data = Env("DESKPET_LITE_DATA_DIR") ??
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskPet-Lite");
+        public static readonly string State = Env("DESKPET_LITE_STATE_DIR") ?? Path.Combine(Data, "state");
         public static readonly string Codex = Env("CODEX_HOME") ??
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
         public static string Characters => Path.Combine(Data, "characters");
@@ -21,9 +21,9 @@ namespace CrossPet
         public static string Python => Path.Combine(Install, "python", "python.exe");
         public static string Version => ReadText(Path.Combine(Install, "VERSION"))?.Trim() ?? "0";
 
-        // 网页从两个虚拟域名读文件：程序自带的网页 https://crosspet.app/（安装目录\web，文件夹映射）
-        // 和角色立绘 https://crosspet.data/characters/…（数据目录，用户可以改；程序自己读文件交出去，见 SpriteResources）
-        public const string AppHost = "crosspet.app", DataHost = "crosspet.data";
+        // 网页从两个虚拟域名读文件：程序自带的网页 https://deskpet-lite.app/（安装目录\web，文件夹映射）
+        // 和角色立绘 https://deskpet-lite.data/characters/…（数据目录，用户可以改；程序自己读文件交出去，见 SpriteResources）
+        public const string AppHost = "deskpet-lite.app", DataHost = "deskpet-lite.data";
         public static string PageUrl(string page) => $"https://{AppHost}/{page}";
 
         public static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
@@ -94,12 +94,12 @@ namespace CrossPet
                 try { File.Copy(md, Path.Combine(Characters, Path.GetFileName(md)), true); } catch (Exception e) { Log("同步说明文件失败 " + md + ": " + e.Message); }
             // 1.3.4 测试版 1 把网页同步到了 数据目录\web（后来不这么做了）：删掉这份用不上的拷贝
             try { var web = Path.Combine(Data, "web"); if (Directory.Exists(web)) Directory.Delete(web, true); } catch { }
-            var hook = Path.Combine(Install, "integrations", "crosspet-hook.py");
+            var hook = Path.Combine(Install, "integrations", "deskpet-lite-hook.py");
             if (File.Exists(hook))
-                try { File.Copy(hook, Path.Combine(Data, "crosspet-hook.py"), true); } catch (Exception e) { Log("同步钩子脚本失败: " + e.Message); }
+                try { File.Copy(hook, Path.Combine(Data, "deskpet-lite-hook.py"), true); } catch (Exception e) { Log("同步钩子脚本失败: " + e.Message); }
             // 只更新已经接入过的 Cursor 桥，不给没装 Cursor 的用户新建这份文件
-            var bridge = Path.Combine(Install, "integrations", "cursor", "crosspet-cursor-bridge.py");
-            var bridgeCopy = Path.Combine(Data, "crosspet-cursor-bridge.py");
+            var bridge = Path.Combine(Install, "integrations", "cursor", "deskpet-lite-cursor-bridge.py");
+            var bridgeCopy = Path.Combine(Data, "deskpet-lite-cursor-bridge.py");
             if (File.Exists(bridge) && File.Exists(bridgeCopy))
                 try { File.Copy(bridge, bridgeCopy, true); } catch (Exception e) { Log("更新 Cursor 桥接脚本失败: " + e.Message); }
             if (!File.Exists(AppMap)) File.Copy(Path.Combine(Install, "apps.json"), AppMap);

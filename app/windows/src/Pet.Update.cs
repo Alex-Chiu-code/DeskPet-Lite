@@ -37,7 +37,7 @@ namespace CrossPet
                 if (tag == null)
                 {
                 var req = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{Repo}/releases/latest");
-                req.Headers.UserAgent.ParseAdd("CrossPet/" + Store.Version);
+                req.Headers.UserAgent.ParseAdd("DeskPet-Lite/" + Store.Version);
                 var res = await http.SendAsync(req);
                 try { body = Store.Json.DeserializeObject(await res.Content.ReadAsStringAsync()) as Dictionary<string, object>; } catch { }
                 tag = body != null && body.TryGetValue("tag_name", out var t) ? t as string : null;
@@ -58,10 +58,10 @@ namespace CrossPet
                     latestRelease = (tag, url);
                     lastUpdateCheck = $"{DateTime.Now:MM-dd HH:mm} 最新 {tag}";
                     updateZip = null;
-                    if (fromPage) updateZip = $"https://github.com/{Repo}/releases/download/{tag}/CrossPet-Windows.zip";   // 包名固定（一键更新按名字找）
+                    if (fromPage) updateZip = $"https://github.com/{Repo}/releases/download/{tag}/DeskPet-Lite-Windows.zip";   // 包名固定（一键更新按名字找）
                     else if (body.TryGetValue("assets", out var a) && a is object[] assets)
                         foreach (var asset in assets.OfType<Dictionary<string, object>>())
-                            if (asset.TryGetValue("name", out var n) && n as string == "CrossPet-Windows.zip" &&
+                            if (asset.TryGetValue("name", out var n) && n as string == "DeskPet-Lite-Windows.zip" &&
                                 asset.TryGetValue("browser_download_url", out var d) && d is string dl &&
                                 dl.StartsWith($"https://github.com/{Repo}/releases/download/{tag}/")) updateZip = dl;
                     // 手动检查时也让她在气泡里说、设置里出现「更新」按钮（和 macOS 一样），不跳到网页；
@@ -73,14 +73,14 @@ namespace CrossPet
                 else
                 {
                     lastUpdateCheck = $"{DateTime.Now:MM-dd HH:mm} " + (tag == null ? "没拿到版本号" : $"已是最新（当前 {Store.Version}，发布页最新正式版 {tag}）");
-                    if (manual) MessageBox.Show(tag == null ? "暂时连不上 GitHub，稍后再试。" : $"已经是最新版本（{Store.Version}）。", "CrossPet");
+                    if (manual) MessageBox.Show(tag == null ? "暂时连不上 GitHub，稍后再试。" : $"已经是最新版本（{Store.Version}）。", "DeskPet-Lite");
                 }
             }
             catch (Exception e)
             {
                 Store.Log("检查更新失败: " + e.Message);
                 lastUpdateCheck = $"{DateTime.Now:MM-dd HH:mm} 失败：{e.Message}";
-                if (manual) MessageBox.Show("检查更新失败：" + e.Message, "CrossPet");
+                if (manual) MessageBox.Show("检查更新失败：" + e.Message, "DeskPet-Lite");
             }
         }
         /// <summary>
@@ -91,15 +91,15 @@ namespace CrossPet
         {
             if (!UpdatesEnabled || updating || !(latestRelease is var (tag, page)) || updateZip == null) return;
             if (MessageBox.Show($"更新到 {tag}？\n\n会自动下载（约 20 MB）、安装并重新打开，设置、角色和 AI 接入都保留。",
-                    "CrossPet 更新", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+                    "DeskPet-Lite 更新", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
             updating = true;
             try
             {
                 Js($"setUpdateProgress(0, {Q("正在下载新版本…")})");
-                var dir = Path.Combine(Path.GetTempPath(), "CrossPet-update", tag);
+                var dir = Path.Combine(Path.GetTempPath(), "DeskPet-Lite-update", tag);
                 if (Directory.Exists(dir)) Directory.Delete(dir, true);
                 Directory.CreateDirectory(dir);
-                var zip = Path.Combine(dir, "CrossPet-Windows.zip");
+                var zip = Path.Combine(dir, "DeskPet-Lite-Windows.zip");
                 using (var res = await download.GetAsync(updateZip, HttpCompletionOption.ResponseHeadersRead))
                 {
                     res.EnsureSuccessStatusCode();
@@ -120,10 +120,10 @@ namespace CrossPet
                 }
                 Js($"setUpdateProgress(100, {Q("下载好了，正在安装…")})");
                 await Task.Run(() => System.IO.Compression.ZipFile.ExtractToDirectory(zip, dir));
-                var root = Path.Combine(dir, "CrossPet");
+                var root = Path.Combine(dir, "DeskPet-Lite");
                 var script = Path.Combine(root, "install.ps1");
                 var version = Store.ReadText(Path.Combine(root, "VERSION"))?.Trim();
-                if (!File.Exists(Path.Combine(root, "CrossPet.exe")) || !File.Exists(script) || version != tag.TrimStart('v', 'V'))
+                if (!File.Exists(Path.Combine(root, "DeskPet-Lite.exe")) || !File.Exists(script) || version != tag.TrimStart('v', 'V'))
                     throw new Exception("下载的安装包不完整");
                 Store.Log($"更新：{Store.Version} → {version}");
                 Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{script}\" -Update -Target \"{Store.Install}\"")
@@ -135,7 +135,7 @@ namespace CrossPet
                 updating = false;
                 Store.Log("一键更新失败: " + e);
                 Js("endUpdate()");
-                if (MessageBox.Show("自动更新没成功：" + e.Message + "\n\n要打开下载页手动更新吗？", "CrossPet 更新",
+                if (MessageBox.Show("自动更新没成功：" + e.Message + "\n\n要打开下载页手动更新吗？", "DeskPet-Lite 更新",
                         MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes) Open(page);
             }
         }
@@ -153,7 +153,7 @@ namespace CrossPet
                 tags.Sort((x, y) => Newer(x, y) ? -1 : Newer(y, x) ? 1 : 0);
                 foreach (var t in tags)
                 {
-                    var head = new HttpRequestMessage(HttpMethod.Head, $"https://github.com/{Repo}/releases/download/{t}/CrossPet-Windows.zip");
+                    var head = new HttpRequestMessage(HttpMethod.Head, $"https://github.com/{Repo}/releases/download/{t}/DeskPet-Lite-Windows.zip");
                     var r = await http.SendAsync(head);
                     if (r.IsSuccessStatusCode) return t;
                 }

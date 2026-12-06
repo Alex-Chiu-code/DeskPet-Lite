@@ -6,7 +6,7 @@ using CrossPet;
 
 sealed class Fixture : IDisposable
 {
-    public readonly string Root = Path.Combine(Path.GetTempPath(), "crosspet-follow-" + Guid.NewGuid().ToString("N"));
+    public readonly string Root = Path.Combine(Path.GetTempPath(), "deskpet-lite-follow-" + Guid.NewGuid().ToString("N"));
     public readonly Pet Pet = new Pet();
     long stamp = DateTime.UtcNow.Ticks;
     public Fixture()

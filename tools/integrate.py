@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""把 CrossPet 接入各个 AI（或撤销）。install.sh / uninstall.sh 调用它，也可以单独用：
+"""把 DeskPet-Lite 接入各个 AI（或撤销）。install.sh / uninstall.sh 调用它，也可以单独用：
 
     python3 tools/integrate.py install   claude-hooks | claude-mod | codex | deepseek | gemini | antigravity | workbuddy | zcode | hermes | qwen | kimi | cursor | grok | opencode | trae | ccgui
     python3 tools/integrate.py uninstall claude-hooks | claude-mod | codex | deepseek | gemini | antigravity | workbuddy | zcode | hermes | qwen | kimi | cursor | grok | opencode | trae | ccgui
     python3 tools/integrate.py status
 
 原则：
-- 改任何文件前先备份成 <文件>.bak-crosspet-<时间>
-- 只添加 CrossPet 自己的条目，不动你原有的配置；卸载只删 CrossPet 的条目
-- 识别 CrossPet 条目的标记：命令里含 crosspet-hook.py，或插件 id 为 crosspet
+- 改任何文件前先备份成 <文件>.bak-deskpet-lite-<时间>
+- 只添加 DeskPet-Lite 自己的条目，不动你原有的配置；卸载只删 DeskPet-Lite 的条目
+- 识别 DeskPet-Lite 条目的标记：命令里含 deskpet-lite-hook.py，或插件 id 为 deskpet-lite
 """
 import json
 import re
@@ -23,20 +23,20 @@ from pathlib import Path
 
 HOME = Path.home()
 REPO = Path(__file__).resolve().parent.parent
-SUPPORT = Path(os.environ.get("CROSSPET_DATA_DIR") or (str(Path(os.environ.get("LOCALAPPDATA", str(HOME / "AppData/Local"))) / "CrossPet") if os.name == "nt" else str(HOME / "Library/Application Support/CrossPet")))
-MARK = "crosspet-hook.py"
+SUPPORT = Path(os.environ.get("DESKPET_LITE_DATA_DIR") or (str(Path(os.environ.get("LOCALAPPDATA", str(HOME / "AppData/Local"))) / "DeskPet-Lite") if os.name == "nt" else str(HOME / "Library/Application Support/DeskPet-Lite")))
+MARK = "deskpet-lite-hook.py"
 
 
-QUIET = False   # 自动接回去（heal）时不备份：只补 CrossPet 自己的一项，备份多了会把之前真正有用的备份挤掉
+QUIET = False   # 自动接回去（heal）时不备份：只补 DeskPet-Lite 自己的一项，备份多了会把之前真正有用的备份挤掉
 
 
 def backup(path: Path) -> None:
     if path.exists() and not QUIET:
-        dst = path.with_name(f"{path.name}.bak-crosspet-{time.strftime('%Y%m%d-%H%M%S')}")
+        dst = path.with_name(f"{path.name}.bak-deskpet-lite-{time.strftime('%Y%m%d-%H%M%S')}")
         shutil.copy2(path, dst)
         print(f"  已备份 {path} → {dst.name}")
         # 只留最近 3 份，免得每次接入 / 更新都多一个
-        for old in sorted(path.parent.glob(f"{path.name}.bak-crosspet-*"))[:-3]:
+        for old in sorted(path.parent.glob(f"{path.name}.bak-deskpet-lite-*"))[:-3]:
             try:
                 old.unlink()
             except OSError:
@@ -55,23 +55,23 @@ def save_json(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def is_crosspet_hook(h: dict) -> bool:
+def is_deskpet_lite_hook(h: dict) -> bool:
     # exec 形式的钩子（Windows 上的 Claude Code）脚本路径在 args 里，不在 command 里
     return any(MARK in str(value) for value in [h.get("command", ""), *h.get("args", [])])
 
 
 def ours(group: dict) -> bool:
-    return any(is_crosspet_hook(h) for h in group.get("hooks", []))
+    return any(is_deskpet_lite_hook(h) for h in group.get("hooks", []))
 
 
 def without_ours(groups: list) -> list:
-    """Keep other commands even when they share a matcher group with CrossPet."""
+    """Keep other commands even when they share a matcher group with DeskPet-Lite."""
     kept = []
     for group in groups:
         if not ours(group):
             kept.append(group)
             continue
-        hooks = [h for h in group.get("hooks", []) if not is_crosspet_hook(h)]
+        hooks = [h for h in group.get("hooks", []) if not is_deskpet_lite_hook(h)]
         if hooks:
             kept.append({**group, "hooks": hooks})
     return kept
@@ -101,9 +101,9 @@ def load_template(template: Path, via_cmd: bool = False) -> dict:
     if os.name != "nt":
         return data
     SUPPORT.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(REPO / "integrations/crosspet-hook.py", SUPPORT / "crosspet-hook.py")
+    shutil.copy2(REPO / "integrations/deskpet-lite-hook.py", SUPPORT / "deskpet-lite-hook.py")
     prefix = f"{win_arg(Path(sys.executable))} {win_arg(SUPPORT / MARK)}"
-    original = 'python3 "$HOME/Library/Application Support/CrossPet/crosspet-hook.py"'
+    original = 'python3 "$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py"'
 
     def command(value: str) -> str:
         cmd = prefix + value[len(original):]
@@ -128,7 +128,7 @@ def load_template(template: Path, via_cmd: bool = False) -> dict:
 
 def merge_hooks(target: Path, template: Path) -> None:
     """把模板里的钩子按事件追加进 target 的 hooks 字段。
-    先清掉所有事件里 CrossPet 自己的旧条目（包括新版模板已经不用的事件），再按模板加回去，保证不重复、不残留。"""
+    先清掉所有事件里 DeskPet-Lite 自己的旧条目（包括新版模板已经不用的事件），再按模板加回去，保证不重复、不残留。"""
     data = load_json(target)
     hooks = data.setdefault("hooks", {})
     for event in list(hooks):
@@ -163,17 +163,17 @@ def remove_hooks(target: Path) -> None:
     if changed:
         backup(target)
         save_json(target, data)
-        print(f"  已从 {target} 移除 CrossPet 钩子")
+        print(f"  已从 {target} 移除 DeskPet-Lite 钩子")
 
 
 def found(path: Path, app: str, ours: tuple = (), quiet: bool = False) -> bool:
     """接入前先确认这个 AI 装过：它的配置目录在，而且里面有它自己的东西。
-    ours 是 CrossPet 自己会往这个目录里写的文件 / 文件夹（连同备份），只有这些的话不算装过——
+    ours 是 DeskPet-Lite 自己会往这个目录里写的文件 / 文件夹（连同备份），只有这些的话不算装过——
     旧版接入工具在没装的电脑上凭空建过这些，不能因为它们还在就显示「已接入」"""
     if not ours and path.is_dir():
-        return True  # CrossPet 从来不会建的目录：在就说明装过
+        return True  # DeskPet-Lite 从来不会建的目录：在就说明装过
     try:
-        own = [p for p in path.iterdir() if p.name not in ours and ".bak-crosspet-" not in p.name and p.name != ".DS_Store"]
+        own = [p for p in path.iterdir() if p.name not in ours and ".bak-deskpet-lite-" not in p.name and p.name != ".DS_Store"]
     except OSError:
         own = []
     if own:
@@ -187,7 +187,7 @@ def found(path: Path, app: str, ours: tuple = (), quiet: bool = False) -> bool:
 # 各 AI 的配置目录都可以用环境变量挪走：CLAUDE_CONFIG_DIR、CODEX_HOME、DSH_HOME，没设就用用户目录下的默认位置
 CLAUDE_HOME = Path(os.environ.get("CLAUDE_CONFIG_DIR") or HOME / ".claude")
 CLAUDE_SETTINGS = CLAUDE_HOME / "settings.json"
-CLAUDE_MOD_DIR = CLAUDE_HOME / "mods/crosspet"
+CLAUDE_MOD_DIR = CLAUDE_HOME / "mods/deskpet-lite"
 CLAUDE_OURS = ("settings.json", "mods")
 
 
@@ -269,7 +269,7 @@ def claude_mod_ok() -> bool:
 
 
 def ccswitch_note() -> None:
-    """CC Switch 3.x 切换服务商时会整个重写 ~/.claude/settings.json，CrossPet 的接入跟着被冲掉（4.0 起只换关键字段）"""
+    """CC Switch 3.x 切换服务商时会整个重写 ~/.claude/settings.json，DeskPet-Lite 的接入跟着被冲掉（4.0 起只换关键字段）"""
     if not (HOME / ".cc-switch").exists():
         return
     version = None
@@ -283,12 +283,12 @@ def ccswitch_note() -> None:
     if version and not version.startswith(("1.", "2.", "3.")):
         return
     which = f"CC Switch {version}" if version else "CC Switch（如果是 3.x 版）"
-    print(f"  ！检测到 {which}：切换服务商时会重写 Claude 的配置，把 CrossPet 的接入一起冲掉。"
+    print(f"  ！检测到 {which}：切换服务商时会重写 Claude 的配置，把 DeskPet-Lite 的接入一起冲掉。"
           "桌宠开着时会自动接回去（新开的会话生效），建议把 CC Switch 升级到 4.0 以上，就不会再被冲掉")
 
 
 # 用户接入过、想一直接着的目标。被别的工具改掉了（比如 CC Switch 3.x 切换服务商会整个重写 settings.json），
-# 桌宠发现后调 `integrate.py heal` 接回去；在 CrossPet 里撤销接入的就不再管
+# 桌宠发现后调 `integrate.py heal` 接回去；在 DeskPet-Lite 里撤销接入的就不再管
 WANTED = SUPPORT / "wanted.json"
 HEALABLE = {"claude-mod": claude_mod_ok, "claude-hooks": lambda: has_hooks(CLAUDE_SETTINGS)}
 
@@ -356,12 +356,12 @@ def codex(install: bool) -> None:
 
 
 # ---- DeepSeek Harness（插件）----
-DSH_BLOCK_START = "# ── CrossPet 桌宠（integrations/deepseek）"
+DSH_BLOCK_START = "# ── DeskPet-Lite 桌宠（integrations/deepseek）"
 
 
 def dsh_profile() -> Path:
     """DeepSeek Harness 当前的 profile 目录。home 和 profile 名都可能不一样（有的机器只有 profiles/web），
-    所以不写死：DSH_PROFILE_DIR / DSH_PROFILE 环境变量优先；否则先找已经接入过 CrossPet 的，
+    所以不写死：DSH_PROFILE_DIR / DSH_PROFILE 环境变量优先；否则先找已经接入过 DeskPet-Lite 的，
     再找 desktop，再取最近改过的那个。一个都没有时返回默认位置（用来提示）"""
     if os.environ.get("DSH_PROFILE_DIR"):
         return Path(os.environ["DSH_PROFILE_DIR"])
@@ -400,14 +400,14 @@ def dsh_profile() -> Path:
 
 
 DSH_PROFILE = dsh_profile()
-DSH_PLUGIN_NAME = "@local/dsh-plugin-crosspet"
-DSH_PLUGIN_DIR = SUPPORT / "dsh-plugin-crosspet"
-DSH_BLOCK_END = "# ── CrossPet 结束 ──"
+DSH_PLUGIN_NAME = "@local/dsh-plugin-deskpet-lite"
+DSH_PLUGIN_DIR = SUPPORT / "dsh-plugin-deskpet-lite"
+DSH_BLOCK_END = "# ── DeskPet-Lite 结束 ──"
 DSH_BLOCK = f"""
 {DSH_BLOCK_START} ──
 # 把 DeepSeek 的工作状态和余额写给桌宠；移除本段即恢复原样。
 - insert:
-    - id: crosspet
+    - id: deskpet-lite
       name: '{DSH_PLUGIN_NAME}'
 {DSH_BLOCK_END}
 """
@@ -419,7 +419,7 @@ def _indent(line: str) -> int:
 
 
 def dsh_strip(text: str) -> str:
-    """去掉 CrossPet 自己写进 cordis.patch.yml 的那几行，别的一行不动。
+    """去掉 DeskPet-Lite 自己写进 cordis.patch.yml 的那几行，别的一行不动。
     Harness 加服务商等配置时会写到文件末尾，也就是我们这段的两行注释中间（甚至挂在我们的 - insert: 下面），
     所以不能按注释区间整段删：只删两行注释、结束注释、我们那一项；- insert: 下面没别的东西了才删它"""
     lines = text.split("\n")
@@ -430,7 +430,7 @@ def dsh_strip(text: str) -> str:
             drop.add(i)
             if s.startswith(DSH_BLOCK_START) and i > 0 and not lines[i - 1].strip():
                 drop.add(i - 1)   # 接入时在这段前面空的那一行
-        elif re.fullmatch(r"-\s+id:\s*['\"]?crosspet['\"]?", s):
+        elif re.fullmatch(r"-\s+id:\s*['\"]?deskpet-lite['\"]?", s):
             body = [i]
             j = i + 1
             while j < len(lines) and lines[j].strip() and _indent(lines[j]) > _indent(line) and not lines[j].lstrip().startswith("-"):
@@ -493,7 +493,7 @@ def dsh_restore(patch: str, patch_path: Path) -> str:
         return patch
     have = {dsh_key(u) for u in dsh_units(dsh_strip(patch))}
     restored = []
-    for bak in sorted(patch_path.parent.glob(f"{patch_path.name}.bak-crosspet-*"), reverse=True):   # 新的优先
+    for bak in sorted(patch_path.parent.glob(f"{patch_path.name}.bak-deskpet-lite-*"), reverse=True):   # 新的优先
         try:
             text = bak.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
@@ -554,7 +554,7 @@ def deepseek(install: bool) -> None:
         return
     pkg_path = DSH_PROFILE / "package.json"
     patch_path = DSH_PROFILE / "cordis.patch.yml"
-    link = DSH_PROFILE / "node_modules/@local/dsh-plugin-crosspet"
+    link = DSH_PROFILE / "node_modules/@local/dsh-plugin-deskpet-lite"
     pkg = load_json(pkg_path)
     deps = pkg.setdefault("dependencies", {})
     patch = patch_path.read_text(encoding="utf-8") if patch_path.exists() else ""
@@ -562,7 +562,7 @@ def deepseek(install: bool) -> None:
     if install:
         if DSH_PLUGIN_DIR.exists():
             shutil.rmtree(DSH_PLUGIN_DIR)
-        shutil.copytree(REPO / "integrations/deepseek/dsh-plugin-crosspet", DSH_PLUGIN_DIR)
+        shutil.copytree(REPO / "integrations/deepseek/dsh-plugin-deskpet-lite", DSH_PLUGIN_DIR)
         # Harness 的插件列表显示 package.json 里的版本：跟插件代码里的 PLUGIN_VERSION 保持一致
         try:
             ver = re.search(r'PLUGIN_VERSION = "([^"]+)"', (DSH_PLUGIN_DIR / "lib/index.js").read_text(encoding="utf-8")).group(1)
@@ -597,7 +597,7 @@ def deepseek(install: bool) -> None:
 # ---- WorkBuddy（腾讯）----
 # 桌面版里跑的是 CodeBuddy 的智能体，钩子格式和 Claude Code 一样，配置目录由安装包决定：
 # 国际版 ~/.workbuddy-ai，国内版 ~/.workbuddy（专享版另有名字，可用 WORKBUDDY_CONFIG_DIR 指定）。
-# 每条事件都带当前模型名，钩子脚本按它选角色（crosspet-hook.py workbuddy）
+# 每条事件都带当前模型名，钩子脚本按它选角色（deskpet-lite-hook.py workbuddy）
 def workbuddy_dirs() -> list:
     env = os.environ.get("WORKBUDDY_CONFIG_DIR")
     dirs = [Path(env)] if env else [HOME / ".workbuddy-ai", HOME / ".workbuddy"]
@@ -622,10 +622,10 @@ def workbuddy(install: bool) -> None:
 # ---- ZCode（智谱）----
 # 钩子写在 ~/.zcode/cli/config.json 的 hooks 里，格式和 Claude Code 不同：要打开 hooks.enabled，
 # 事件放在 hooks.events 下，命令和参数分开写（直接启动进程，不经过 shell，所以路径要写成绝对路径）。
-# 模型名只在会话开始时给，钩子脚本按会话记住（crosspet-hook.py zcode）
+# 模型名只在会话开始时给，钩子脚本按会话记住（deskpet-lite-hook.py zcode）
 ZCODE_HOME = HOME / ".zcode"
 ZCODE_CONFIG = ZCODE_HOME / "cli/config.json"
-ZCODE_FLAG = SUPPORT / "zcode-hooks-enabled-by-crosspet"   # 钩子总开关是 CrossPet 打开的：撤销时关回去
+ZCODE_FLAG = SUPPORT / "zcode-hooks-enabled-by-deskpet-lite"   # 钩子总开关是 DeskPet-Lite 打开的：撤销时关回去
 ZCODE_EVENTS = ("SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "PostToolUseFailure", "Stop")
 
 
@@ -650,7 +650,7 @@ def zcode(install: bool) -> None:
     if install:
         if os.name == "nt":
             SUPPORT.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(REPO / "integrations/crosspet-hook.py", SUPPORT / MARK)
+            shutil.copy2(REPO / "integrations/deskpet-lite-hook.py", SUPPORT / MARK)
             command = sys.executable
         else:
             command = "python3"
@@ -668,7 +668,7 @@ def zcode(install: bool) -> None:
             ZCODE_FLAG.unlink()
         if not events:
             hooks.pop("events", None)
-        # 只剩 CrossPet 留下的东西（空的事件表、被我们关回去的开关）才整段拿掉；有别的设置一律保留
+        # 只剩 DeskPet-Lite 留下的东西（空的事件表、被我们关回去的开关）才整段拿掉；有别的设置一律保留
         if set(hooks) <= {"enabled"} and hooks.get("enabled") is not True:
             data.pop("hooks", None)
     if ZCODE_CONFIG.exists():
@@ -722,7 +722,7 @@ def qwen(install: bool) -> None:
 # ---- TRAE（字节）----
 # 全局钩子在 <配置目录>/hooks.json：国内版 ~/.trae-cn，国际版 ~/.trae（国际版没实测）。格式和 Claude Code 一样，外面多一个 "version": 1。
 # 钩子默认不跑：要在 TRAE 设置 → Hooks 里打开「已配置的 Hooks」。命令默认在沙箱里跑，能写 /tmp。
-# 事件里没有模型名，钩子脚本默认由豆包来演（crosspet-hook.py trae）
+# 事件里没有模型名，钩子脚本默认由豆包来演（deskpet-lite-hook.py trae）
 TRAE_HOMES = (HOME / ".trae-cn", HOME / ".trae")
 
 
@@ -747,7 +747,7 @@ def trae(install: bool) -> None:
         for d in TRAE_HOMES:
             f = d / "hooks.json"
             remove_hooks(f)
-            if f.exists() and load_json(f) == {"version": 1}:   # 只剩 CrossPet 写的空壳：删掉（改之前已经备份过）
+            if f.exists() and load_json(f) == {"version": 1}:   # 只剩 DeskPet-Lite 写的空壳：删掉（改之前已经备份过）
                 f.unlink()
 
 
@@ -760,12 +760,12 @@ def has_trae() -> bool:
 # 多一个字段整个配置文件都读不进去。事件名、stdin 里的字段和 Claude Code 一样（tool_name、tool_input、session_id……）；
 # 模型名只在 SessionStart 里给，之后按会话 id 查（钩子把 kimi 当多模型宿主，默认演 Kimi）。
 # 只看不拦的事件不等钩子跑完（fire and forget），所以不拖慢它；能拦的三个（PreToolUse、Stop、UserPromptSubmit）钩子退出码 0 = 放行。
-# TOML 没有现成的库能原样保留注释和格式，所以 CrossPet 的条目整段写在两行标记之间，撤销时按标记删掉这一段。
+# TOML 没有现成的库能原样保留注释和格式，所以 DeskPet-Lite 的条目整段写在两行标记之间，撤销时按标记删掉这一段。
 # Kimi 客户端（桌面 App）没有会员时在云端干活，本机不触发钩子；只靠「切到 Kimi 客户端时换成她」（character.json 的 apps）。
 KIMI_HOME = Path(os.environ.get("KIMI_CODE_HOME") or HOME / ".kimi-code")
 KIMI_CONFIG = KIMI_HOME / "config.toml"
-KIMI_BLOCK_START = "# >>> CrossPet 桌宠（crosspet-hook.py）：撤销接入时会删掉这一段 >>>"
-KIMI_BLOCK_END = "# <<< CrossPet <<<"
+KIMI_BLOCK_START = "# >>> DeskPet-Lite 桌宠（deskpet-lite-hook.py）：撤销接入时会删掉这一段 >>>"
+KIMI_BLOCK_END = "# <<< DeskPet-Lite <<<"
 KIMI_EVENTS = ("SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
                "PermissionRequest", "PermissionResult", "Stop", "StopFailure", "Interrupt",
                "PreCompact", "PostCompact", "SubagentStart", "SubagentStop", "SessionEnd")
@@ -773,14 +773,14 @@ KIMI_EVENTS = ("SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", 
 
 def kimi_command() -> str:
     if os.name != "nt":
-        return 'python3 "$HOME/Library/Application Support/CrossPet/crosspet-hook.py" kimi'
+        return 'python3 "$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py" kimi'
     SUPPORT.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(REPO / "integrations/crosspet-hook.py", SUPPORT / MARK)
+    shutil.copy2(REPO / "integrations/deskpet-lite-hook.py", SUPPORT / MARK)
     return f"{win_arg(Path(sys.executable))} {win_arg(SUPPORT / MARK)} kimi"
 
 
 def kimi_strip(text: str) -> str:
-    """去掉 CrossPet 的那一段（含标记）。标记被人删掉、只剩条目的：按 [[hooks]] 表逐个看，命令里有 crosspet-hook.py 的也去掉"""
+    """去掉 DeskPet-Lite 的那一段（含标记）。标记被人删掉、只剩条目的：按 [[hooks]] 表逐个看，命令里有 deskpet-lite-hook.py 的也去掉"""
     out, skip = [], False
     for line in text.splitlines(keepends=True):
         if line.strip() == KIMI_BLOCK_START:
@@ -832,16 +832,16 @@ def kimi(install: bool) -> None:
         if body != text:
             backup(KIMI_CONFIG)
             KIMI_CONFIG.write_text(body.rstrip() + "\n" if body.strip() else "", encoding="utf-8")
-            print(f"  已从 {KIMI_CONFIG} 移除 CrossPet 钩子")
+            print(f"  已从 {KIMI_CONFIG} 移除 DeskPet-Lite 钩子")
 
 
 # ---- Grok Build（xAI）----
 # 个人钩子放 ~/.grok/hooks/*.json，格式和 Claude Code 一样（matcher 组 + type: "command"，timeout 单位是秒）。
-# CrossPet 单独占一个文件 crosspet.json：接入就写这个文件，撤销就删掉，不碰用户自己的钩子文件。
-# 它也会读 ~/.claude/settings.json 的钩子：钩子脚本看到 GROK_HOOK_EVENT 时会把那边触发的丢掉（见 crosspet-hook.py）。
+# DeskPet-Lite 单独占一个文件 deskpet-lite.json：接入就写这个文件，撤销就删掉，不碰用户自己的钩子文件。
+# 它也会读 ~/.claude/settings.json 的钩子：钩子脚本看到 GROK_HOOK_EVENT 时会把那边触发的丢掉（见 deskpet-lite-hook.py）。
 # 新文件夹第一次用要先「信任」（/hooks-trust），之前个人钩子也不跑；grok -p 无界面运行时当作已信任
 GROK_HOME = Path(os.environ.get("GROK_HOME") or HOME / ".grok")
-GROK_HOOKS = GROK_HOME / "hooks" / "crosspet.json"
+GROK_HOOKS = GROK_HOME / "hooks" / "deskpet-lite.json"
 
 
 def grok(install: bool) -> None:
@@ -866,7 +866,7 @@ def has_grok() -> bool:
 
 
 # ---- Antigravity ----
-# 它的 hooks.json 是「名字 → 各事件」的格式，CrossPet 只占 "crosspet" 这一项
+# 它的 hooks.json 是「名字 → 各事件」的格式，DeskPet-Lite 只占 "deskpet-lite" 这一项
 ANTIGRAVITY_HOOKS = HOME / ".gemini/config/hooks.json"
 
 
@@ -879,7 +879,7 @@ def antigravity(install: bool) -> None:
     data = load_json(ANTIGRAVITY_HOOKS) if ANTIGRAVITY_HOOKS.exists() else {}
     if install:
         data.update(load_template(REPO / "integrations/antigravity/hooks.json", via_cmd=True))
-    elif data.pop("crosspet", None) is None:
+    elif data.pop("deskpet-lite", None) is None:
         return
     if ANTIGRAVITY_HOOKS.exists():
         backup(ANTIGRAVITY_HOOKS)
@@ -892,17 +892,17 @@ def antigravity(install: bool) -> None:
 
 def has_antigravity() -> bool:
     try:
-        return "crosspet" in load_json(ANTIGRAVITY_HOOKS)
+        return "deskpet-lite" in load_json(ANTIGRAVITY_HOOKS)
     except Exception:
         return False
 
 
 # ---- Hermes Agent（Nous Research）----
 # 用 Hermes 的 Python 插件（不是 config.yaml 里的 shell 钩子：那个每条命令第一次都要你点同意，网关里还不生效）。
-# 插件放在 <HERMES_HOME>/plugins/crosspet/，要写进 config.yaml 的 plugins.enabled 才会加载：
-# 有 hermes 命令就用 `hermes plugins enable crosspet`，没有就小心地改文本（看不懂的写法不动，提示你手动开）
+# 插件放在 <HERMES_HOME>/plugins/deskpet-lite/，要写进 config.yaml 的 plugins.enabled 才会加载：
+# 有 hermes 命令就用 `hermes plugins enable deskpet-lite`，没有就小心地改文本（看不懂的写法不动，提示你手动开）
 HERMES_HOME = Path(os.environ.get("HERMES_HOME") or (str(Path(os.environ.get("LOCALAPPDATA", str(HOME / "AppData/Local"))) / "hermes") if os.name == "nt" else str(HOME / ".hermes")))
-HERMES_PLUGIN = HERMES_HOME / "plugins/crosspet"
+HERMES_PLUGIN = HERMES_HOME / "plugins/deskpet-lite"
 HERMES_CONFIG = HERMES_HOME / "config.yaml"
 
 
@@ -915,7 +915,7 @@ def hermes_cli():
 
 
 def hermes_enabled_edit(enable: bool) -> bool:
-    """在 config.yaml 的 plugins.enabled 里加上 / 去掉 crosspet。只认常见写法，认不出返回 False"""
+    """在 config.yaml 的 plugins.enabled 里加上 / 去掉 deskpet-lite。只认常见写法，认不出返回 False"""
     text = HERMES_CONFIG.read_text(encoding="utf-8") if HERMES_CONFIG.exists() else ""
     lines = [("plugins:" if re.match(r"^plugins:\s*\{\s*\}\s*$", l) else l) for l in text.splitlines()]   # plugins: {} 当成空的一段
     top = next((i for i, l in enumerate(lines) if re.match(r"^plugins:\s*(#.*)?$", l)), None)
@@ -923,23 +923,23 @@ def hermes_enabled_edit(enable: bool) -> bool:
         if re.search(r"^plugins:", text, re.M):
             return False   # plugins: 后面跟着行内写法，不碰
         if enable:
-            lines += ["plugins:", "  enabled:", "    - crosspet"]
+            lines += ["plugins:", "  enabled:", "    - deskpet-lite"]
     else:
         end = next((i for i in range(top + 1, len(lines)) if lines[i].strip() and not lines[i].startswith((" ", "\t", "#"))), len(lines))
         en = next((i for i in range(top + 1, end) if re.match(r"^\s+enabled:", lines[i])), None)
         if en is None:
             if enable:
-                lines[top + 1:top + 1] = ["  enabled:", "    - crosspet"]
+                lines[top + 1:top + 1] = ["  enabled:", "    - deskpet-lite"]
         else:
             m = re.match(r"^(\s+)enabled:\s*(.*?)\s*(#.*)?$", lines[en])
             rest = m.group(2)
             if rest in ("", "[]"):
                 items_end = next((i for i in range(en + 1, end) if lines[i].strip() and not re.match(r"^\s+-\s", lines[i])), end)
-                items = [i for i in range(en + 1, items_end) if re.match(r"^\s+-\s*['\"]?crosspet['\"]?\s*$", lines[i])]
+                items = [i for i in range(en + 1, items_end) if re.match(r"^\s+-\s*['\"]?deskpet-lite['\"]?\s*$", lines[i])]
                 if enable and not items:
                     indent = re.match(r"^(\s*)", lines[en + 1]).group(1) if en + 1 < items_end else m.group(1) + "  "
                     lines[en] = f"{m.group(1)}enabled:"
-                    lines.insert(en + 1, f"{indent}- crosspet")
+                    lines.insert(en + 1, f"{indent}- deskpet-lite")
                 if not enable and items:
                     for i in reversed(items):
                         del lines[i]
@@ -962,17 +962,17 @@ def hermes(install: bool) -> None:
     if install:
         if os.name == "nt":
             SUPPORT.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(REPO / "integrations/crosspet-hook.py", SUPPORT / MARK)
+            shutil.copy2(REPO / "integrations/deskpet-lite-hook.py", SUPPORT / MARK)
         if HERMES_PLUGIN.exists():
             shutil.rmtree(HERMES_PLUGIN)
-        shutil.copytree(REPO / "integrations/hermes/crosspet", HERMES_PLUGIN, ignore=shutil.ignore_patterns("__pycache__"))
-        save_json(HERMES_PLUGIN / "crosspet.json", {"hook": str(SUPPORT / MARK)})
+        shutil.copytree(REPO / "integrations/hermes/deskpet-lite", HERMES_PLUGIN, ignore=shutil.ignore_patterns("__pycache__"))
+        save_json(HERMES_PLUGIN / "deskpet-lite.json", {"hook": str(SUPPORT / MARK)})
         print(f"  已装插件到 {HERMES_PLUGIN}")
     ok = False
     if cli:
         import subprocess
         try:
-            r = subprocess.run([cli, "plugins", "enable" if install else "disable", "crosspet"], capture_output=True, text=True, timeout=60)
+            r = subprocess.run([cli, "plugins", "enable" if install else "disable", "deskpet-lite"], capture_output=True, text=True, timeout=60)
             ok = r.returncode == 0
         except Exception:
             ok = False
@@ -983,9 +983,9 @@ def hermes(install: bool) -> None:
         print(f"  已删除 {HERMES_PLUGIN}")
     if install:
         if ok:
-            print(f"  已在 {HERMES_CONFIG} 里启用插件 crosspet → 新开的 Hermes 会话生效；按当前模型换角色，没有对应角色的模型由当前角色来演")
+            print(f"  已在 {HERMES_CONFIG} 里启用插件 deskpet-lite → 新开的 Hermes 会话生效；按当前模型换角色，没有对应角色的模型由当前角色来演")
         else:
-            print("  ！没能自动启用插件，请运行一次：hermes plugins enable crosspet")
+            print("  ！没能自动启用插件，请运行一次：hermes plugins enable deskpet-lite")
 
 
 def has_hermes() -> bool:
@@ -995,8 +995,8 @@ def has_hermes() -> bool:
 # ---- OpenCode ----
 # V2 自动发现全局 plugins 目录里的单个 JS 文件，不用改 opencode.json；插件通过 setup() 注册。
 OPENCODE_HOME = Path(os.environ.get("OPENCODE_CONFIG_DIR") or HOME / ".config" / "opencode")
-OPENCODE_PLUGIN = OPENCODE_HOME / "plugins" / "crosspet.js"
-OPENCODE_MARK = "CrossPet × OpenCode"
+OPENCODE_PLUGIN = OPENCODE_HOME / "plugins" / "deskpet-lite.js"
+OPENCODE_MARK = "DeskPet-Lite × OpenCode"
 
 
 def has_opencode() -> bool:
@@ -1012,7 +1012,7 @@ def opencode(install: bool) -> None:
             return
         OPENCODE_PLUGIN.parent.mkdir(parents=True, exist_ok=True)
         backup(OPENCODE_PLUGIN)
-        shutil.copy2(REPO / "integrations/opencode/crosspet.js", OPENCODE_PLUGIN)
+        shutil.copy2(REPO / "integrations/opencode/deskpet-lite.js", OPENCODE_PLUGIN)
         print(f"  已装插件到 {OPENCODE_PLUGIN}")
         print("  → 重开 OpenCode 生效；V2 也可以重载插件或运行 opencode service restart；按当前模型换角色")
     elif has_opencode():
@@ -1023,18 +1023,18 @@ def opencode(install: bool) -> None:
 
 # ---- Cursor ----
 # Cursor 的 hooks.json 是扁平的：每个事件直接是命令数组，不是 Codex / Claude 那种 {hooks:[...]} 分组。
-CURSOR_MARK = "crosspet-cursor-bridge.py"
+CURSOR_MARK = "deskpet-lite-cursor-bridge.py"
 CURSOR_HOOKS = HOME / ".cursor" / "hooks.json"
 
 
 def load_cursor_template() -> dict:
     data = load_json(REPO / "integrations/cursor/hooks.json")
     SUPPORT.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(REPO / "integrations/cursor/crosspet-cursor-bridge.py", SUPPORT / "crosspet-cursor-bridge.py")
+    shutil.copy2(REPO / "integrations/cursor/deskpet-lite-cursor-bridge.py", SUPPORT / "deskpet-lite-cursor-bridge.py")
     if os.name != "nt":
         return data
-    prefix = f"{win_arg(Path(sys.executable))} {win_arg(SUPPORT / 'crosspet-cursor-bridge.py')}"
-    original = 'python3 "$HOME/Library/Application Support/CrossPet/crosspet-cursor-bridge.py"'
+    prefix = f"{win_arg(Path(sys.executable))} {win_arg(SUPPORT / 'deskpet-lite-cursor-bridge.py')}"
+    original = 'python3 "$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-cursor-bridge.py"'
 
     def command(value: str) -> str:
         if isinstance(value, str) and value.startswith(original):
@@ -1057,7 +1057,7 @@ def cursor_ours(entry) -> bool:
 def cursor_character(entry):
     """Read only our optional final character argument; do not execute a shell command.
     没写角色参数（默认）返回空串：认不出的模型由当前角色来演"""
-    match = re.search(r'''crosspet-cursor-bridge\.py["']?(?:\s+(?:"([\w-]+)"|'([\w-]+)'|([\w-]+)))?\s*$''',
+    match = re.search(r'''deskpet-lite-cursor-bridge\.py["']?(?:\s+(?:"([\w-]+)"|'([\w-]+)'|([\w-]+)))?\s*$''',
                       str(entry.get("command", "")))
     return next((arg for arg in match.groups() if arg is not None), "") if match else None
 
@@ -1072,7 +1072,7 @@ def merge_cursor_hooks(target: Path) -> bool:
     old = [entry for entries in hooks.values() if isinstance(entries, list) for entry in entries if cursor_ours(entry)]
     roles = {cursor_character(entry) for entry in old}
     if None in roles or len(roles) > 1:
-        print(f"  ！{target} 的 CrossPet 角色参数不一致或命令格式无法识别，保留原配置；请先统一桥接命令末尾的角色 id 后再更新")
+        print(f"  ！{target} 的 DeskPet-Lite 角色参数不一致或命令格式无法识别，保留原配置；请先统一桥接命令末尾的角色 id 后再更新")
         return False
     character = next(iter(roles), "")
     # 先检查新模板会使用的事件，避免发现旧的分组格式时只更新了一半。
@@ -1125,7 +1125,7 @@ def remove_cursor_hooks(target: Path) -> None:
     if changed:
         backup(target)
         save_json(target, data)
-        print(f"  已从 {target} 移除 CrossPet 钩子")
+        print(f"  已从 {target} 移除 DeskPet-Lite 钩子")
 
 
 def has_cursor() -> bool:
@@ -1149,8 +1149,8 @@ def cursor(install: bool) -> None:
 
 
 # ---- CC GUI（官方插件 SDK 的统一生命周期，不依赖各 CLI 是否提供 hooks）----
-# 便携版可用 CROSSPET_CCGUI_HOME 指向 portable-data.json 的 appHome。
-CCGUI_HOME = Path(os.environ.get("CROSSPET_CCGUI_HOME") or HOME / ".ccgui-next")
+# 便携版可用 DESKPET_LITE_CCGUI_HOME 指向 portable-data.json 的 appHome。
+CCGUI_HOME = Path(os.environ.get("DESKPET_LITE_CCGUI_HOME") or HOME / ".ccgui-next")
 
 
 @contextlib.contextmanager
@@ -1193,9 +1193,9 @@ def ccgui_atomic(path: Path, text: str):
 
 def has_ccgui() -> bool:
     try:
-        record = load_json(CCGUI_HOME / "plugins.json").get("plugins", {}).get("crosspet", {})
+        record = load_json(CCGUI_HOME / "plugins.json").get("plugins", {}).get("deskpet-lite", {})
         return bool(record.get("enabled") and not record.get("quarantined")
-                    and (CCGUI_HOME / "plugins/crosspet/main.js").is_file()
+                    and (CCGUI_HOME / "plugins/deskpet-lite/main.js").is_file()
                     and (SUPPORT / "ccgui-bridge.json").is_file())
     except (OSError, ValueError, AttributeError):
         return False
@@ -1227,17 +1227,17 @@ def ccgui(install: bool) -> None:
             manifest = load_json(REPO / "integrations/ccgui/manifest.json")
             manifest["permissions"][-1] = "exec:powershell" if os.name == "nt" else "exec:python3"
             SUPPORT.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(REPO / "integrations/crosspet-hook.py", SUPPORT / MARK)
+            shutil.copy2(REPO / "integrations/deskpet-lite-hook.py", SUPPORT / MARK)
             config = {"windows": os.name == "nt", "python": sys.executable,
                       "hook": str(SUPPORT / MARK), "data": str(SUPPORT), "state": str(STATE_DIR),
                       "token": existing_ccgui_token(marker) or uuid.uuid4().hex}
-            plugin = CCGUI_HOME / "plugins/crosspet"
+            plugin = CCGUI_HOME / "plugins/deskpet-lite"
             source = (REPO / "integrations/ccgui/main.js").read_text(encoding="utf-8")
             for name, content in (("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2)),
                                   ("main.js", source.replace("const CONFIG = null", "const CONFIG = " + json.dumps(config, ensure_ascii=False), 1))):
                 backup(plugin / name)
                 ccgui_atomic(plugin / name, content + "\n")
-            plugins["crosspet"] = {"version": manifest["version"], "enabled": True, "source": "local",
+            plugins["deskpet-lite"] = {"version": manifest["version"], "enabled": True, "source": "local",
                                    "permissions": manifest["permissions"], "quarantined": False,
                                    "lastError": None, "installedAt": int(time.time())}
             backup(marker)
@@ -1245,12 +1245,12 @@ def ccgui(install: bool) -> None:
             print(f"  已安装 CC GUI 桥接插件到 {plugin}")
             print("  → 完全退出再打开 CC GUI 后生效。所有 CLI 共用这份接入，不用逐个接；按当前模型换角色")
         else:
-            if "crosspet" not in plugins:
+            if "deskpet-lite" not in plugins:
                 return
             # 先撤销桥接令牌：已在运行的旧插件、排队的事件也不能再写桌宠状态。
             backup(marker)
             marker.unlink(missing_ok=True)
-            del plugins["crosspet"]
+            del plugins["deskpet-lite"]
             print("  已撤销 CC GUI 桥接；其他插件和 CLI 配置不变")
         backup(registry)
         ccgui_atomic(registry, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
@@ -1291,10 +1291,10 @@ def installed() -> list:
 
 
 # ---- 诊断（反馈时附带）----
-# 一次把能想到的接入信息都列出来，不用遇到一个问题再加一项：每个 AI 的配置在哪、在不在、CrossPet 的条目在不在、
+# 一次把能想到的接入信息都列出来，不用遇到一个问题再加一项：每个 AI 的配置在哪、在不在、DeskPet-Lite 的条目在不在、
 # 最近一次收到它的消息是什么时候、相关的环境变量、Codex 可能在 WSL 里 / CODEX_HOME 只在终端里设了……
 # 只有路径、有没有、时间和版本号，不读对话、不带任何 Key / 令牌（用户目录换成 ~）
-STATE_DIR = Path(os.environ.get("CROSSPET_STATE_DIR") or (str(SUPPORT / "state") if os.name == "nt" else "/tmp/crosspet"))
+STATE_DIR = Path(os.environ.get("DESKPET_LITE_STATE_DIR") or (str(SUPPORT / "state") if os.name == "nt" else "/tmp/deskpet-lite"))
 
 
 def _plugin_version(path: Path):
@@ -1310,7 +1310,7 @@ def plugin_status(ids=None, bundled: Path = None, plugin_dir: Path = None, state
     ids = installed() if ids is None else ids
     if "deepseek" not in ids:
         return []
-    bundled = bundled or (REPO / "integrations/deepseek/dsh-plugin-crosspet/lib/index.js")
+    bundled = bundled or (REPO / "integrations/deepseek/dsh-plugin-deskpet-lite/lib/index.js")
     plugin_dir = plugin_dir or DSH_PLUGIN_DIR
     state_dir = state_dir or STATE_DIR
     try:
@@ -1359,7 +1359,7 @@ def file_state(p: Path, marker_ok=None) -> str:
     extra = ""
     if marker_ok is not None:
         try:
-            extra = "，有 CrossPet 条目" if marker_ok() else "，**没有** CrossPet 条目"
+            extra = "，有 DeskPet-Lite 条目" if marker_ok() else "，**没有** DeskPet-Lite 条目"
         except Exception as e:
             extra = f"，解析失败：{type(e).__name__}"
     return f"{short(p)}（{size} 字节，{mtime}改过{extra}）"
@@ -1371,7 +1371,7 @@ def env_line(*names) -> str:
 
 
 def shell_profile_mentions(name: str) -> list:
-    """终端配置文件里有没有设这个变量（设了但 CrossPet 进程看不到，说明只在终端里生效）"""
+    """终端配置文件里有没有设这个变量（设了但 DeskPet-Lite 进程看不到，说明只在终端里生效）"""
     cands = [HOME / f for f in (".zshrc", ".zprofile", ".bashrc", ".bash_profile", ".profile", ".config/fish/config.fish")]
     if os.name == "nt":
         docs = HOME / "Documents"
@@ -1387,7 +1387,7 @@ def shell_profile_mentions(name: str) -> list:
 
 
 def wsl_codex_homes() -> list:
-    """Windows：WSL 里有没有 ~/.codex（Codex 命令行很多人在 WSL 里用，那边的配置 CrossPet 接不上）"""
+    """Windows：WSL 里有没有 ~/.codex（Codex 命令行很多人在 WSL 里用，那边的配置 DeskPet-Lite 接不上）"""
     if os.name != "nt":
         return []
     import subprocess
@@ -1402,7 +1402,7 @@ def wsl_codex_homes() -> list:
             try:
                 for u in root.iterdir():
                     if (u / ".codex").is_dir():
-                        found_.append(f"{d}:~{u.name}/.codex" + ("（有 CrossPet 钩子）" if has_hooks(u / ".codex/hooks.json") else ""))
+                        found_.append(f"{d}:~{u.name}/.codex" + ("（有 DeskPet-Lite 钩子）" if has_hooks(u / ".codex/hooks.json") else ""))
                 break
             except OSError:
                 continue
@@ -1414,8 +1414,8 @@ def codex_programs() -> list:
     import shutil
     import subprocess
     cands = []
-    if os.environ.get("CROSSPET_CODEX_BIN"):
-        cands.append(os.environ["CROSSPET_CODEX_BIN"])
+    if os.environ.get("DESKPET_LITE_CODEX_BIN"):
+        cands.append(os.environ["DESKPET_LITE_CODEX_BIN"])
     if os.name == "nt":
         for name in ("codex.exe", "codex.cmd"):
             p = shutil.which(name)
@@ -1453,16 +1453,16 @@ def codex_programs() -> list:
 
 
 def codex_warnings() -> list:
-    """接入 Codex 时的提醒：配置可能不在 CrossPet 写的地方"""
+    """接入 Codex 时的提醒：配置可能不在 DeskPet-Lite 写的地方"""
     warn = []
     if not os.environ.get("CODEX_HOME"):
         hits = shell_profile_mentions("CODEX_HOME")
         if hits:
-            warn.append(f"你在终端配置（{'、'.join(hits)}）里设了 CODEX_HOME，但 CrossPet 读不到，钩子写在了默认的 {short(CODEX_HOOKS.parent)}。"
+            warn.append(f"你在终端配置（{'、'.join(hits)}）里设了 CODEX_HOME，但 DeskPet-Lite 读不到，钩子写在了默认的 {short(CODEX_HOOKS.parent)}。"
                         "请把 CODEX_HOME 设成系统环境变量（macOS 用 launchctl setenv，Windows 在「系统属性 → 环境变量」里加），再重新接入")
     wsl = [w for w in wsl_codex_homes() if ".codex" in w and "没找到" not in w]
     if wsl:
-        warn.append(f"WSL 里也有 Codex 的配置（{'、'.join(wsl)}）。如果你是在 WSL 里用 Codex，CrossPet 暂时接不上，桌宠不会跟着动")
+        warn.append(f"WSL 里也有 Codex 的配置（{'、'.join(wsl)}）。如果你是在 WSL 里用 Codex，DeskPet-Lite 暂时接不上，桌宠不会跟着动")
     return warn
 
 
@@ -1499,7 +1499,7 @@ def diagnose() -> str:
     patch = DSH_PROFILE / "cordis.patch.yml"
     L.append(f"[DeepSeek Harness] profile {short(DSH_PROFILE)}（{'在' if DSH_PROFILE.exists() else '不在'}），环境变量 {env_line('DSH_HOME', 'DSH_PROFILE', 'DSH_PROFILE_DIR')}")
     L.append(f"  cordis.patch.yml：{file_state(patch, lambda: DSH_BLOCK_START in patch.read_text(encoding='utf-8'))}；"
-             f"插件 {'在' if (DSH_PLUGIN_DIR / 'lib/index.js').exists() else '不在'}，链接 {'在' if (DSH_PROFILE / 'node_modules/@local/dsh-plugin-crosspet').exists() else '不在'}")
+             f"插件 {'在' if (DSH_PLUGIN_DIR / 'lib/index.js').exists() else '不在'}，链接 {'在' if (DSH_PROFILE / 'node_modules/@local/dsh-plugin-deskpet-lite').exists() else '不在'}")
     try:
         ver = re.search(r'PLUGIN_VERSION = "([^"]+)"', (DSH_PLUGIN_DIR / "lib/index.js").read_text(encoding="utf-8")).group(1)
         L.append(f"  插件版本 {ver}")
@@ -1527,7 +1527,7 @@ def diagnose() -> str:
     L.append(f"[ZCode] {file_state(ZCODE_CONFIG, has_zcode)}；最近消息 {seen('zcode')}")
     for d in TRAE_HOMES:
         L.append(f"[TRAE] {file_state(d / 'hooks.json', lambda: has_hooks(d / 'hooks.json'))}；最近消息 {seen('trae')}")
-    hermes_on = HERMES_CONFIG.exists() and re.search(r"^\s+-\s*crosspet\s*$", HERMES_CONFIG.read_text(encoding="utf-8"), re.M)
+    hermes_on = HERMES_CONFIG.exists() and re.search(r"^\s+-\s*deskpet-lite\s*$", HERMES_CONFIG.read_text(encoding="utf-8"), re.M)
     L.append(f"[Hermes] {short(HERMES_HOME)}（{'在' if HERMES_HOME.exists() else '不在'}），插件 {'在' if has_hermes() else '不在'}，"
              f"config.yaml 里启用 {'是' if hermes_on else '否'}；"
              f"环境变量 {env_line('HERMES_HOME')}；最近消息 {seen('hermes')}")

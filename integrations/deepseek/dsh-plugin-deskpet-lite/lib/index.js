@@ -1,10 +1,10 @@
-// CrossPet × DeepSeek Harness
+// DeskPet-Lite × DeepSeek Harness
 // - 监听 Harness 的工作事件（收到消息 / 调工具 / 子任务 / 一轮结束），写 <状态目录>/<角色>-state.json
 //   Harness 能接好几家模型：按会话实际在用的模型选角色（DeepSeek / GPT / Claude / Gemini），
 //   另按客户端写一份 <角色>@deepseek-state.json（带 client，多桌宠用）；当前角色另外记在 deepseek-host.json，桌宠切到 Harness 窗口时按它换角色
 // - 每 1 分钟查一次余额（发消息、一轮结束时也查，30 秒内只查一次）（有 API Key 用 Key；没有就用 Harness 里登录的账号），写 <状态目录>/deepseek-quota.json
 // - 跟着 AI 出现：Harness 启动、新会话、发消息时，桌宠没开着就把它打开（用户从菜单退出后到 Harness 重开前不管；在设置 / 插件配置 autostart: false 里关掉了也不管）
-// 状态目录默认 /tmp/crosspet，可在插件配置里改 stateDir。插件只观察，不改变 DeepSeek 的任何行为。
+// 状态目录默认 /tmp/deskpet-lite，可在插件配置里改 stateDir。插件只观察，不改变 DeepSeek 的任何行为。
 import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { spawn } from "node:child_process";
@@ -12,11 +12,11 @@ import { join } from "node:path";
 import { homedir } from "node:os";
 import { lowThresholds, summarize } from "./balance.js";
 
-export const name = "crosspet";
+export const name = "deskpet-lite";
 export const inject = ["credentials"];
 
 const ID = "deepseek";
-const CLIENT = "deepseek";   // 多桌宠按「角色 + 客户端」各站一只：Harness 本身就是一个客户端（同 crosspet-hook.py 的 detect_client 用接入名）
+const CLIENT = "deepseek";   // 多桌宠按「角色 + 客户端」各站一只：Harness 本身就是一个客户端（同 deskpet-lite-hook.py 的 detect_client 用接入名）
 const PLUGIN_VERSION = "1.3.12";  // 出现在 deepseek-plugin.json 里，用来确认跑的是哪一版插件。必须是三段的合法版本号（同步写进 package.json，Harness 装插件时会校验）
 const BIG_JOB_TOOLS = 8;
 const BALANCE_EVERY_MS = 60 * 1000;   // 定时查余额：充了值、没再对话，最多等 1 分钟（以前 10 分钟，用户充值后半天没变）。只是要一次账户余额，不耗 token
@@ -59,8 +59,8 @@ function failed(result) {
 }
 
 export function apply(ctx, config = {}) {
-  const data = process.env.CROSSPET_DATA_DIR || join(process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "CrossPet");
-  const dir = config.stateDir || process.env.CROSSPET_STATE_DIR || (process.platform === "win32" ? join(data, "state") : "/tmp/crosspet");
+  const data = process.env.DESKPET_LITE_DATA_DIR || join(process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "DeskPet-Lite");
+  const dir = config.stateDir || process.env.DESKPET_LITE_STATE_DIR || (process.platform === "win32" ? join(data, "state") : "/tmp/deskpet-lite");
   const lowBalance = lowThresholds(config.lowBalance);  // 按币种的门槛，见 balance.js
   let tools = 0;
 
@@ -123,7 +123,7 @@ export function apply(ctx, config = {}) {
     }
     ledger(event, tool, "shown", `${who} ${pose}`);
     const s = { pose, event, tool, ts: Date.now() / 1000 };
-    const warn = (e) => ctx.logger?.warn?.(`crosspet: 写状态失败 ${String(e)}`);
+    const warn = (e) => ctx.logger?.warn?.(`deskpet-lite: 写状态失败 ${String(e)}`);
     const main = writeJson(`${who}-state.json`, s).catch(warn);
     // 主文件写完再按客户端另写一份 <角色>@deepseek-state.json（多桌宠时额外那只读它，带 client）。
     // 不管桌宠开没开多桌宠都写，插件不知道设置；写失败和主文件一样只记个警告。
@@ -134,11 +134,11 @@ export function apply(ctx, config = {}) {
   // ---- 跟着 AI 出现 ----
   // 桌宠在跑时把自己的进程号写在 <状态目录>/pet.pid；从菜单手动退出时在数据目录写 user-quit（Harness 重开或重启电脑后作废），
   // 设置里关掉时写 ai-autostart-off。用独立进程打开（detached），Harness 退出时桌宠不会被一起关掉
-  const appData = process.platform === "win32" ? data : join(homedir(), "Library", "Application Support", "CrossPet");
+  const appData = process.platform === "win32" ? data : join(homedir(), "Library", "Application Support", "DeskPet-Lite");
 
-  // ---- 事件记录（反馈「AI 干活时她没反应」用）：数据目录 events/deepseek.jsonl，格式和 crosspet-hook.py 一样（见 docs/架构.md「记录」）。
+  // ---- 事件记录（反馈「AI 干活时她没反应」用）：数据目录 events/deepseek.jsonl，格式和 deskpet-lite-hook.py 一样（见 docs/架构.md「记录」）。
   // 只记事件名、工具名、结果，不记消息和工具参数；只留最近 200 行。插件只有一个进程，按顺序排队写就行
-  const ledgerDir = join(config.dataDir || (process.env.CROSSPET_DATA_DIR ? data : appData), "events");
+  const ledgerDir = join(config.dataDir || (process.env.DESKPET_LITE_DATA_DIR ? data : appData), "events");
   let ledgerChain = Promise.resolve();
   function ledger(ev, tool, result, detail) {
     const line = JSON.stringify({ t: Math.round(Date.now() / 10) / 100, ev, tool: String(tool || "").toLowerCase().slice(0, 60), sid: "", turn: false, result, detail });
@@ -183,26 +183,26 @@ export function apply(ctx, config = {}) {
       }
       let child;
       if (process.platform === "win32") {
-        const exe = join(process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "Programs", "CrossPet", "CrossPet.exe");
+        const exe = join(process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "Programs", "DeskPet-Lite", "DeskPet-Lite.exe");
         if (!existsSync(exe)) return noteAutostart(source, `不打开：没找到 ${exe}`);
-        // 交给资源管理器打开（和从开始菜单打开一样），不带上 Harness 的进程环境；理由同 crosspet-hook.py 的 ensure_pet
+        // 交给资源管理器打开（和从开始菜单打开一样），不带上 Harness 的进程环境；理由同 deskpet-lite-hook.py 的 ensure_pet
         const explorer = join(process.env.SystemRoot || "C:\\Windows", "explorer.exe");
         child = spawn(explorer, [exe], { detached: true, stdio: "ignore" });
       } else if (process.platform === "darwin") {
-        child = spawn("/usr/bin/open", ["-g", "-b", "io.github.crosspet"], { detached: true, stdio: "ignore" });
+        child = spawn("/usr/bin/open", ["-g", "-b", "io.github.deskpet-lite"], { detached: true, stdio: "ignore" });
       } else return;
       child.on("error", (e) => noteAutostart(source, `打开失败：${String(e?.message ?? e)}`));
       child.unref();
       noteAutostart(source, "已打开");
     } catch (e) {
       noteAutostart(source, `出错：${String(e?.message ?? e)}`);
-      ctx.logger?.warn?.(`crosspet: 打开桌宠失败 ${String(e?.message ?? e)}`);
+      ctx.logger?.warn?.(`deskpet-lite: 打开桌宠失败 ${String(e?.message ?? e)}`);
     }
   }
   ctx.effect(() => {
     const timer = setTimeout(() => ensurePet("Harness 启动"), 2500);  // 稍微错开 Harness 自己的启动
     return () => clearTimeout(timer);
-  }, "crosspet: open pet with Harness");
+  }, "deskpet-lite: open pet with Harness");
 
   ctx.on("agent/created", () => { state("idle", "SessionStart"); ensurePet("新会话"); });
   ctx.on("agent/pre-step", async ({ messages }, next) => {
@@ -311,11 +311,11 @@ export function apply(ctx, config = {}) {
       sub.effect(() => {
         pollBalance();
         return () => { account = null; };
-      }, "crosspet: account balance");
+      }, "deskpet-lite: account balance");
     });
   } catch (e) {
     // 万一这个版本的 Harness 不支持：只是少了「用账号查余额」，工作状态和用 Key 查余额照常
-    ctx.logger?.warn?.(`crosspet: 账号服务不可用 ${String(e?.message ?? e)}`);
+    ctx.logger?.warn?.(`deskpet-lite: 账号服务不可用 ${String(e?.message ?? e)}`);
   }
 
   // 余额只属于 DeepSeek 官方的两个服务商（登录的账号、填的 API Key）。正在用别家的服务商
@@ -351,7 +351,7 @@ export function apply(ctx, config = {}) {
   async function balanceByAccount() {
     if (!account?.getBalance) return "no-account";
     const r = await account.getBalance({
-      version: "crosspet", locale: "zh-CN", timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60,
+      version: "deskpet-lite", locale: "zh-CN", timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60,
     });
     if (r === null) return "not-signed-in";
     if (r?.status !== "ready") return "failed";
@@ -387,10 +387,10 @@ export function apply(ctx, config = {}) {
         await setQuota({ text: "余额：请在 Harness 登录账号或填 API Key", low: false });
         return;
       }
-      ctx.logger?.warn?.(`crosspet: 查余额失败（API Key：${byKey}，账号：${byAccount}）`);
+      ctx.logger?.warn?.(`deskpet-lite: 查余额失败（API Key：${byKey}，账号：${byAccount}）`);
     } catch (e) {
       await diagnose({ apiKey: byKey, account: byAccount, error: String(e?.message ?? e) });
-      ctx.logger?.warn?.(`crosspet: 查余额失败 ${String(e?.message ?? e)}`);
+      ctx.logger?.warn?.(`deskpet-lite: 查余额失败 ${String(e?.message ?? e)}`);
     }
   }
   // 定时查的间隔：插件配置里的 balanceIntervalMs，0 = 不定时查（只在启动、发消息、一轮结束时查），
@@ -402,5 +402,5 @@ export function apply(ctx, config = {}) {
     if (balanceInterval === 0) return () => {};
     const timer = setInterval(pollBalance, balanceInterval);
     return () => clearInterval(timer);
-  }, "crosspet: balance timer");
+  }, "deskpet-lite: balance timer");
 }

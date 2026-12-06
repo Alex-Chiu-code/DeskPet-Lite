@@ -121,7 +121,7 @@ namespace CrossPet
                     if (closed) return;
                     if (!a.IsSuccess) { Store.Log("额外桌宠页面加载失败: " + a.WebErrorStatus); return; }
                     ready = true;
-                    // 一定先 setRole 再 init / setCharacter（同一段脚本里按顺序跑）：不然页面按主桌宠演登场招呼，会写共用的 crosspet-greeted
+                    // 一定先 setRole 再 init / setCharacter（同一段脚本里按顺序跑）：不然页面按主桌宠演登场招呼，会写共用的 deskpet-lite-greeted
                     // setCharacter 不 quiet：「噗」一下出现，说一句登场招呼
                     // 备着的：init 按 roleInfo.parked 悄悄换上、整页藏着（不发 setCharacter，不然会噗一下说话）
                     Js($"setPointerBridge(true); setRole('companion', {RoleInfoJson}); init({pet.ManifestJson}); {pet.CompanionLookJs}" + (parked ? "" : $"; setCharacter({Pet.Q(Character)})"));

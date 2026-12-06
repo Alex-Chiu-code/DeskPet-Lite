@@ -27,7 +27,7 @@ test('frames：和 tools/mini_sheet.py 的格子顺序一样', () => {
 const manifest = { characters: {
   claude: { poses: { idle: ['file:///x/characters/claude/idle.webp'], mini: ['file:///x/characters/claude/mini.webp'] } },
   deepseek: { poses: { idle: ['file:///x/characters/deepseek-pajamas/idle.webp'], mini: ['file:///x/characters/deepseek-pajamas/mini.webp'] }, skin: 'deepseek-pajamas' },
-  gpt: { skin: 'gpt-onesie', poses: { idle: ['https://crosspet.data/characters/gpt-onesie/idle.webp'] } },
+  gpt: { skin: 'gpt-onesie', poses: { idle: ['https://deskpet-lite.data/characters/gpt-onesie/idle.webp'] } },
   gemini: { poses: { idle: ['…/gemini/idle.webp'], mini: ['…/gemini/mini.webp'] } },
   'egg-claude': { egg: true, poses: { mini: ['…'] } },
 } }
@@ -48,7 +48,7 @@ test('crew_own_only_when_friends_off', () => {
 })
 test('crew_falls_back_to_base_sheet_when_skin_has_none', () => {
   const c = M.crew('claude', { store: { 'claude+gpt': S(200) }, manifest, today: '2026-11-20', levelOf: lv })
-  assert.equal(c[1].sheet, 'https://crosspet.data/characters/gpt/mini.webp')
+  assert.equal(c[1].sheet, 'https://deskpet-lite.data/characters/gpt/mini.webp')
   assert.equal(c[1].move, 'fly')
 })
 test('crew_skips_unknown_and_egg_characters', () => {

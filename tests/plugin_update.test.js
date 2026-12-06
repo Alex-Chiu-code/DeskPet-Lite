@@ -45,7 +45,7 @@ test('自带的版本读不到：不提醒（免得乱报）', () => {
 })
 
 test('随包的插件比 1.3.8-beta.1 里那版（1.3.8，没有事件记录）新：装过 beta.1 的人会被提醒更新', () => {
-  const src = require('fs').readFileSync(require('path').join(__dirname, '../integrations/deepseek/dsh-plugin-crosspet/lib/index.js'), 'utf8')
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../integrations/deepseek/dsh-plugin-deskpet-lite/lib/index.js'), 'utf8')
   const bundled = src.match(/PLUGIN_VERSION = "([^"]+)"/)[1]
   assert.equal(advice(p('1.3.8', '1.3.8', bundled)).kind, 'update')
 })
@@ -54,14 +54,14 @@ test('随包的插件比 1.3.8-beta.1 里那版（1.3.8，没有事件记录）�
 // 不是合法版本号，会把用户装别的插件也拦住。插件版本必须是三段的合法版本号，并且和随包的 package.json 一致
 test('插件版本号是合法的三段版本号，和随包 package.json 一致', () => {
   const fs = require('fs'), path = require('path')
-  const dir = path.join(__dirname, '../integrations/deepseek/dsh-plugin-crosspet')
+  const dir = path.join(__dirname, '../integrations/deepseek/dsh-plugin-deskpet-lite')
   const bundled = fs.readFileSync(path.join(dir, 'lib/index.js'), 'utf8').match(/PLUGIN_VERSION = "([^"]+)"/)[1]
   assert.match(bundled, /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/)
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version, bundled)
 })
 
 test('装过 beta.2（插件 1.3.8.1）的人也会被提醒更新，好把错的版本号换掉', () => {
-  const src = require('fs').readFileSync(require('path').join(__dirname, '../integrations/deepseek/dsh-plugin-crosspet/lib/index.js'), 'utf8')
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../integrations/deepseek/dsh-plugin-deskpet-lite/lib/index.js'), 'utf8')
   const bundled = src.match(/PLUGIN_VERSION = "([^"]+)"/)[1]
   assert.equal(advice(p('1.3.8.1', '1.3.8.1', bundled)).kind, 'update')
 })

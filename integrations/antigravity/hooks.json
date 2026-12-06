@@ -1,9 +1,9 @@
 {
-  "crosspet": {
+  "deskpet-lite": {
     "PreInvocation": [
       {
         "type": "command",
-        "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" gemini PreInvocation",
+        "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" gemini PreInvocation",
         "timeout": 5
       }
     ],
@@ -13,7 +13,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" gemini PostToolUse",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" gemini PostToolUse",
             "timeout": 5
           }
         ]
@@ -22,7 +22,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" gemini Stop",
+        "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" gemini Stop",
         "timeout": 5
       }
     ]

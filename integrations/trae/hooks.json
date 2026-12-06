@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" trae",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" trae",
             "timeout": 5
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" trae",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" trae",
             "timeout": 5
           }
         ]
@@ -29,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" trae",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" trae",
             "timeout": 5
           }
         ]
@@ -41,7 +41,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" trae",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" trae",
             "timeout": 5
           }
         ]
@@ -53,7 +53,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" trae",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" trae",
             "timeout": 5
           }
         ]
@@ -65,7 +65,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" trae",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" trae",
             "timeout": 5
           }
         ]
@@ -76,7 +76,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" trae",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" trae",
             "timeout": 5
           }
         ]
@@ -88,7 +88,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" trae",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" trae",
             "timeout": 5
           }
         ]
@@ -99,7 +99,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" trae",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" trae",
             "timeout": 5
           }
         ]
@@ -110,7 +110,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" trae",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" trae",
             "timeout": 5
           }
         ]
@@ -121,7 +121,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" trae",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" trae",
             "timeout": 5
           }
         ]
@@ -132,7 +132,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$HOME/Library/Application Support/CrossPet/crosspet-hook.py\" trae",
+            "command": "python3 \"$HOME/Library/Application Support/DeskPet-Lite/deskpet-lite-hook.py\" trae",
             "timeout": 5
           }
         ]

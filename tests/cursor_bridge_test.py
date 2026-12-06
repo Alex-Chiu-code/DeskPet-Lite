@@ -1,4 +1,4 @@
-"""Cursor 桥（integrations/cursor/crosspet-cursor-bridge.py）。只用临时目录，不打开桌宠，不碰 ~/.cursor。
+"""Cursor 桥（integrations/cursor/deskpet-lite-cursor-bridge.py）。只用临时目录，不打开桌宠，不碰 ~/.cursor。
 
     python3 tests/cursor_bridge_test.py
 """
@@ -12,7 +12,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-BRIDGE = Path(__file__).resolve().parent.parent / "integrations" / "cursor" / "crosspet-cursor-bridge.py"
+BRIDGE = Path(__file__).resolve().parent.parent / "integrations" / "cursor" / "deskpet-lite-cursor-bridge.py"
 
 
 class CursorBridgeTest(unittest.TestCase):
@@ -20,7 +20,7 @@ class CursorBridgeTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         root = Path(self.temp.name)
         self.state = root / "state"
-        self.env = dict(os.environ, CROSSPET_STATE_DIR=str(self.state), CROSSPET_DATA_DIR=str(root / "data"))
+        self.env = dict(os.environ, DESKPET_LITE_STATE_DIR=str(self.state), DESKPET_LITE_DATA_DIR=str(root / "data"))
 
     def tearDown(self):
         self.temp.cleanup()
@@ -46,7 +46,7 @@ class CursorBridgeTest(unittest.TestCase):
     # ---- 按 Cursor 里选的模型换角色（事件里每条都带 model / model_id）----
     def install(self, *ids):
         for cid in ids:
-            d = Path(self.env["CROSSPET_DATA_DIR"]) / "characters" / cid
+            d = Path(self.env["DESKPET_LITE_DATA_DIR"]) / "characters" / cid
             d.mkdir(parents=True, exist_ok=True)
             (d / "character.json").write_text("{}", encoding="utf-8")
             (d / "idle.webp").write_bytes(b"x")
@@ -84,7 +84,7 @@ class CursorBridgeTest(unittest.TestCase):
         self.assertEqual(self.read("grok-state.json")["pose"], "listening")
 
     def test_model_rule_matches_hook(self):
-        """桥里那份按模型选角色的规则和 crosspet-hook.py 的必须一样（两边各自是独立脚本，没法互相 import）"""
+        """桥里那份按模型选角色的规则和 deskpet-lite-hook.py 的必须一样（两边各自是独立脚本，没法互相 import）"""
         import ast
         def load(path):
             tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -92,7 +92,7 @@ class CursorBridgeTest(unittest.TestCase):
             scope = {}
             exec(compile(ast.Module([node], []), str(path), "exec"), scope)
             return scope["character_for_model"]
-        bridge, hook = load(BRIDGE), load(BRIDGE.parent.parent / "crosspet-hook.py")
+        bridge, hook = load(BRIDGE), load(BRIDGE.parent.parent / "deskpet-lite-hook.py")
         for model in ("claude-opus-4-7", "claude-4.5-sonnet-thinking", "gpt-5-codex", "o3", "gemini-2.5-pro", "grok-code-fast-1",
                       "deepseek-v3.1", "glm-4.6", "qwen3-coder", "kimi-k2", "doubao-seed-1-6-250615", "composer-1", "auto", "cursor-small", ""):
             self.assertEqual(bridge(model), hook(model), model)
@@ -134,7 +134,7 @@ class CursorBridgeTest(unittest.TestCase):
         self.fire([], "afterAgentThought", conv="A", gen="G2", model="gpt-5")
         self.assertEqual((len(cards("claude")), len(cards("gpt"))), (0, 2))
 
-    # ---- 多桌宠：按客户端分（和 crosspet-hook.py 一样，会话带 client，另写一份 <角色>@cursor-state.json）----
+    # ---- 多桌宠：按客户端分（和 deskpet-lite-hook.py 一样，会话带 client，另写一份 <角色>@cursor-state.json）----
     def test_sessions_and_client_state_carry_cursor(self):
         self.install("claude")
         self.fire([], "afterAgentThought", conv="A", model="claude-opus-4-7")
@@ -206,7 +206,7 @@ class CursorBridgeTest(unittest.TestCase):
         self.assertEqual(self.read("grok-sessions.json"), {})
 
     def test_cards_from_other_apps_are_kept(self):
-        # 别的宿主里用 Grok 模型时，crosspet-hook.py 也往 grok-sessions.json 里写自己的会话
+        # 别的宿主里用 Grok 模型时，deskpet-lite-hook.py 也往 grok-sessions.json 里写自己的会话
         self.state.mkdir(parents=True)
         other = {"pose": "reading", "event": "PreToolUse", "ts": time.time()}
         (self.state / "grok-sessions.json").write_text(json.dumps({"workbuddy-1": other}), encoding="utf-8")
@@ -261,10 +261,10 @@ class CursorBridgeTest(unittest.TestCase):
         self.assertEqual(self.read("cursor-host.json")["character"], "grok")
 
     def test_default_character_keeps_codex_cards_during_concurrent_writes(self):
-        data = Path(self.env["CROSSPET_DATA_DIR"])
+        data = Path(self.env["DESKPET_LITE_DATA_DIR"])
         data.mkdir(parents=True)
         (data / "ai-autostart-off").write_text("test", encoding="utf-8")
-        hook = BRIDGE.parent.parent / "crosspet-hook.py"
+        hook = BRIDGE.parent.parent / "deskpet-lite-hook.py"
         def write(source):
             payload = ({"hook_event_name": "postToolUse", "conversation_id": "cursor-test", "generation_id": "G1", "tool_name": "Read"}
                        if source == "cursor" else {"hook_event_name": "PreToolUse", "session_id": "codex-test", "turn_id": "T1", "tool_name": "read_file"})

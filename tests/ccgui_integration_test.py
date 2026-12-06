@@ -51,13 +51,13 @@ class CcguiIntegrationTests(unittest.TestCase):
         self.assertEqual(data['custom'], 42)
         self.assertTrue(integrate.has_ccgui())
         self.assertIn('ccgui', integrate.installed())
-        plugin = self.home / 'plugins/crosspet'
+        plugin = self.home / 'plugins/deskpet-lite'
         manifest = json.loads((plugin / 'manifest.json').read_text(encoding='utf-8'))
         self.assertIn('runtime.events.read', manifest['permissions'])
         source = (plugin / 'main.js').read_text(encoding='utf-8')
         self.assertNotIn('const CONFIG = null', source)
-        self.assertTrue((self.support / 'crosspet-hook.py').exists())
-        self.assertTrue(list(self.home.glob('plugins.json.bak-crosspet-*')))
+        self.assertTrue((self.support / 'deskpet-lite-hook.py').exists())
+        self.assertTrue(list(self.home.glob('plugins.json.bak-deskpet-lite-*')))
         integrate.ccgui(False)
         self.assertFalse(integrate.has_ccgui())
         data = json.loads(self.registry.read_text())
@@ -90,7 +90,7 @@ class CcguiIntegrationTests(unittest.TestCase):
         integrate.ccgui(True)
         for field in ('enabled', 'quarantined'):
             data = json.loads(self.registry.read_text())
-            data['plugins']['crosspet'][field] = field != 'enabled'
+            data['plugins']['deskpet-lite'][field] = field != 'enabled'
             self.registry.write_text(json.dumps(data))
             self.assertFalse(integrate.has_ccgui())
             integrate.ccgui(True)
@@ -110,15 +110,15 @@ class CcguiIntegrationTests(unittest.TestCase):
             (folder / 'character.json').write_text('{}')
             (folder / 'idle.webp').write_bytes(b'test')
         env = {k: v for k, v in os.environ.items() if k not in ('GROK_HOOK_EVENT', 'CLAUDE_CODE_ENTRYPOINT')}
-        env.update(CROSSPET_DATA_DIR=str(self.support), CROSSPET_STATE_DIR=str(self.state),
-                   CROSSPET_CCGUI_TOKEN=json.loads((self.support / 'ccgui-bridge.json').read_text())['token'])
+        env.update(DESKPET_LITE_DATA_DIR=str(self.support), DESKPET_LITE_STATE_DIR=str(self.state),
+                   DESKPET_LITE_CCGUI_TOKEN=json.loads((self.support / 'ccgui-bridge.json').read_text())['token'])
         base = {'session_id': 'ccgui:codex:s1', 'turn_id': 't1', 'model': 'codex'}
         def fire(name, **extra):
             payload = dict(base, hook_event_name=name, **extra)
             if name == 'SessionEnd':
                 payload.pop('turn_id')
             encoded = base64.b64encode(json.dumps(payload).encode('utf-8')).decode('ascii')
-            p = subprocess.run([sys.executable, str(REPO / 'integrations/crosspet-hook.py'), 'ccgui', '--event-base64', encoded],
+            p = subprocess.run([sys.executable, str(REPO / 'integrations/deskpet-lite-hook.py'), 'ccgui', '--event-base64', encoded],
                                capture_output=True, env=env, timeout=10)
             self.assertEqual(p.returncode, 0, p.stderr.decode('utf-8', 'replace'))
         fire('UserPromptSubmit')
@@ -161,12 +161,12 @@ class CcguiIntegrationTests(unittest.TestCase):
                     marker.unlink(missing_ok=True)
                 else:
                     marker.write_text(saved)
-                env = {k: v for k, v in os.environ.items() if k != 'CROSSPET_CCGUI_TOKEN'}
+                env = {k: v for k, v in os.environ.items() if k != 'DESKPET_LITE_CCGUI_TOKEN'}
                 state = self.state / str(i)
-                env.update(CROSSPET_DATA_DIR=str(self.support), CROSSPET_STATE_DIR=str(state))
+                env.update(DESKPET_LITE_DATA_DIR=str(self.support), DESKPET_LITE_STATE_DIR=str(state))
                 if supplied is not None:
-                    env['CROSSPET_CCGUI_TOKEN'] = supplied
-                result = subprocess.run([sys.executable, str(REPO / 'integrations/crosspet-hook.py'), 'ccgui'],
+                    env['DESKPET_LITE_CCGUI_TOKEN'] = supplied
+                result = subprocess.run([sys.executable, str(REPO / 'integrations/deskpet-lite-hook.py'), 'ccgui'],
                                         input=payload, capture_output=True, env=env, timeout=10)
                 self.assertEqual((result.returncode, result.stderr), (0, b''))
                 self.assertFalse(list(state.glob('*.json')))
@@ -197,7 +197,7 @@ hooks.onTurnStarted(e);
 hooks.onRuntimeEvent({ ...e, kind: 'command-started', command: 'SECRET' });
 hooks.afterTurn({ ...e, status: 'completed' });
 '''
-            plugin = self.home / 'plugins/crosspet/main.js'
+            plugin = self.home / 'plugins/deskpet-lite/main.js'
             p = subprocess.run([shutil.which('node'), '--input-type=module', '-e', script, str(plugin)],
                                capture_output=True, encoding='utf-8', timeout=10)
             self.assertEqual(p.returncode, 0, p.stderr)

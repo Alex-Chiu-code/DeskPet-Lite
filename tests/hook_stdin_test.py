@@ -11,7 +11,7 @@ import time
 import unittest
 from pathlib import Path
 
-HOOK = Path(__file__).resolve().parent.parent / "integrations" / "crosspet-hook.py"
+HOOK = Path(__file__).resolve().parent.parent / "integrations" / "deskpet-lite-hook.py"
 EVENT = {"hook_event_name": "PostToolUse", "session_id": "stdin-test", "tool_name": "Bash", "cwd": "/tmp"}
 
 
@@ -19,7 +19,7 @@ class HookStdinTest(unittest.TestCase):
     def setUp(self):
         self.state = tempfile.TemporaryDirectory()
         # 只发 PostToolUse：它不在 LAUNCH_EVENTS 里，钩子不会去打开真的桌宠
-        self.env = dict(os.environ, CROSSPET_STATE_DIR=self.state.name, CROSSPET_DATA_DIR=self.state.name)
+        self.env = dict(os.environ, DESKPET_LITE_STATE_DIR=self.state.name, DESKPET_LITE_DATA_DIR=self.state.name)
 
     def tearDown(self):
         self.state.cleanup()

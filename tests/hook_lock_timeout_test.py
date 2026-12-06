@@ -11,7 +11,7 @@ import tempfile
 import time
 import unittest
 
-HOOK = Path(__file__).resolve().parent.parent / "integrations" / "crosspet-hook.py"
+HOOK = Path(__file__).resolve().parent.parent / "integrations" / "deskpet-lite-hook.py"
 
 
 def hold(f):
@@ -42,7 +42,7 @@ class HookLockTimeoutTest(unittest.TestCase):
                 data = Path(directory)
                 path = data / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
-                env = dict(os.environ, CROSSPET_DATA_DIR=directory, CROSSPET_STATE_DIR=directory)
+                env = dict(os.environ, DESKPET_LITE_DATA_DIR=directory, DESKPET_LITE_STATE_DIR=directory)
                 event = {"hook_event_name": "PreToolUse", "session_id": "lock-test",
                          "tool_name": "Read", "model": "claude"}
                 with path.open("w+b") as lock:

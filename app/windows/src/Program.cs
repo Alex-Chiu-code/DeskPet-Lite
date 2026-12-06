@@ -30,13 +30,13 @@ namespace CrossPet
             var missing = InstallCheck.Missing(Store.Install);
             if (missing.Count == 0) return true;
             Store.Log("安装不完整，缺少：" + string.Join("、", missing));
-            var pkg = InstallCheck.RepairPackage(Path.Combine(Path.GetTempPath(), "CrossPet-update"));
-            var what = $"CrossPet 的安装不完整（缺少 {string.Join("、", missing)}），多半是上次更新没装完。";
+            var pkg = InstallCheck.RepairPackage(Path.Combine(Path.GetTempPath(), "DeskPet-Lite-update"));
+            var what = $"DeskPet-Lite 的安装不完整（缺少 {string.Join("、", missing)}），多半是上次更新没装完。";
             if (pkg != null)
             {
                 var ver = Path.GetFileName(Path.GetDirectoryName(pkg));
                 if (MessageBox.Show($"{what}\n\n找到了已经下载好的安装包（{ver}），要现在用它修复吗？设置、角色和 AI 接入都会保留。",
-                        "CrossPet", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+                        "DeskPet-Lite", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
                 {
                     Store.Log("用下载好的安装包修复：" + pkg);
                     Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -File \"{Path.Combine(pkg, "install.ps1")}\"") { UseShellExecute = false });
@@ -44,7 +44,7 @@ namespace CrossPet
                 return false;
             }
             if (MessageBox.Show($"{what}\n\n请重新下载安装（设置、角色和 AI 接入都会保留）。要现在打开下载页吗？",
-                    "CrossPet", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+                    "DeskPet-Lite", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
                 Process.Start(new ProcessStartInfo("https://github.com/Alex-Chiu-code/DeskPet-Lite/releases/latest") { UseShellExecute = true });
             return false;
         }
@@ -62,17 +62,17 @@ namespace CrossPet
             // 和 install.ps1 一样用 %LOCALAPPDATA%（两边拿法不同，个别电脑上可能对不上）
             var local = Environment.GetEnvironmentVariable("LOCALAPPDATA");
             if (string.IsNullOrEmpty(local)) local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            var destination = Path.Combine(local, "Programs", "CrossPet");
+            var destination = Path.Combine(local, "Programs", "DeskPet-Lite");
             switch (InstallCheck.Locate(Store.Install, destination))
             {
                 case InstallCheck.Place.InsideZip:
-                    MessageBox.Show("CrossPet 还在压缩包里，没法直接运行。\n\n请先把压缩包整个解压（右键 →「全部解压缩」），再双击解压出来的 CrossPet.exe。",
-                        "CrossPet", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show("DeskPet-Lite 还在压缩包里，没法直接运行。\n\n请先把压缩包整个解压（右键 →「全部解压缩」），再双击解压出来的 DeskPet-Lite.exe。",
+                        "DeskPet-Lite", MessageBoxButton.OK, MessageBoxImage.Information);
                     return false;
                 case InstallCheck.Place.Package:
-                    if (MessageBox.Show($"要把 CrossPet 安装到这台电脑吗？\n\n会装到 {destination}，在开始菜单建快捷方式，装好后自动打开，不需要管理员权限。" +
+                    if (MessageBox.Show($"要把 DeskPet-Lite 安装到这台电脑吗？\n\n会装到 {destination}，在开始菜单建快捷方式，装好后自动打开，不需要管理员权限。" +
                             "已经装过的话就是更新，设置、角色和 AI 接入都保留。\n\n安装要十几秒，装好后桌宠会自己出现。",
-                            "安装 CrossPet", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
+                            "安装 DeskPet-Lite", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
                     {
                         Store.Log("从安装包安装：" + Store.Install);
                         Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{Path.Combine(Store.Install, "install.ps1")}\" -Update")
@@ -91,8 +91,8 @@ namespace CrossPet
             if (!RenderRecovery.WaitForParent(args)) return;
             if (SelfInstall && args.Length == 0 && !FromInstallDir()) return;   // 放在「只开一个」前面：已装的旧版开着时，双击新版的安装包也要能装
             // 只开一个：再次打开时让已经在跑的那个回到右下角
-            using (var mutex = new Mutex(true, @"Local\CrossPet-" + Environment.UserName, out var first))
-            using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\CrossPet-Show-" + Environment.UserName))
+            using (var mutex = new Mutex(true, @"Local\DeskPet-Lite-" + Environment.UserName, out var first))
+            using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\DeskPet-Lite-Show-" + Environment.UserName))
             {
                 if (!first) { show.Set(); return; }
 
@@ -119,8 +119,8 @@ namespace CrossPet
                 catch { version = null; }
                 if (string.IsNullOrEmpty(version))
                 {
-                    if (MessageBox.Show("CrossPet 需要系统组件「Microsoft Edge WebView2 运行时」（Windows 11 自带）。\n\n要现在打开微软官网下载吗？",
-                        "CrossPet", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+                    if (MessageBox.Show("DeskPet-Lite 需要系统组件「Microsoft Edge WebView2 运行时」（Windows 11 自带）。\n\n要现在打开微软官网下载吗？",
+                        "DeskPet-Lite", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
                         Process.Start(new ProcessStartInfo(WebView2Download) { UseShellExecute = true });
                     return;
                 }
@@ -144,7 +144,7 @@ namespace CrossPet
                     catch (Exception e)
                     {
                         Store.Log("启动失败: " + e);
-                        MessageBox.Show("CrossPet 启动失败：\n" + e.Message, "CrossPet");
+                        MessageBox.Show("DeskPet-Lite 启动失败：\n" + e.Message, "DeskPet-Lite");
                         app.Shutdown();
                     }
                 };

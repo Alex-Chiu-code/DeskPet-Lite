@@ -1,5 +1,5 @@
 // 她的小本子：你和她的相处记录（轮数、时长、摸头、小成就……只记数字和日期，不记对话内容）。
-// 纯函数；只由主桌宠页面调用并存进 localStorage（crosspet-notebook），外壳另存一份 notebook.json。
+// 纯函数；只由主桌宠页面调用并存进 localStorage（deskpet-lite-notebook），外壳另存一份 notebook.json。
 // 设计：docs/superpowers/specs/2026-11-08-notebook-design.md
 ;(function (root) {
   const Friendship = root.Friendship || (typeof require === 'function' ? require('./friendship.js') : null)

@@ -246,7 +246,7 @@ async function onceOnlyRound(e) {
     news: e.run(`$('newsText').textContent`), says: e.says().map(x => x.line).join('|'), egg: e.run('playEgg(true)'),
   }
 }
-const friendStore = e => { const s = e.run(`localStorage.getItem('crosspet-friendship')`); return s ? JSON.parse(s) : {} }
+const friendStore = e => { const s = e.run(`localStorage.getItem('deskpet-lite-friendship')`); return s ? JSON.parse(s) : {} }
 const friendRows = e => e.msgs().filter(m => 'friendship' in m).map(m => m.friendship).slice(-1)[0]
 const multiCases = [
   ['companion_does_no_once_only', async e => {
@@ -255,7 +255,7 @@ const multiCases = [
     m.characters.deepseek = { name: 'DeepSeek', greeting: 'DS hello', poses: frames('deepseek', POSES) }
     // 对照：主桌宠页面同样一轮，这些事都会做（测试本身能看出来）
     const main = await onceOnlyRound(await rolePage('main', m))
-    for (const k of ['crosspet-greeted', 'crosspet-peak-applied', 'crosspet-quota-memory'])
+    for (const k of ['deskpet-lite-greeted', 'deskpet-lite-peak-applied', 'deskpet-lite-quota-memory'])
       assert(main.writes.includes(k), `control: main did not write ${k}: ${JSON.stringify(main.writes)}`)
     assert(main.fetches > 0 && main.wear > 0 && main.news && main.says.includes('有新版本') && main.says.includes('插件有新版本') && main.egg === true,
       `control: ${JSON.stringify(main)}`)
@@ -359,7 +359,7 @@ const multiCases = [
     await e.advance(10 * 60000)
     assert(friendStore(e)['gpt+grok'].points === 1, `counted while hidden: ${JSON.stringify(friendStore(e))}`)
     // 坏掉的存储：当成空的，照样记
-    e.run(`localStorage.setItem('crosspet-friendship', '{oops')`)
+    e.run(`localStorage.setItem('deskpet-lite-friendship', '{oops')`)
     e.run(`pageHidden = false`)
     await e.advance(10 * 60000)
     assert(friendStore(e)['gpt+grok']?.points === 1, `corrupt store: ${JSON.stringify(friendStore(e))}`)
@@ -396,7 +396,7 @@ const multiCases = [
   }],
   ['friend_level_up', async e => {
     // 已经攒到好朋友（4 颗心 = 105 分）、还没演过：集合后两只都闲着，下一分钟演升级，记下演过；不再重复演
-    e.run(`localStorage.setItem('crosspet-friendship', JSON.stringify({ 'claude+gpt': { points: 105, day: '2026-01-01', today: 0, lastCowork: 0 } }))`)
+    e.run(`localStorage.setItem('deskpet-lite-friendship', JSON.stringify({ 'claude+gpt': { points: 105, day: '2026-01-01', today: 0, lastCowork: 0 } }))`)
     e.run(`pageHidden = false; Math.random = () => 0.9`)
     e.run(`globalThis.__said = []; { const o = say; say = l => { if (l) __said.push(l); return o(l) } }`)
     e.run(`gather()`)
@@ -489,7 +489,7 @@ const multiCases = [
   }],
   ['friendship_rows_sent_after_init', async e => {
     // 重启后开关关着：主桌宠页面 init 完把存着的友谊交一次给外壳（设置页显示灰的列表）；额外那只不发
-    const seeded = page => page.run(`localStorage.setItem('crosspet-friendship', JSON.stringify(Friendship.award({}, 'claude', 'gpt', 'cofinish', Date.now())))`)
+    const seeded = page => page.run(`localStorage.setItem('deskpet-lite-friendship', JSON.stringify(Friendship.award({}, 'claude', 'gpt', 'cofinish', Date.now())))`)
     const f = makePage()
     seeded(f)
     f.run(`init(${JSON.stringify(manifest())})`)
@@ -526,13 +526,13 @@ const multiCases = [
     assert(backups.length === 1 && backups[0].friendshipStore['claude+gpt'].points === 107, `backup: ${JSON.stringify(backups)}`)
     // 网页这边比备份新（或备份没有）：回写一次让备份跟上；没有备份、网页也是空的：不发
     const g = makePage()
-    g.run(`localStorage.setItem('crosspet-friendship', ${JSON.stringify(JSON.stringify({ 'claude+gpt': rec(50) }))})`)
+    g.run(`localStorage.setItem('deskpet-lite-friendship', ${JSON.stringify(JSON.stringify({ 'claude+gpt': rec(50) }))})`)
     g.run(`restoreFriendship(${JSON.stringify({ 'claude+gpt': rec(20) })})`)
     const up = g.msgs().filter(m => 'friendshipStore' in m)
     assert(up.length === 1 && up[0].friendshipStore['claude+gpt'].points === 50 && friendStore(g)['claude+gpt'].points === 50, `stale backup: ${JSON.stringify(up)}`)
     const h = makePage()
     h.run('restoreFriendship(null)')
-    assert(!h.msgs().some(m => 'friendshipStore' in m) && !h.run(`localStorage.getItem('crosspet-friendship')`), 'empty restore wrote something')
+    assert(!h.msgs().some(m => 'friendshipStore' in m) && !h.run(`localStorage.getItem('deskpet-lite-friendship')`), 'empty restore wrote something')
   }],
   ['companion_first_character_gets_entrance', async e => {
     // 额外那只的角色正好是清单里排第一的（claude）：init 不能先悄悄换上她，让外壳的 setCharacter 成了空操作、没有噗和招呼
@@ -682,7 +682,7 @@ const multiCases = [
     await multiOn(e, 'claude')
     e.run(`setMultiPets({ on: true, rest: 'open', mainPet: '' }); setSessions('gpt', csess(['s1','writing','cursor']))`)
     await e.advance(100)
-    assert(JSON.parse(e.run(`localStorage.getItem('crosspet-client-characters')`)).cursor === 'gpt', 'cursor → gpt not remembered')
+    assert(JSON.parse(e.run(`localStorage.getItem('deskpet-lite-client-characters')`)).cursor === 'gpt', 'cursor → gpt not remembered')
     e.run(`setSessions('gpt', '{}'); setRunning(['claude@cursor', 'gpt@cursor'])`)
     await e.advance(100)
     const list = lastCompanions(e)
@@ -702,7 +702,7 @@ const multiCases = [
     e.run(`notePat('claude'); handleClick('pat')`)
     await e.advance(60000)
     assert(multiMsgs(e).length === 0, `multi-pet messages while off: ${JSON.stringify(multiMsgs(e))}`)
-    assert(!e.run(`localStorage.getItem('crosspet-friendship')`), 'friendship recorded with a single pet')
+    assert(!e.run(`localStorage.getItem('deskpet-lite-friendship')`), 'friendship recorded with a single pet')
   }],
   ['main_emits_companion_for_codex', async e => {
     await multiOn(e, 'claude')
@@ -822,7 +822,7 @@ const multiCases = [
     assert(e.run(`callCompanion('gpt')`) === false, 'called the main pet')
     assert(e.run(`callCompanion('egg-gpt')`) === false, 'called an egg')
     await e.advance(11 * 60 * 1000)
-    const store = JSON.parse(e.run(`localStorage.getItem('crosspet-friendship')`) || '{}')
+    const store = JSON.parse(e.run(`localStorage.getItem('deskpet-lite-friendship')`) || '{}')
     assert(store['claude+gpt']?.points > 0, `no friendship while called out: ${JSON.stringify(store)}`)
     // 让她先回去：走掉、不再算集合
     e.run(`sendHome('claude@gather')`)
@@ -830,16 +830,16 @@ const multiCases = [
     assert(lastCompanions(e).length === 0 && lastGathering(e) === false, `still here: ${JSON.stringify(multiMsgs(e).slice(-2))}`)
   }],
   ['called_companions_come_back_after_restart', async e => {
-    // 叫出来 / 集合来的记在 crosspet-gathered：重启（新页面、同一份存储）后一只接一只再叫回来；送走的不回来
+    // 叫出来 / 集合来的记在 deskpet-lite-gathered：重启（新页面、同一份存储）后一只接一只再叫回来；送走的不回来
     e.run(`setRole('main')`)
     e.run(`callCompanion('claude'); callCompanion('grok')`)
     await e.advance(2000)
     e.run(`sendHome('grok@gather')`)
     await e.advance(2000)
-    const saved = e.run(`localStorage.getItem('crosspet-gathered')`)
+    const saved = e.run(`localStorage.getItem('deskpet-lite-gathered')`)
     assert(saved === '["claude"]', `saved: ${saved}`)
     const f = makePage()
-    f.run(`localStorage.setItem('crosspet-gathered', ${JSON.stringify(saved)})`)
+    f.run(`localStorage.setItem('deskpet-lite-gathered', ${JSON.stringify(saved)})`)
     f.run(`init(${JSON.stringify(manifest())}); setCharacter('gpt', true)`)
     await f.advance(4000)
     const list = lastCompanions(f)
@@ -849,7 +849,7 @@ const multiCases = [
     assert(lastCompanions(f).length === 1, `re-init called again: ${JSON.stringify(lastCompanions(f))}`)
     f.run('dismiss()')
     await f.advance(3000)
-    assert(f.run(`localStorage.getItem('crosspet-gathered')`) === '[]', 'dismiss did not clear the saved list')
+    assert(f.run(`localStorage.getItem('deskpet-lite-gathered')`) === '[]', 'dismiss did not clear the saved list')
   }],
   ['gather_prepares_before_arriving', async e => {
     // Windows 外壳说能预开（setShellPrepares）：集合先交要来的角色让外壳在屏幕外开好，备好了才一只只登场；

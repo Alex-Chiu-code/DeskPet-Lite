@@ -179,7 +179,7 @@
       msg_type: 'interactive',
       card: {
         header: { template: kind === 'gone' || kind === 'update' ? 'red' : kind === 'idea' ? 'green' : 'orange',
-          title: pt(`CrossPet 反馈 · ${k.label}${opt ? ' · ' + opt.label : ''}`) },
+          title: pt(`DeskPet-Lite 反馈 · ${k.label}${opt ? ' · ' + opt.label : ''}`) },
         elements: [...head, ...ids.map(id => ({ tag: 'note', elements: [pt(`${title(id)}：\n${render(id, facts.sections[id], kind, target, n, facts.sections)}`)] }))],
       },
     })

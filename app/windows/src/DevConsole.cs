@@ -30,7 +30,7 @@ namespace CrossPet
         {
             this.pet = pet;
             web = new WebView2();
-            window = new Window { Title = "CrossPet 开发者控制台", Width = 1060, Height = 760, Content = web, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            window = new Window { Title = "DeskPet-Lite 开发者控制台", Width = 1060, Height = 760, Content = web, WindowStartupLocation = WindowStartupLocation.CenterScreen };
             window.Closed += (_, __) => Closed?.Invoke();
             window.Loaded += async (_, __) =>
             {
@@ -95,7 +95,7 @@ namespace CrossPet
         public event Action Closed;
 
         /// <summary>page：设置页 settings.html，或者换角色窗口 characters.html（同一套状态和命令，只是单独一个大窗口）</summary>
-        public SettingsWindow(Pet pet, CoreWebView2Environment env, string page = "settings.html", string title = "CrossPet 设置", double width = 560, double height = 780)
+        public SettingsWindow(Pet pet, CoreWebView2Environment env, string page = "settings.html", string title = "DeskPet-Lite 设置", double width = 560, double height = 780)
         {
             this.pet = pet;
             web = new WebView2();
@@ -149,7 +149,7 @@ namespace CrossPet
         public FeedbackWindow(Pet pet, CoreWebView2Environment env)
         {
             web = new WebView2();
-            window = new Window { Title = "CrossPet 反馈问题", Width = 560, Height = WindowSize.FitHeight(700), Content = web, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            window = new Window { Title = "DeskPet-Lite 反馈问题", Width = 560, Height = WindowSize.FitHeight(700), Content = web, WindowStartupLocation = WindowStartupLocation.CenterScreen };
             window.Closed += (_, __) => Closed?.Invoke();
             window.Loaded += async (_, __) =>
             {

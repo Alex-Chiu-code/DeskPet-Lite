@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh"><head><meta charset="utf-8">
-<title>CrossPet 开发者控制台</title>
+<title>DeskPet-Lite 开发者控制台</title>
 <style>
 :root { --bg: #f6f3ee; --panel: #fff; --ink: #3b2a22; --muted: #8a7a70; --line: #e7dfd5; --accent: #c8792f;
   --ok: #2f9e5b; --bad: #d64545; --warn: #e0a100; }
@@ -77,7 +77,7 @@ textarea { min-height: 300px; font: 12px/1.5 ui-monospace, Menlo, monospace; }
 <main>
   <header>
     <div class="row">
-      <b style="font-size:15px">CrossPet 开发者控制台</b><span class="pill" id="ver"></span>
+      <b style="font-size:15px">DeskPet-Lite 开发者控制台</b><span class="pill" id="ver"></span>
       <span style="flex:1"></span>
       <button id="pause" title="测试时先不把真实 AI 的状态交给桌宠（事件仍会记在「实时事件」里）；点了测试动作会自动暂停">▶ 真实 AI 事件照常</button>
       <button id="release" title="松开保持，桌宠回到正常运行">↩︎ 让桌宠恢复正常</button>
@@ -106,7 +106,7 @@ textarea { min-height: 300px; font: 12px/1.5 ui-monospace, Menlo, monospace; }
   </section>
 
   <section id="events">
-    <p class="hint">真实 AI 写给桌宠的状态（/tmp/crosspet/）。暂停时这里照常记录，但不会交给桌宠。用来排查「AI 在干活、桌宠却没反应」。</p>
+    <p class="hint">真实 AI 写给桌宠的状态（/tmp/deskpet-lite/）。暂停时这里照常记录，但不会交给桌宠。用来排查「AI 在干活、桌宠却没反应」。</p>
     <table><thead><tr><th style="width:70px">时间</th><th style="width:80px">角色</th><th style="width:50px">类型</th><th>内容</th><th style="width:60px"></th></tr></thead><tbody id="log"></tbody></table>
   </section>
 
@@ -182,8 +182,8 @@ const lineOf = (c, p) => ((c.lines || {})[lineKey(p)] || [])[0] || ''
 
 // ---- 标记（存在本机）----
 let marks = {}
-try { marks = JSON.parse(localStorage.getItem('crosspet-dev-marks')) || {} } catch {}
-const saveMarks = () => { try { localStorage.setItem('crosspet-dev-marks', J(marks)) } catch {}; renderReport() }
+try { marks = JSON.parse(localStorage.getItem('deskpet-lite-dev-marks')) || {} } catch {}
+const saveMarks = () => { try { localStorage.setItem('deskpet-lite-dev-marks', J(marks)) } catch {}; renderReport() }
 function markUI(key, el) {
   const m = marks[key] || {}
   const box = document.createElement('div')
@@ -424,7 +424,7 @@ function renderReport() {
   $('badCount').textContent = bad.length
   const now = new Date()
   $('report').value = [
-    `# CrossPet 开发者反馈`, ``, `- 版本：${appInfo.version || '?'}`, `- 时间：${now.toLocaleString('zh-CN')}`,
+    `# DeskPet-Lite 开发者反馈`, ``, `- 版本：${appInfo.version || '?'}`, `- 时间：${now.toLocaleString('zh-CN')}`,
     `- 统计：有问题 ${bad.length} · 正常 ${ok.length} · 还没看 ${keys.length - bad.length - ok.length}`, ``,
     `## 有问题`, ``, ...(bad.length ? bad.map(k => `- **${k.label}**（\`${k.key}\`）：${marks[k.key].note || '（没写原因）'}`) : ['（无）']), ``,
     `## 正常`, ``, ...(ok.length ? ok.map(k => `- ${k.label}${marks[k.key].note ? '：' + marks[k.key].note : ''}`) : ['（无）']), ``,

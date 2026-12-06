@@ -1,4 +1,4 @@
-// CrossPet 特效：每个状态身边的小动画（SVG + SMIL），surroundings(pose) 返回 SVG 片段
+// DeskPet-Lite 特效：每个状态身边的小动画（SVG + SMIL），surroundings(pose) 返回 SVG 片段
 // ART-BEGIN
            
                                                                                                       

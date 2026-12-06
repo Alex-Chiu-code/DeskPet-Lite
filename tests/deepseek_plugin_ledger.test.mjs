@@ -1,14 +1,14 @@
-// DeepSeek Harness 插件的事件记录（数据目录 events/deepseek.jsonl，格式同 crosspet-hook.py）：node --test tests/deepseek_plugin_ledger.test.mjs
+// DeepSeek Harness 插件的事件记录（数据目录 events/deepseek.jsonl，格式同 deskpet-lite-hook.py）：node --test tests/deepseek_plugin_ledger.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { apply } from '../integrations/deepseek/dsh-plugin-crosspet/lib/index.js'
+import { apply } from '../integrations/deepseek/dsh-plugin-deskpet-lite/lib/index.js'
 
 function harness() {
   globalThis.fetch = async () => ({ ok: true, json: async () => ({ is_available: false, balance_infos: [] }) })
-  const dataDir = mkdtempSync(join(tmpdir(), 'crosspet-dsh-ledger-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'deskpet-lite-dsh-ledger-'))
   const handlers = {}
   const ctx = { on(n, f) { (handlers[n] ||= []).push(f) }, inject() { throw new Error('none') }, effect() {}, logger: { warn() {} },
     credentials: { resolve: async () => ({ value: 'sk-test' }) } }

@@ -1,4 +1,4 @@
-"""钩子脚本写给桌宠的数据（crosspet-hook.py）。只用临时目录，不打开桌宠。
+"""钩子脚本写给桌宠的数据（deskpet-lite-hook.py）。只用临时目录，不打开桌宠。
 
     python3 tests/hook_dataflow_test.py
 """
@@ -11,7 +11,7 @@ import time
 import unittest
 from pathlib import Path
 
-HOOK = Path(__file__).resolve().parent.parent / "integrations" / "crosspet-hook.py"
+HOOK = Path(__file__).resolve().parent.parent / "integrations" / "deskpet-lite-hook.py"
 
 
 class HookDataflowTest(unittest.TestCase):
@@ -23,7 +23,7 @@ class HookDataflowTest(unittest.TestCase):
         self.state.mkdir()
         self.data.mkdir()
         (self.data / "ai-autostart-off").write_text("test", encoding="utf-8")
-        self.env = dict(os.environ, CROSSPET_STATE_DIR=str(self.state), CROSSPET_DATA_DIR=str(self.data),
+        self.env = dict(os.environ, DESKPET_LITE_STATE_DIR=str(self.state), DESKPET_LITE_DATA_DIR=str(self.data),
                         CODEX_HOME=str(root / "no-codex"))
         for name in ("ANTHROPIC_MODEL", "ANTHROPIC_BASE_URL"):
             self.env.pop(name, None)
@@ -58,7 +58,7 @@ class HookDataflowTest(unittest.TestCase):
         cursor = home / ".cursor"
         cursor.mkdir(parents=True)
         (cursor / "hooks.json").write_text(json.dumps({"hooks": {"postToolUse": [
-            {"command": "python crosspet-cursor-bridge.py gpt"}]}}), encoding="utf-8")
+            {"command": "python deskpet-lite-cursor-bridge.py gpt"}]}}), encoding="utf-8")
         self.env.update(HOME=str(home), USERPROFILE=str(home))
         self.run_hook({"hook_event_name": "PreToolUse", "conversation_id": "c1", "generation_id": "g1",
                        "cursor_version": "2.0.0", "tool_name": "Shell", "model": "gpt-5"})
