@@ -329,6 +329,7 @@ namespace CrossPet
         {
             if (closed) return;
             Toss.Stop(this);   // 還在滑的時候又被抓起來
+            _ = MeasureToss();   // 放手時可能丟出去：先量看得見的範圍（拖的時候就量好了）
             Undock();
             // 甩：拖動時橫向來回反轉方向（往回超過 18（按 100% 縮放算）算一次反轉），0.9 秒內兩次以上就算在甩
             var turn = 18 * Host.DpiScale;
@@ -599,6 +600,15 @@ namespace CrossPet
         void ITossBody.TossJs(string code) => Js(code);
         void ITossBody.TossStopped() => SaveOrigin(force: true);
         void ITossBody.TossDock(string side) { if (!closed && Pet.EdgeDockEnabled) SetDock(side); }
+        double[] tossInsets;
+        double[] ITossBody.TossInsets => tossInsets;
+        void ITossBody.TossMeasure() => _ = MeasureToss();
+        async Task MeasureToss()
+        {
+            if (!ready || closed) return;
+            var json = await Eval("tossBox()");
+            if (!closed) tossInsets = Pet.TossInsetsFrom(json, pageW, pageH) ?? tossInsets;
+        }
 
         /// <summary>窗口現在在哪（物理像素）；沒開好返回 null</summary>
         public CompanionPlace.Rect? Frame

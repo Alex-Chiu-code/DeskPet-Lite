@@ -44,11 +44,16 @@ namespace CrossPet
             public Screen(Rect bounds, Rect work) { Bounds = bounds; Work = work; }
         }
 
-        /// <summary>一隻在滑的：視窗左上角、大小、速度</summary>
+        /// <summary>一隻在滑的：視窗左上角、大小、速度。IL/IT/IR/IB：看得見的人物離視窗四邊多遠（佔視窗寬高的比例）；
+        /// 視窗周圍有一圈透明（留給氣泡、名牌），撞牆、互撞都照看得見的那塊算，不然離螢幕邊還有一段就彈回來</summary>
         public struct Mover
         {
-            public double X, Y, Vx, Vy, W, H;
+            public double X, Y, Vx, Vy, W, H, IL, IT, IR, IB;
             public double Speed => Math.Sqrt(Vx * Vx + Vy * Vy);
+            public double Left => X + W * IL;
+            public double Top => Y + H * IT;
+            public double Right => X + W * (1 - IR);
+            public double Bottom => Y + H * (1 - IB);
         }
 
         /// <summary>放手速度：samples 是拖曳中記下的 (秒, x, y)，只看 now 之前 SampleWindow 秒內的。
@@ -100,23 +105,23 @@ namespace CrossPet
         public static string Walls(ref Mover m, IList<Screen> screens, bool dockSides)
         {
             if (screens == null || screens.Count == 0) return null;
-            double cx = m.X + m.W / 2, cy = m.Y + m.H / 2;
+            double cx = (m.Left + m.Right) / 2, cy = (m.Top + m.Bottom) / 2;
             var s = Nearest(screens, cx, cy);
             var lim = s.Work;
             bool openL = Neighbor(screens, s, cx, cy, 0), openR = Neighbor(screens, s, cx, cy, 1),
                  openT = Neighbor(screens, s, cx, cy, 2), openB = Neighbor(screens, s, cx, cy, 3);
-            if (!openL && m.X < lim.L)
+            if (!openL && m.Left < lim.L)
             {
-                m.X = lim.L;
+                m.X += lim.L - m.Left;
                 if (m.Vx < 0) { if (dockSides) { m.Vx = m.Vy = 0; return "left"; } m.Vx = -m.Vx * WallBounce; }
             }
-            if (!openR && m.X + m.W > lim.R)
+            if (!openR && m.Right > lim.R)
             {
-                m.X = lim.R - m.W;
+                m.X -= m.Right - lim.R;
                 if (m.Vx > 0) { if (dockSides) { m.Vx = m.Vy = 0; return "right"; } m.Vx = -m.Vx * WallBounce; }
             }
-            if (!openT && m.Y < lim.T) { m.Y = lim.T; if (m.Vy < 0) m.Vy = -m.Vy * WallBounce; }
-            if (!openB && m.Y + m.H > lim.B) { m.Y = lim.B - m.H; if (m.Vy > 0) m.Vy = -m.Vy * WallBounce; }
+            if (!openT && m.Top < lim.T) { m.Y += lim.T - m.Top; if (m.Vy < 0) m.Vy = -m.Vy * WallBounce; }
+            if (!openB && m.Bottom > lim.B) { m.Y -= m.Bottom - lim.B; if (m.Vy > 0) m.Vy = -m.Vy * WallBounce; }
             return null;
         }
 
@@ -151,8 +156,8 @@ namespace CrossPet
             return false;
         }
 
-        /// <summary>碰撞範圍：視窗裡大約人物身體那一塊（名牌、額度、透明的邊不算）</summary>
-        public static Rect BodyBox(Mover m) => new Rect(m.X + m.W * 0.2, m.Y + m.H * 0.2, m.X + m.W * 0.8, m.Y + m.H * 0.83);
+        /// <summary>碰撞範圍：看得見的人物那一塊（透明的邊不算）</summary>
+        public static Rect BodyBox(Mover m) => new Rect(m.Left, m.Top, m.Right, m.Bottom);
 
         public static bool Overlap(Rect a, Rect b) => a.L < b.R && b.L < a.R && a.T < b.B && b.T < a.B;
 

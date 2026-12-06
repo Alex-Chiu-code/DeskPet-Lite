@@ -214,6 +214,8 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="toss"><span></span></label></div></div>
   <div class="item" id="tossFloorRow"><div class="label">地面材質<small>只影響摩擦力：冰面很滑、輕輕一推就滑很遠；地毯很澀，滑一下就停</small></div>
     <div class="ctl"><div class="seg" id="tossFloor"><button data-v="ice">冰面</button><button data-v="wood">木地板</button><button data-v="carpet">地毯</button></div></div></div>
+  <div class="item" id="tossSpinRow"><div class="label">飛出去時<small>東倒西歪：跟著速度翻滾，慢下來晃幾下再站穩；微微傾斜：只往前傾一下</small></div>
+    <div class="ctl"><div class="seg" id="tossSpin"><button data-v="tumble">東倒西歪</button><button data-v="lean">微微傾斜</button></div></div></div>
   <div class="item" id="tossEdgeRow"><div class="label">丟到左右邊時<small>螢幕頂和工作列那邊一律反彈；上面「貼邊」關著時也只會反彈</small></div>
     <div class="ctl"><div class="seg" id="tossEdge"><button data-v="bounce">反彈</button><button data-v="dock">貼邊</button></div></div></div>
   <div class="item hidden" data-only="hotkeys"><div class="label">隱藏 / 顯示的快捷鍵<small id="hotkeyNote">按一下藏起來，再按一下出來；也可以點菜單欄的爪印（Windows 雙擊托盤圖標）叫她出來</small></div>
@@ -276,7 +278,8 @@ function setState(s) {
   for (const b of $('lang').children) b.classList.toggle('on', b.dataset.v === (s.lang || 'zh-Hant'))
   for (const b of $('tossFloor').children) b.classList.toggle('on', b.dataset.v === (s.tossFloor || 'wood'))
   for (const b of $('tossEdge').children) b.classList.toggle('on', b.dataset.v === (s.tossEdge || 'bounce'))
-  for (const id of ['tossFloorRow', 'tossEdgeRow']) $(id).classList.toggle('hidden', s.toss === false)
+  for (const b of $('tossSpin').children) b.classList.toggle('on', b.dataset.v === (s.tossSpin || 'tumble'))
+  for (const id of ['tossFloorRow', 'tossSpinRow', 'tossEdgeRow']) $(id).classList.toggle('hidden', s.toss === false)
   for (const b of $('minisFrom').children) b.classList.toggle('on', b.dataset.v === (s.minisFrom === 'own' ? 'own' : 'all'))
   $('minisFromRow').classList.toggle('hidden', s.showMinis === false)
   for (const b of $('agyQuotaMode').children) b.classList.toggle('on', b.dataset.v === (s.agyQuotaMode === 'cg' ? 'cg' : 'week'))
@@ -459,9 +462,9 @@ for (const b of $('aura').children) b.onclick = () => post({ cmd: 'set', key: 'a
 for (const b of $('peakStyle').children) b.onclick = () => post({ cmd: 'set', key: 'peakStyle', value: b.dataset.v })
 // 丟出去（DeskPet-Lite）：材質、撞到左右邊；先在頁面上換好，外殼存起來。關掉丟出去時兩行一起收起
 document.querySelector('input[data-key=toss]').addEventListener('change', e => {
-  for (const id of ['tossFloorRow', 'tossEdgeRow']) $(id).classList.toggle('hidden', !e.target.checked)
+  for (const id of ['tossFloorRow', 'tossSpinRow', 'tossEdgeRow']) $(id).classList.toggle('hidden', !e.target.checked)
 })
-for (const id of ['tossFloor', 'tossEdge']) for (const b of $(id).children) b.onclick = () => {
+for (const id of ['tossFloor', 'tossSpin', 'tossEdge']) for (const b of $(id).children) b.onclick = () => {
   for (const x of $(id).children) x.classList.toggle('on', x === b)
   post({ cmd: 'set', key: id, value: b.dataset.v })
 }

@@ -2476,33 +2476,117 @@ function shaken() {
   }
   shakeEndTimer = setTimeout(react, 900)
 }
-// 丟出去（DeskPet-Lite）：外殼放手時（tossed）、被撞到時（bumped）各呼叫一次，停下時 tossEnd。
-// 位置由外殼每幀移動；這裡只管整個人往水平方向傾斜，再用滑行時間慢慢轉回正（一次 CSS 過渡，不用每幀呼叫）。
-// 閒著時才換表情（用力丟會暈、被撞會驚訝）；在幹活、等你回答、貼邊、彩蛋、道別、更新中只傾斜
+// 丟出去（DeskPet-Lite）：位置由外殼每幀移動（Toss.cs）；這裡管樣子。外殼在放手時呼叫 tossed、被撞到時 bumped、
+// 撞牆或撞人速度變了時 tossVel、停下時 tossEnd。vx 是水平速度（DIP/秒），sec 是照摩擦力還要滑多久。
+// 兩種樣子（設定「飛出去時」）：
+//   lean   微微傾斜：往水平方向傾斜，用滑行時間慢慢轉回正（一次 CSS 過渡）
+//   tumble 東倒西歪：跟著水平速度翻滾（和動畫版一樣，越快轉越快），慢下來後像不倒翁晃幾下站穩。
+//          只有在滑、在晃的時候跑 requestAnimationFrame，停下就不再算
+// 閒著時才換表情（用力丟會暈、被撞會驚訝）；在幹活、等你回答、貼邊、彩蛋、道別、更新中只動身體
+const TUMBLE = { spin: 0.34, minVx: 300, k: 100, c: 5 }   // 每 DIP/秒 轉幾度／秒；低於 minVx 不再翻滾；回正的彈簧和阻尼
 let tossTimer = null
+const tum = { on: false, vx: 0, sec: 0, at: 0, theta: 0, omega: 0, last: 0, raf: 0 }
+// 看得見的人物（去掉立繪的透明邊）在畫面上的範圍：照目前那張圖的不透明像素算，每張圖算一次記下來
+const artTrim = new Map()
+function trimOf(img) {
+  const key = img.currentSrc || img.src
+  if (artTrim.has(key)) return artTrim.get(key)
+  let box = [0, 0, 1, 1]
+  try {
+    const nw = img.naturalWidth, nh = img.naturalHeight, k = Math.min(1, 128 / Math.max(nw, nh))
+    const w = Math.max(1, Math.round(nw * k)), h = Math.max(1, Math.round(nh * k))
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h
+    const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h)
+    const d = g.getImageData(0, 0, w, h).data
+    let l = w, t = h, r = -1, b = -1
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 24) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y }
+    if (r >= 0) box = [l / w, t / h, (r + 1) / w, (b + 1) / h]
+  } catch {}
+  artTrim.set(key, box)
+  return box
+}
+function artRect() {   // 畫布座標
+  const s = shownRect()
+  if (!s) return null
+  const [l, t, r, b] = trimOf(active)
+  return { left: s.left + s.width * l, top: s.top + s.height * t, right: s.left + s.width * r, bottom: s.top + s.height * b }
+}
+// 外殼問：撞牆、互撞用的範圍 [左, 上, 右, 下]（畫布座標）= 看得見的人物，加上腳下的名牌、額度
+function tossBox() {
+  const a = artRect()
+  if (!a) return 'null'
+  for (const id of ['caption', 'quota']) {
+    const el = $(id)
+    if (!el || el.classList.contains('hidden')) continue
+    const cs = getComputedStyle(el)
+    if (cs.display === 'none' || cs.visibility === 'hidden') continue
+    const r = toCanvas(el.getBoundingClientRect())
+    if (r.width < 1 || r.height < 1) continue
+    a.left = Math.min(a.left, r.left); a.top = Math.min(a.top, r.top); a.right = Math.max(a.right, r.left + r.width); a.bottom = Math.max(a.bottom, r.top + r.height)
+  }
+  return JSON.stringify([a.left, a.top, a.right, a.bottom].map(v => Math.round(v * 10) / 10))
+}
+// 轉的中心：看得見的人物正中間（#figure 裡的百分比）
+function tossOrigin() {
+  const f = $('figure'), a = artRect(), fr = f.getBoundingClientRect()
+  if (!a || fr.width < 1) return '50% 60%'
+  const cx = ((a.left + a.right) / 2) * fit + fitX, cy = ((a.top + a.bottom) / 2) * fit + fitY
+  return `${((cx - fr.left) / fr.width * 100).toFixed(1)}% ${((cy - fr.top) / fr.height * 100).toFixed(1)}%`
+}
 function tossLean(deg, sec) {
   const f = $('figure')
   f.style.transition = 'none'
-  f.style.transformOrigin = '50% 83%'
+  f.style.transformOrigin = tossOrigin()
   f.style.transform = `rotate(${deg}deg)`
   void f.offsetWidth
   f.style.transition = `transform ${Math.max(0.2, sec)}s cubic-bezier(.2,.6,.4,1)`
   f.style.transform = 'rotate(0deg)'
 }
+function tumbleStart(vx, sec) {
+  const f = $('figure')
+  clearTimeout(tossTimer)
+  f.style.transition = 'none'
+  if (!tum.on) { f.style.transformOrigin = tossOrigin(); tum.theta = 0; tum.omega = 0 }
+  tum.vx = vx; tum.sec = sec; tum.at = performance.now()
+  if (!tum.on) { tum.on = true; tum.last = performance.now(); tum.raf = requestAnimationFrame(tumbleFrame) }
+}
+function tumbleFrame(now) {
+  const dt = Math.min(0.05, (now - tum.last) / 1000); tum.last = now
+  const left = tum.sec > 0 ? Math.max(0, 1 - (now - tum.at) / 1000 / tum.sec) : 0
+  const vx = tum.vx * left   // 摩擦力是固定減速：水平速度跟著線性變小
+  if (Math.abs(vx) > TUMBLE.minVx) {
+    tum.omega = TUMBLE.spin * vx
+    tum.theta += tum.omega * dt
+  } else {   // 慢下來：轉到最近的「站直」，像不倒翁晃幾下
+    tum.theta = ((tum.theta + 180) % 360 + 360) % 360 - 180
+    tum.omega += (-TUMBLE.k * tum.theta - TUMBLE.c * tum.omega) * dt
+    tum.theta += tum.omega * dt
+    if (!left && Math.abs(tum.theta) < 0.4 && Math.abs(tum.omega) < 6) {
+      tum.on = false; $('figure').style.transform = ''
+      return
+    }
+  }
+  $('figure').style.transform = `rotate(${tum.theta.toFixed(2)}deg)`
+  tum.raf = requestAnimationFrame(tumbleFrame)
+}
 function tossFree() {
   return !(egg || tucked || farewellLine !== null || updatingNow || devHeld() || sulking || multi) && !aiActivity()
 }
-function tossed(lean, sec, hard) {
-  tossLean(lean, sec)
+function tossed(lean, sec, hard, vx = 0, tumble = false) {
+  if (tumble) tumbleStart(vx, sec); else tossLean(lean, sec)
   lastActive = Date.now()
   if (hard && tossFree()) show('dizzy', true)
 }
-function bumped(lean, sec) {
-  tossLean(lean, sec)
+function bumped(lean, sec, vx = 0, tumble = false) {
+  if (tumble) tumbleStart(vx, sec); else tossLean(lean, sec)
   lastActive = Date.now()
   if (tossFree() && pose !== 'dizzy') show('surprised', true)
 }
+function tossVel(vx, sec) {
+  if (tum.on) { tum.vx = vx; tum.sec = sec; tum.at = performance.now() }
+}
 function tossEnd() {
+  if (tum.on) { tum.sec = 0; return }   // 東倒西歪：不馬上歸零，讓她晃完自己站穩
   const f = $('figure')
   clearTimeout(tossTimer)
   tossTimer = setTimeout(() => { f.style.transition = 'transform .25s ease-out'; f.style.transform = '' }, 50)

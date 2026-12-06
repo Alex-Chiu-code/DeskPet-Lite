@@ -19,6 +19,10 @@ namespace CrossPet
         void TossStopped();
         /// <summary>丟到左右邊、設定是貼邊：貼過去</summary>
         void TossDock(string side);
+        /// <summary>看得見的人物離視窗四邊多遠（左、上、右、下，佔視窗寬高的比例）；還沒量過是 null</summary>
+        double[] TossInsets { get; }
+        /// <summary>請網頁重新量一次看得見的範圍（非同步，量好存進 TossInsets）</summary>
+        void TossMeasure();
     }
 
     /// <summary>
@@ -32,6 +36,11 @@ namespace CrossPet
         public static bool Enabled => !(Store.Settings.TryGetValue("toss", out var v) && v is bool b && !b);
         public static string Floor => Store.Settings.TryGetValue("tossFloor", out var v) && v is string s && (s == "ice" || s == "carpet") ? s : "wood";
         public static string Edge => Store.Settings.TryGetValue("tossEdge", out var v) && v as string == "dock" ? "dock" : "bounce";
+        /// <summary>飛出去時的樣子：tumble 東倒西歪（跟著速度翻轉，慢下來晃幾下回正，預設）/ lean 微微傾斜</summary>
+        public static string Spin => Store.Settings.TryGetValue("tossSpin", out var v) && v as string == "lean" ? "lean" : "tumble";
+        static string TumbleJs => Spin == "tumble" ? "true" : "false";
+        // 還沒量過看得見的範圍時先用這個（一般立繪大約的透明邊）
+        static readonly double[] DefaultInsets = { 0.1, 0.15, 0.1, 0.02 };
         static bool DockSides => Edge == "dock" && Pet.EdgeDockEnabled;
 
         static readonly Stopwatch clock = Stopwatch.StartNew();
@@ -63,12 +72,13 @@ namespace CrossPet
             if (!Read(b, out var m)) return false;
             m.Vx = vx; m.Vy = vy;
             RefreshScreens();
+            foreach (var o in bodies) if (o != b && o.TossReady) o.TossMeasure();   // 等一下可能被撞到：先量好她們看得見的範圍
             moving[b] = m;
             foreach (var o in bodies)
                 if (o != b && o.TossReady && Read(o, out var om) && TossPhysics.Overlap(TossPhysics.BodyBox(m), TossPhysics.BodyBox(om))) overlapping.Add(Pair(b, o));
             var decel = TossPhysics.Friction(Floor) * dpi;
             var hard = speed / dpi >= TossPhysics.HardThrow;
-            b.TossJs($"tossed({Pet.Num(Math.Round(TossPhysics.Lean(vx, dpi), 2))}, {Pet.Num(Math.Round(TossPhysics.StopTime(speed, decel), 2))}, {(hard ? "true" : "false")})");
+            b.TossJs($"tossed({Pet.Num(Math.Round(TossPhysics.Lean(vx, dpi), 2))}, {Pet.Num(Math.Round(TossPhysics.StopTime(speed, decel), 2))}, {(hard ? "true" : "false")}, {Pet.Num(Math.Round(vx / dpi))}, {TumbleJs})");
             Start();
             return true;
         }
@@ -100,9 +110,18 @@ namespace CrossPet
             var h = b.TossHandle;
             if (h == IntPtr.Zero || !Native.GetWindowRect(h, out var r)) return false;
             m.X = r.Left; m.Y = r.Top; m.W = r.Right - r.Left; m.H = r.Bottom - r.Top;
+            var ins = b.TossInsets ?? DefaultInsets;
+            m.IL = ins[0]; m.IT = ins[1]; m.IR = ins[2]; m.IB = ins[3];
             return true;
         }
         static (ITossBody, ITossBody) Pair(ITossBody a, ITossBody b) => bodies.IndexOf(a) < bodies.IndexOf(b) ? (a, b) : (b, a);
+
+        /// <summary>速度變了（撞牆、撞人）：告訴網頁新的水平速度和還要滑多久，東倒西歪的轉法跟著變</summary>
+        static void Kick(ITossBody b, TossPhysics.Mover m)
+        {
+            var d = b.TossDpi;
+            b.TossJs($"tossVel({Pet.Num(Math.Round(m.Vx / d))}, {Pet.Num(Math.Round(TossPhysics.StopTime(m.Speed, TossPhysics.Friction(Floor) * d), 2))})");
+        }
 
         static void Tick()
         {
@@ -120,11 +139,13 @@ namespace CrossPet
                 // 視窗被別的程式碼挪了或改了大小（滑到縮放不同的螢幕、換人物大小）：照實際的接著算
                 if (Read(b, out var cur))
                 {
-                    m.W = cur.W; m.H = cur.H;
+                    m.W = cur.W; m.H = cur.H; m.IL = cur.IL; m.IT = cur.IT; m.IR = cur.IR; m.IB = cur.IB;
                     if (Math.Abs(cur.X - Math.Round(m.X)) > 2 || Math.Abs(cur.Y - Math.Round(m.Y)) > 2) { m.X = cur.X; m.Y = cur.Y; }
                 }
+                var vx0 = m.Vx;
                 var side = TossPhysics.Advance(ref m, dt, floor * b.TossDpi, screens, dockSides);
                 moving[b] = m;
+                if (side == null && Math.Sign(m.Vx) == -Math.Sign(vx0) && vx0 != 0) Kick(b, m);   // 撞左右牆反彈：網頁跟著反方向轉
                 Native.MoveTo(b.TossHandle, (int)Math.Round(m.X), (int)Math.Round(m.Y));
                 if (side != null) stopped.Add((b, side));
             }
@@ -147,14 +168,16 @@ namespace CrossPet
                     }
                     if (!TossPhysics.Collide(ref ma, ref mo)) continue;
                     moving[a] = ma; moving[o] = mo;
+                    Kick(a, ma);
                     Native.MoveTo(a.TossHandle, (int)Math.Round(ma.X), (int)Math.Round(ma.Y));
                     Native.MoveTo(o.TossHandle, (int)Math.Round(mo.X), (int)Math.Round(mo.Y));
                     if (!bumpedAt.TryGetValue(o, out var at) || now - at > 0.4)
                     {
                         bumpedAt[o] = now;
                         var od = o.TossDpi;
-                        o.TossJs($"bumped({Pet.Num(Math.Round(TossPhysics.Lean(mo.Vx, od), 2))}, {Pet.Num(Math.Round(TossPhysics.StopTime(mo.Speed, floor * od), 2))})");
+                        o.TossJs($"bumped({Pet.Num(Math.Round(TossPhysics.Lean(mo.Vx, od), 2))}, {Pet.Num(Math.Round(TossPhysics.StopTime(mo.Speed, floor * od), 2))}, {Pet.Num(Math.Round(mo.Vx / od))}, {TumbleJs})");
                     }
+                    else Kick(o, mo);
                 }
             }
 

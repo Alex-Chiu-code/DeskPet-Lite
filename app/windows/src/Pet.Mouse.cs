@@ -53,6 +53,7 @@ namespace CrossPet
         void Drag()
         {
             Toss.Stop(this);   // 還在滑的時候又被抓起來
+            _ = MeasureToss();   // 放手時可能丟出去：先量看得見的範圍（拖的時候就量好了）
             Undock();
             // 甩：拖動時橫向來回反轉方向（記住這個方向上的最遠點，往回超過 18（按 100% 縮放算）算一次反轉），0.9 秒內兩次以上就算在甩（惹她生氣）
             var turn = 18 * Host.DpiScale;

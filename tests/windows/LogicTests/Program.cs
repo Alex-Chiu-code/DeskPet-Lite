@@ -468,6 +468,16 @@ static class Program
         Run(ref up, 2800, one, out side);
         Check("往上撞到頂、貼邊模式也只反彈", side == null && up.Y >= 0);
 
+        // 看得見的範圍：視窗周圍透明的邊可以超出螢幕，人物本身碰到邊才反彈
+        var vis = M(1500, 300, 3000, 0); vis.IL = 0.1; vis.IR = 0.1;
+        double maxRight = 0;
+        for (int i = 0; i < 120; i++) { TossPhysics.Advance(ref vis, 1 / 60.0, 2800, one, false); maxRight = Math.Max(maxRight, vis.Right); }
+        Check("人物右緣碰到螢幕邊才反彈（視窗可以超出透明的那截）", Math.Abs(maxRight - 1920) < 0.01);
+        var visDown = M(800, 600, 0, 3000); visDown.IB = 0.05;
+        double maxBottom = 0;
+        for (int i = 0; i < 120; i++) { TossPhysics.Advance(ref visDown, 1 / 60.0, 2800, one, false); maxBottom = Math.Max(maxBottom, visDown.Bottom); }
+        Check("往下：看得見的底邊貼到工作列上緣", Math.Abs(maxBottom - 1040) < 0.01);
+
         // 雙螢幕：右邊接著一塊（比較矮）。可以滑過去；滑到矮螢幕下面的空洞會被夾回
         var two = new List<TossPhysics.Screen> {
             new TossPhysics.Screen(new TossPhysics.Rect(0, 0, 1920, 1080), new TossPhysics.Rect(0, 0, 1920, 1040)),
