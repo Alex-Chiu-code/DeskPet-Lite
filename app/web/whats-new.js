@@ -3,6 +3,10 @@
 // DeskPet-Lite 的版本號自己從 0.1.0 算起（原本 CrossPet 1.4.1 的那些更新內容已清掉）
 ;(function (root) {
   const LIST = [
+    { version: '0.5.0', items: [
+      { icon: '🔗', title: '連線與秘書', text: '設定新的「連線」頁：每個角色連哪幾家 AI、要不要當秘書。在場的秘書演那家的工作，小本子和好感度也跟著她累積；沒秘書在場時會叫一位來代班。', go: { tab: 'links' } },
+      { icon: '✨', title: '換圖更俐落', text: '待機換圖改成瞬間切換，不再透明閃一下。' },
+    ] },
     { version: '0.4.0', items: [
       { icon: '📐', title: '邊邊角角都能放', text: '對話框碰到螢幕邊會自己縮進來；她可以擺到任何角落，拖出螢幕外會滑回來。' },
       { icon: '🧲', title: '貼邊檔位', text: '「要拉多外面才貼」有四檔：靠近就貼、碰到邊、超出 1/4、超出一半。', go: { tab: 'general', key: 'edgeDock' } },
