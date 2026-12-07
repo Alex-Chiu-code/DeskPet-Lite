@@ -1,0 +1,20 @@
+# 08-soccer-goal
+
+Save as: 08-soccer-goal.png
+Image size: 1536x1024 (landscape)
+Attach (in this order): refs/style-claude-idle.png, refs/style-gemini-idle.png, refs/style-kimi-idle.png, refs/style-deepseek-idle.png, 01-slide
+
+---- copy everything below this line into the AI ----
+
+STYLE LOCK (same for every image in this set):
+- This is a prop for an existing desktop-pet app. The attached character images are the style reference: chibi anime girls, about 2.5 heads tall.
+- Match their art style exactly: clean confident dark-brown lineart with a continuous closed outline around the whole object, soft cel shading (base colour + one soft shadow tone + small highlights), gentle gradients, warm and soft palette, slightly rounded, toy-like proportions. It must look like it was drawn by the same illustrator, at the same level of polish and detail. Not 3D, not a photo, not flat vector clip-art, not pixel art.
+- Materials: painted wood with visible but subtle grain, smooth rounded metal tubes, soft fabric or rope where relevant. Colours: cream, warm honey wood, soft coral orange, mint green and sky blue accents. Cute and well made, like a premium toy playground.
+- Background: REAL transparent background (PNG with alpha). If transparent output is not possible, use one flat solid #FF00FF magenta background instead, with no gradient and no anti-aliased halo, and do not use magenta anywhere in the object.
+- Nothing else in the image: no characters, no ground, no grass, no cast shadow, no glow, no text, no logo, no frame, no sparkles.
+- The object is centred, complete (nothing cut off by the image edge), with a small empty margin on all sides. Whatever stands on the ground touches the bottom margin line.
+- Camera: straight-on front view at the character's eye level, the same viewpoint as the character sprites, with only a slight 3/4 turn where noted.
+- SCALE: H = the standing height of one chibi character. Sizes below are given in H so the prop fits the characters.
+
+DRAW THIS:
+A small kid-size SOCCER GOAL seen from the front with a slight 3/4 turn, so you see the posts, crossbar and the net behind it. About 1.2 H tall and 2.0 H wide, white rounded posts, soft white net.
