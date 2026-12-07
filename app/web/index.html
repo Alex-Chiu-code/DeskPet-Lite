@@ -1399,8 +1399,14 @@ function preloadEdges() {
   for (const p of ['edge_left', 'edge_right', 'edge_left_peek', 'edge_right_peek', 'idle', 'tired']) for (const u of framesFor(p)) { const i = new Image(); i.src = u }
 }
 // 正在顯示的立繪實際畫出來的範圍（object-fit: contain，按 object-position 對齊）
-function shownRect() {   // 畫布座標
-  const img = active, r = toCanvas(img.getBoundingClientRect()), nw = img.naturalWidth, nh = img.naturalHeight
+// 排版位置（offsetLeft/Top 一路加上去）：不算 transform，閒置的上下浮動、跳一下、歪身體、整體縮放都不影響
+function layoutPos(el) { let x = 0, y = 0; for (let e = el; e; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop } return { x, y } }
+// still：用排版位置（外殼量腳在哪用這個）。不然每次量到的高度都跟著浮動變，有重力時外殼會一直挪視窗，看起來一卡一卡
+function shownRect(still) {   // 畫布座標
+  const img = active, nw = img.naturalWidth, nh = img.naturalHeight
+  let r
+  if (still) { const p = layoutPos(img), o = layoutPos($('fit')); r = { left: p.x - o.x, top: p.y - o.y, width: img.offsetWidth, height: img.offsetHeight } }
+  else r = toCanvas(img.getBoundingClientRect())
   if (!nw || !nh) return null
   const scale = Math.min(r.width / nw, r.height / nh), w = nw * scale, h = nh * scale
   const px = parseFloat(getComputedStyle(img).objectPosition) / 100
@@ -2791,15 +2797,15 @@ function trimOf(img) {
   }
   return [0, 0, 1, 1]
 }
-function artRect() {   // 畫布座標
-  const s = shownRect()
+function artRect(still) {   // 畫布座標
+  const s = shownRect(still)
   if (!s) return null
   const [l, t, r, b] = trimOf(active)
   return { left: s.left + s.width * l, top: s.top + s.height * t, right: s.left + s.width * r, bottom: s.top + s.height * b }
 }
 // 外殼問：撞牆、互撞用的範圍 [左, 上, 右, 下]（畫布座標）= 看得見的人物，左右加上腳下的名牌、額度；底邊是她的腳
 function tossBox() {
-  const a = artRect()
+  const a = artRect(true)
   if (!a) return 'null'
   for (const id of ['caption', 'quota']) {
     const el = $(id)

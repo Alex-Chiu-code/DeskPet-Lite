@@ -497,13 +497,16 @@ static class Program
         Check("左邊螢幕座標是負的也能滑過去", neg.X < 0 && neg.X >= -1280);
 
         // 互撞
-        var a = M(0, 0, 2000, 0); var b = M(150, 0, 0, 0);
+        var a = M(0, 0, 2000, 0); var b = M(30, 0, 0, 0);
         Check("撞到：交換速度", TossPhysics.Collide(ref a, ref b) && b.Vx > 1500 && a.Vx < 400 && a.Vx >= 0);
         Check("撞完推開不再重疊", !TossPhysics.Overlap(TossPhysics.BodyBox(a), TossPhysics.BodyBox(b)));
-        var c = M(0, 0, -500, 0); var e = M(150, 0, 0, 0);
+        var c = M(0, 0, -500, 0); var e = M(30, 0, 0, 0);
         Check("正在分開不算撞", !TossPhysics.Collide(ref c, ref e) && e.Vx == 0);
         var f = M(0, 0, 2000, 0); var g = M(600, 0, 0, 0);
         Check("離很遠不算撞", !TossPhysics.Collide(ref f, ref g));
+        var near1 = M(0, 0, 2000, 0); var near2 = M(150, 0, 0, 0);
+        Check("看得見的範圍疊到、身體還沒碰到：不算撞",
+            TossPhysics.Overlap(TossPhysics.VisibleBox(near1), TossPhysics.VisibleBox(near2)) && !TossPhysics.Collide(ref near1, ref near2));
         Check("傾斜方向跟著水平速度、有上限", TossPhysics.Lean(2000, 1) > 0 && TossPhysics.Lean(-2000, 1) < 0 && TossPhysics.Lean(99999, 1) == TossPhysics.MaxLean);
 
         // 重力（活潑模式）：放手掉下來、落地彈一下站穩、地上才有摩擦

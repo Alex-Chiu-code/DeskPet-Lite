@@ -206,7 +206,7 @@ namespace CrossPet
             targetX = 0; targetDir = dir;
             var others = new List<TossPhysics.Rect>();
             foreach (var o in Toss.Bodies)
-                if (o != b && o.TossReady && Toss.TryRead(o, out var om)) others.Add(TossPhysics.BodyBox(om));
+                if (o != b && o.TossReady && Toss.TryRead(o, out var om)) others.Add(TossPhysics.VisibleBox(om));
             double w = m.Right - m.Left, allowed = w * Collisions.StopOverlapMax;
             var top = m.Top; var bottom = m.Bottom;
             bool Crowded(double left) => others.Any(r => r.T < bottom && top < r.B && Math.Min(r.R, left + w) - Math.Max(r.L, left) > allowed);

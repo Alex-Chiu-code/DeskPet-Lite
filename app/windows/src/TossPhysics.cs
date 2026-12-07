@@ -285,8 +285,21 @@ namespace CrossPet
             return false;
         }
 
-        /// <summary>碰撞範圍：看得見的人物那一塊（透明的邊不算）</summary>
-        public static Rect BodyBox(Mover m) => new Rect(m.Left, m.Top, m.Right, m.Bottom);
+        // 碰撞用的身體核心（比例是看得見的人物高度）。和 DeskPet HD 一樣：中心左右差不到身高的 22%、上下差不到 60% 才算碰到；
+        // 翅膀、頭髮、尾巴、腳下名牌都不算，不然還沒碰到就彈開
+        public const double CoreHalfWidth = 0.11;
+        public const double CoreTop = 0.4;
+
+        /// <summary>碰撞範圍：身體核心（被丟出去撞、走路撞到都用這個）</summary>
+        public static Rect BodyBox(Mover m)
+        {
+            var h = m.Bottom - m.Top;
+            var cx = (m.Left + m.Right) / 2;
+            var hw = Math.Min((m.Right - m.Left) / 2, h * CoreHalfWidth);
+            return new Rect(cx - hw, m.Top + h * CoreTop, cx + hw, m.Bottom);
+        }
+        /// <summary>看得見的整塊人物（找空位站時用：站著不要疊太多）</summary>
+        public static Rect VisibleBox(Mover m) => new Rect(m.Left, m.Top, m.Right, m.Bottom);
 
         public static bool Overlap(Rect a, Rect b) => a.L < b.R && b.L < a.R && a.T < b.B && b.T < a.B;
 
