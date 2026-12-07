@@ -12,6 +12,19 @@ namespace CrossPet
     /// 走路：沿著地面水平移動，到了、碰到螢幕邊、撞到別隻就停（撞到時兩隻輕輕彈開）。找朋友：走到最近那隻旁邊，到了兩隻都跳一下。
     /// 只在有人走的時候開計時器，打遊戲時不吃資源。
     /// </summary>
+    /// <summary>
+    /// 碰撞開關（使用者要求預留）：什麼時候會撞到別隻。之後的運動（器材、球、小遊戲……）要不要互撞，在這裡加旗標、在那段程式裡看。
+    /// </summary>
+    static class Collisions
+    {
+        /// <summary>走路時撞到別隻會彈開。使用者要的：走路直接穿過去（false）</summary>
+        public static bool Walking = false;
+        /// <summary>丟出去、被撞飛時互撞（Toss.cs）</summary>
+        public static bool Tossed = true;
+        /// <summary>停下來時和別隻重疊最多佔她身體寬的幾分之一（至少 2/3 的身體不重疊）</summary>
+        public const double StopOverlapMax = 1.0 / 3;
+    }
+
     static class Wander
     {
         /// <summary>走路速度（DIP/秒）：設定「走路速度」慢／中／快</summary>
@@ -20,7 +33,7 @@ namespace CrossPet
         const double FriendGap = 12;      // 走到朋友旁邊時留的空隙（DIP）
         const double JumpHeight = 70;     // 原地跳多高（DIP）
 
-        sealed class Walk { public double TargetX, Speed, Until; public int Dir; public ITossBody Friend; }
+        sealed class Walk { public double TargetX, Speed, Until; public int Dir; public ITossBody Friend; public bool Clearing; }
         const double MaxWalk = 15;        // 一趟最多走幾秒（兩隻互相找、目標一直動時也會停）
         static readonly Dictionary<ITossBody, Walk> walks = new Dictionary<ITossBody, Walk>();
         static DispatcherTimer timer;
@@ -32,7 +45,14 @@ namespace CrossPet
         public static void Handle(ITossBody b, Dictionary<string, object> m)
         {
             var kind = m.TryGetValue("wander", out var k) ? k as string : null;
-            if (kind == "stop") { Finish(b, "stop"); return; }
+            if (kind == "stop")
+            {
+                // 要停（AI 開始工作…）：正跟別隻疊在一起就先快步讓開，不然直接停
+                if (walks.TryGetValue(b, out var cur) && Toss.TryRead(b, out var sm) && ClearSpot(b, sm, cur.Dir, out var cx, out var cd))
+                { cur.TargetX = cx; cur.Dir = cd; cur.Friend = null; cur.Clearing = true; cur.Speed = Math.Max(cur.Speed, SpeedOf("fast") * b.TossDpi); cur.Until = Toss.Now + 3; }
+                else Finish(b, "stop");
+                return;
+            }
             if (!Modes.IsLively || !b.TossReady || Toss.IsMoving(b) || walks.ContainsKey(b) || !Toss.TryRead(b, out var me)) { b.TossJs("wanderDone('busy')"); return; }
             var dpi = b.TossDpi;
             var speed = SpeedOf(m.TryGetValue("speed", out var sp) ? sp as string : null) * dpi;
@@ -130,10 +150,15 @@ namespace CrossPet
                 if (left <= 0) { Arrive(b, w); continue; }
                 var step = Math.Min(left, w.Speed * dt);
                 var floor = Toss.FloorOf(m);
-                if ((w.Dir < 0 && m.Left - step < floor.L) || (w.Dir > 0 && m.Right + step > floor.R)) { Finish(b, "edge"); continue; }
+                if ((w.Dir < 0 && m.Left - step < floor.L) || (w.Dir > 0 && m.Right + step > floor.R))
+                {
+                    // 走到螢幕邊：停的地方跟別隻疊太多就往回找空位
+                    if (!w.Clearing && ClearSpot(b, m, -w.Dir, out var ex, out var ed)) { w.TargetX = ex; w.Dir = ed; w.Friend = null; w.Clearing = true; b.TossJs($"wanderDir({ed})"); continue; }
+                    Finish(b, "edge"); continue;
+                }
                 m.X += w.Dir * step;
-                // 撞到別隻（找朋友時，要找的那隻不算）：兩隻輕輕彈開
-                var hit = Toss.Bodies.FirstOrDefault(o => o != b && o != w.Friend && o.TossReady && Toss.TryRead(o, out var om)
+                // 撞到別隻（Collisions.Walking 開著才會；找朋友時，要找的那隻不算）：兩隻輕輕彈開
+                var hit = !Collisions.Walking ? null : Toss.Bodies.FirstOrDefault(o => o != b && o != w.Friend && o.TossReady && Toss.TryRead(o, out var om)
                     && TossPhysics.Overlap(TossPhysics.BodyBox(m), TossPhysics.BodyBox(om))
                     && w.Dir * ((om.Left + om.Right) / 2 - (m.Left + m.Right) / 2) > 0);
                 if (hit != null)
@@ -151,9 +176,41 @@ namespace CrossPet
 
         static void Arrive(ITossBody b, Walk w)
         {
-            if (w.Friend == null) { Finish(b, "arrived"); return; }
+            // 停的地方跟別隻疊太多（超過身體寬的 1/3）：繼續往前（前面沒地方就往回）走到空位再停
+            if (Toss.TryRead(b, out var m) && ClearSpot(b, m, w.Dir, out var x, out var d))
+            {
+                w.TargetX = x; w.Clearing = true;
+                if (d != w.Dir) { w.Dir = d; b.TossJs($"wanderDir({d})"); }
+                if (w.Friend != null) { w.Friend.TossJs("greeted()"); w.Friend = null; }
+                return;
+            }
+            if (w.Friend == null) { Finish(b, w.Clearing ? "stop" : "arrived"); return; }
             Finish(b, "met");
             w.Friend.TossJs("greeted()");   // 朋友也回應一下（跳一下）
+        }
+
+        /// <summary>她現在站的地方和別隻疊太多嗎？是的話找最近的空位（先往 dir 那邊找，沒有再往另一邊），
+        /// 回傳 true 和要走到的中心 x、方向</summary>
+        static bool ClearSpot(ITossBody b, TossPhysics.Mover m, int dir, out double targetX, out int targetDir)
+        {
+            targetX = 0; targetDir = dir;
+            var others = new List<TossPhysics.Rect>();
+            foreach (var o in Toss.Bodies)
+                if (o != b && o.TossReady && Toss.TryRead(o, out var om)) others.Add(TossPhysics.BodyBox(om));
+            double w = m.Right - m.Left, allowed = w * Collisions.StopOverlapMax;
+            var top = m.Top; var bottom = m.Bottom;
+            bool Crowded(double left) => others.Any(r => r.T < bottom && top < r.B && Math.Min(r.R, left + w) - Math.Max(r.L, left) > allowed);
+            if (!Crowded(m.Left)) return false;
+            var floor = Toss.FloorOf(m);
+            double stepPx = 4 * b.TossDpi;
+            foreach (var d in new[] { dir == 0 ? 1 : dir, dir == 0 ? -1 : -dir })
+                for (double shift = stepPx; ; shift += stepPx)
+                {
+                    var left = m.Left + d * shift;
+                    if (left < floor.L || left + w > floor.R) break;
+                    if (!Crowded(left)) { targetX = left + w / 2 + d * stepPx; targetDir = d; return true; }
+                }
+            return false;   // 整個螢幕都擠滿了：就停這裡
         }
 
         // ---------------- 滑鼠（活潑模式）：她會看滑鼠那邊；滑鼠在頭上來回摸就是摸頭 ----------------

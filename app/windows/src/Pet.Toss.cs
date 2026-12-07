@@ -44,8 +44,15 @@ namespace CrossPet
         /// 才能把她擺到螢幕的邊邊角角（原本整個窗口都要在螢幕裡，離邊總有一段）。主桌寵、陪伴角色共用</summary>
         /// <summary>她能站的範圍：平時是工作區（腳踩在工作列上）；這塊螢幕有程式全屏（遊戲、影片，工作列不見了）就是整塊螢幕，腳可以踩到螢幕底。
         /// fullscreen：Native.FullscreenBounds() 的結果（呼叫的地方量一次傳進來）</summary>
-        internal static System.Drawing.Rectangle Floor(System.Windows.Forms.Screen s, System.Drawing.Rectangle? fullscreen) =>
-            fullscreen is System.Drawing.Rectangle f && f == s.Bounds ? s.Bounds : s.WorkingArea;
+        internal static System.Drawing.Rectangle Floor(System.Windows.Forms.Screen s, System.Drawing.Rectangle? fullscreen)
+        {
+            var r = fullscreen is System.Drawing.Rectangle f && f == s.Bounds ? s.Bounds : s.WorkingArea;
+            // 腳底離地面（工作列頂）留一點空（DeskPet-Lite）：走路晃、歪頭、動作動畫轉一點點角度時，腳尖不會晃進工作列底下
+            r.Height -= (int)Math.Round(FloorLift * Native.MonitorScale(s.Bounds));
+            return r;
+        }
+        /// <summary>腳底離地面多高（DIP）</summary>
+        internal const double FloorLift = 10;
         static System.Drawing.Rectangle FloorAt(System.Drawing.Point p, System.Windows.Forms.Screen fallback)
         {
             var fs = Native.FullscreenBounds();

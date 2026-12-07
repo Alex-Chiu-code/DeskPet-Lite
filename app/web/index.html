@@ -893,6 +893,8 @@ function setPeakStyle(s) { peakStyle = ['bar', 'text', 'off'].includes(s) ? s : 
 function appendPeakBar(el) {
   const rule = peakStyle !== 'off' && window.PeakHours?.RULES[charId]
   if (!rule) return
+  // 同伴（DeskPet-Lite）：拿得到她那家 AI 的額度（你有在用）才顯示峰谷條；叫出來玩的、沒在用的 AI 不顯示
+  if (role === 'companion' && !quota[charId]) return
   const now = peakNow(), pct = m => `${(m / 1440 * 100).toFixed(3)}%`
   if (peakStyle === 'text') {
     const st = PeakHours.statusText(rule, now), line = document.createElement('div')

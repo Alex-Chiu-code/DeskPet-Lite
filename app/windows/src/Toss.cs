@@ -67,7 +67,7 @@ namespace CrossPet
         /// <summary>這一隻站的那塊螢幕的地面範圍（實體像素）</summary>
         public static TossPhysics.Rect FloorOf(TossPhysics.Mover m)
         {
-            RefreshScreens();
+            RefreshScreensSoon();
             return TossPhysics.Nearest(screens, (m.Left + m.Right) / 2, (m.Top + m.Bottom) / 2).Work;
         }
 
@@ -91,7 +91,7 @@ namespace CrossPet
         public static bool Settle(ITossBody b)
         {
             if (!Gravity || !b.TossReady || moving.ContainsKey(b) || !Read(b, out var m)) return false;
-            RefreshScreens();
+            RefreshScreensSoon();
             if (TossPhysics.Grounded(m, screens)) return false;
             moving[b] = m;
             Start();
@@ -139,8 +139,12 @@ namespace CrossPet
             if (!timer.IsEnabled) { last = Now; timer.Start(); }
         }
 
+        /// <summary>每 0.5 秒最多重算一次螢幕範圍（走路、0.25 秒一次的掉落檢查用；丟出去時照舊每次重算）</summary>
+        static double screensAt = -1;
+        static void RefreshScreensSoon() { if (Now - screensAt > 0.5) RefreshScreens(); }
         static void RefreshScreens()
         {
+            screensAt = Now;
             var fs = Native.FullscreenBounds();   // 全屏的那塊螢幕：地板是螢幕底（Pet.Floor）
             screens = Forms.Screen.AllScreens.Select(s => new TossPhysics.Screen(R(s.Bounds), R(Pet.Floor(s, fs)))).ToList();
         }
@@ -192,9 +196,10 @@ namespace CrossPet
                 if (side != null) stopped.Add((b, side));
             }
 
-            // 互撞：每隻在滑的和其他每一隻（停著的也算）
+            // 互撞：每隻在滑的和其他每一隻（停著的也算）。Collisions.Tossed 關著就互相穿過
             foreach (var a in moving.Keys.ToList())
             {
+                if (!Collisions.Tossed) break;
                 if (stopped.Any(s => s.b == a)) continue;
                 foreach (var o in bodies.ToList())
                 {
