@@ -3007,6 +3007,12 @@ function setPluginUpdates(list) {
   }
   setTimeout(attempt, 15000)
 }
+// Token（外殼 Wallet.cs）：她在演 AI 工作時產出兩倍——變了才告訴外殼（重載後先送一次）
+let aiWorkingSent = null
+setInterval(() => {
+  const w = aiActivity() === 'work'
+  if (w !== aiWorkingSent) { aiWorkingSent = w; toShell({ aiWorking: w, char: charId }) }
+}, 2000)
 function aiActivity() {
   const s = charState[charId]
   if (!s?.pose || Date.now() / 1000 - (s.ts || 0) >= Companions.stuckAfter(s) / 1000) return null   // 滿了就算停：兜底計時器正好到點時不能再判成在幹活

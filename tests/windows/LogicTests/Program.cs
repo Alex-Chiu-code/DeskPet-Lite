@@ -383,6 +383,7 @@ static class Program
 
         TossTests();
         BallTests();
+        EconomyTests();
         Console.WriteLine(fails == 0 ? "全部通過" : $"{fails} 項失敗");
         return fails == 0 ? 0 : 1;
     }
@@ -585,6 +586,103 @@ static class Program
             if (scored < 0) scored = k;
         }
         return (scored, asleep);
+    }
+
+    static void EconomyTests()
+    {
+        // 曲線
+        Check("Token：第一張顯卡每秒 1、超頻 10 級 +150%", Math.Abs(Economy.Prod(0) - 1) < 1e-9 && Math.Abs(Economy.Prod(0, 10) - 2.5) < 1e-9);
+        Check("Token：第二張顯卡 1500、之後每張 ×3.85", Economy.Price(1) == 1500 && Math.Abs(Economy.Price(3) / Economy.Price(2) - 3.85) < 1e-9);
+        var s = new Economy.State();
+        Check("Token：新錢包 1000、BB = 10 秒產出", s.Tokens == 1000 && s.BB == 10);
+
+        // 掛機：一次最多算 5 秒；秘書工作兩倍，多的記在她名下
+        var got = Economy.Accrue(s, 60, null);
+        Check("Token：睡眠回來一次最多算 5 秒", Math.Abs(got - 5) < 1e-9 && Math.Abs(s.Tokens - 1005) < 1e-9);
+        got = Economy.Accrue(s, 2, new[] { "claude", "gemini" });
+        Check("Token：秘書工作時兩倍、多的平分", Math.Abs(got - 4) < 1e-9 && Math.Abs(s.WorkBy["claude"] - 1) < 1e-9 && Math.Abs(s.EarnedWork - 2) < 1e-9);
+
+        // 互動獎勵有冷卻
+        var cool = new Dictionary<string, double>();
+        var a = Economy.Reward(s, "pat", 100, cool); var b = Economy.Reward(s, "pat", 101, cool); var c = Economy.Reward(s, "pat", 103.1, cool);
+        Check("Token：摸頭 2 秒產出、3 秒冷卻", a == 2 && b == 0 && c == 2);
+        Check("Token：不認得的獎勵不給", Economy.Reward(s, "hug", 200, cool) == 0);
+
+        // 升級、超頻、餵食
+        var w = new Economy.State { Tokens = 1600 };
+        Check("Token：買得起才升級", Economy.Upgrade(w) && w.Tier == 1 && Math.Abs(w.Tokens - 100) < 1e-9 && !Economy.Upgrade(w));
+        w.Tokens = 1000;
+        Check("Token：超頻花一分鐘產出", Economy.Overclock(w) && w.Oc == 1 && Math.Abs(w.Tokens - (1000 - 180)) < 1e-9);
+        Check("Token：升級後超頻歸零", Economy.Upgrade(new Economy.State { Tier = 1, Oc = 5, Tokens = 1e9 }));
+        var f = new Economy.State { Tokens = 59 };
+        Check("Token：餵食固定 60、不夠就不能餵", !Economy.Feed(f) && f.Tokens == 59);
+        var last = new Economy.State { Tier = Economy.Gpus.Length - 1, Tokens = 1e30 };
+        Check("Token：最後一張不能再升", last.NextCost == null && !Economy.Upgrade(last));
+
+        // 標準進度：到最後一張約 300 小時
+        var hourly = Economy.Reference();
+        Console.WriteLine($"  最後一張顯卡約 {hourly.Count} 小時；第 1 抽 {Economy.PullCost(0)}，第 1500 抽 {Economy.Fmt(Economy.PullCost(1500))}");
+        Check("Token：標準進度到最後一張 280～330 小時", hourly.Count >= 280 && hourly.Count <= 330);
+        Check("Token：抽卡越抽越貴", Economy.PullCost(0) <= Economy.PullCost(150) && Economy.PullCost(150) < Economy.PullCost(1500));
+
+        // 照標準進度、兩成收入拿去抽：每小時大約 15 抽
+        {
+            double bal = Economy.StartTokens, budget = 0, secs = 0; int t = 0, oc = 0, pulls = 0, at50 = 0, at200 = 0;
+            while (secs < 200 * 3600)
+            {
+                var p = Economy.Prod(t, oc);
+                bal += p * 10 * 0.8; budget += p * 10 * 0.2; secs += 10;
+                while (budget >= Economy.PullCost(pulls)) { budget -= Economy.PullCost(pulls); pulls++; }
+                while (true)
+                {
+                    double uc = Economy.Price(t + 1), ug = Economy.Prod(t + 1) - p, best = uc / ug; var up = true; var cost = uc;
+                    if (oc < Economy.OcMax) { double occ = Economy.OcPrice(t, oc), og = Economy.Prod(t, oc + 1) - p; if (occ / og < best) { up = false; cost = occ; } }
+                    if (bal < cost || t >= Economy.Gpus.Length - 1) break;
+                    bal -= cost; if (up) { t++; oc = 0; } else oc++; p = Economy.Prod(t, oc);
+                }
+                if (secs == 50 * 3600) at50 = pulls;
+            }
+            at200 = pulls;
+            var rate = (at200 - at50) / 150.0;
+            Console.WriteLine($"  標準進度每小時 {rate:0.0} 抽");
+            Check("Token：標準進度每小時 13～17 抽", rate >= 13 && rate <= 17);
+        }
+
+        // 卡片
+        Check("卡片：彩蛋角色、貼邊、眨眼、頭像不算", Economy.CardOf("egg-claude", "happy.webp") == null && Economy.CardOf("claude", "edge_left.webp") == null
+            && Economy.CardOf("claude", "idle-blink.webp") == null && Economy.CardOf("claude", "avatar.webp") == null && Economy.CardOf("claude", "idle.webp") == null);
+        Check("卡片：節日 SSR、問候 SR、其他 N", Economy.CardOf("claude", "fest_xmas.webp").Rarity == Economy.Rarity.SSR
+            && Economy.CardOf("claude", "greet_morning.webp").Rarity == Economy.Rarity.SR && Economy.CardOf("claude", "happy.webp").Rarity == Economy.Rarity.N);
+        var root = System.IO.Path.Combine(AppContext.BaseDirectory, "../../../../../../characters");
+        var all = new List<Economy.Card>();
+        foreach (var dir in System.IO.Directory.GetDirectories(root))
+            foreach (var file in System.IO.Directory.GetFiles(dir))
+            { var card = Economy.CardOf(System.IO.Path.GetFileName(dir), System.IO.Path.GetFileName(file)); if (card != null) all.Add(card); }
+        Console.WriteLine($"  圖鑑 {all.Count} 張（N {all.Count(x => x.Rarity == Economy.Rarity.N)}、SR {all.Count(x => x.Rarity == Economy.Rarity.SR)}、SSR {all.Count(x => x.Rarity == Economy.Rarity.SSR)}）");
+        Check("卡片：圖鑑讀得到（800 張上下）", all.Count > 700 && all.Count < 950);
+
+        // 抽卡：錢不夠不能抽；重複的退 1/3
+        var rnd = new Random(7);
+        var poor = new Economy.State { Tokens = 1 };
+        Check("抽卡：錢不夠不能抽", Economy.Pull(poor, all, rnd) == null && poor.Pulls == 0 && poor.Tokens == 1);
+        var one = new List<Economy.Card> { all[0] };
+        var rich = new Economy.State { Tokens = 1e12 };
+        var p1 = Economy.Pull(rich, one, rnd).Value; var before = rich.Tokens; var p2 = Economy.Pull(rich, one, rnd).Value;
+        Check("抽卡：第一次是新卡、重複的退 1/3", p1.isNew && !p2.isNew && p2.refund == Math.Floor(Economy.PullCost(1) / 3)
+            && Math.Abs(before - rich.Tokens - (Economy.PullCost(1) - p2.refund)) < 1e-6);
+
+        // 全圖鑑的期望抽數 ≈ 2223（≈ 148 小時）
+        var runs = new List<int>();
+        for (int i = 0; i < 60; i++)
+        {
+            var owned = new HashSet<string>(); int n = 0;
+            while (owned.Count < all.Count) { n++; owned.Add(Economy.Draw(all, owned, rnd).Id); }
+            runs.Add(n);
+        }
+        var mean = runs.Average();
+        Console.WriteLine($"  全圖鑑平均 {mean:0} 抽 ≈ {mean / Economy.PullsPerHour:0} 小時");
+        Check("抽卡：全圖鑑平均 120～180 小時", mean / Economy.PullsPerHour >= 120 && mean / Economy.PullsPerHour <= 180);
+        Check("數字顯示：萬、億", Economy.Fmt(12345) == "1.23萬" && Economy.Fmt(3.2e9) == "32.0億" && Economy.Fmt(950) == "950");
     }
 
     static void BallTests()

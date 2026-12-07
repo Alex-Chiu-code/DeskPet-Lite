@@ -280,6 +280,7 @@ namespace CrossPet
                     turns.Clear();
                     b.TossJs("rubbed()");
                     Mood.Petted(b);
+                    Wallet.Reward("pat");
                 }
             }
 

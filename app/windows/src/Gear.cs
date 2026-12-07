@@ -451,6 +451,7 @@ namespace CrossPet
         /// <summary>玩完了：告訴主桌寵頁面（成就預留：頁面發 deskpet-gear 事件，現在沒有東西接）</summary>
         public static void Played(string gear, ITossBody b, bool? scored = null)
         {
+            if (b != null) Wallet.Reward("play");   // 玩一次器材、踢一次球：一點 Token
             var who = b == null ? "" : CharacterOf(b);
             pet?.Js($"gearPlayed({{gear:{Pet.Q(gear)},character:{Pet.Q(who ?? "")},scored:{(scored == null ? "null" : scored.Value ? "true" : "false")},by:{Pet.Q(b == null ? "user" : "pet")}}})");
         }

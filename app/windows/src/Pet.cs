@@ -195,6 +195,7 @@ namespace CrossPet
                     }
                     ready = true;
                     if (mainAway) { UpdatePageHidden(); Js("setMainAway(true)"); }
+                    Wallet.Init();   // Token 錢包（Wallet.cs）：開始掛機
                     Gears.Init(this);   // 遊樂器材：擺著的擺回去（活潑模式才出現）   // 主桌寵在家：頁面照常跑，但當成藏著（不演動畫）、不算在場
                     // 多桌寵：開關關著時頁面不會再發列表，額外的窗口直接關掉；開著時等頁面熱身完發完整列表再對齊（崩潰恢復、渲染出錯重啟後也一樣）
                     CompanionsMainReloaded();
@@ -218,7 +219,8 @@ namespace CrossPet
                         if (!(Store.Json.DeserializeObject(a.WebMessageAsJson) is Dictionary<string, object> m)) return;
                         if (HandlePointer(m)) return;
                         if (m.ContainsKey("wander")) { Wander.Handle(this, m); return; }
-                        if (m.ContainsKey("beingPet")) { Mood.Petted(this); return; }   // 被摸了：別隻可能吃醋（Mood.cs）
+                        if (m.ContainsKey("beingPet")) { Mood.Petted(this); Wallet.Reward("pat"); return; }   // 被摸了：別隻可能吃醋（Mood.cs）、一點 Token
+                        if (m.TryGetValue("aiWorking", out var aw) && aw is bool awb) { Wallet.SetWorking(this, m.TryGetValue("char", out var ac) ? ac as string : null, awb); return; }   // 演 AI 工作：Token 兩倍
                         if (m.TryGetValue("mainAway", out var ma) && ma is bool mab) { SetMainAway(mab); return; }   // 主桌寵道別完了：藏起來（Pet.Away.cs）   // 活潑模式走動（Wander.cs）
                         HandleCompanionMessage(m);   // 多桌寵：companions / companionLeave / companionCall / eggAllowed / friendship
                         // 「新功能」卡片點了「去看看」：打開設置停在「新功能」頁
