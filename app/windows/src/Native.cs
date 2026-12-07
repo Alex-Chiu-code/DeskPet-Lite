@@ -84,6 +84,24 @@ namespace CrossPet
         [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hWnd);
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int value, int size);
 
+        // ---- 站在視窗上面（DeskPet-Lite，Platforms.cs） ----
+        [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr hWnd);
+        [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] static extern int DwmGetWindowRect(IntPtr hwnd, int attr, out RECT value, int size);
+        public static bool Minimized(IntPtr h) => IsIconic(h);
+        public static bool Maximized(IntPtr h) => IsZoomed(h);
+        public static bool Cloaked(IntPtr h) => DwmGetWindowAttribute(h, 14, out int c, 4) == 0 && c != 0;   // DWMWA_CLOAKED：別的桌面、掛起的應用
+        public static bool Mine(IntPtr h) { GetWindowThreadProcessId(h, out var pid); return pid == MyPid; }
+        public static string ClassOf(IntPtr h) { var cls = new StringBuilder(64); GetClassName(h, cls, 64); return cls.ToString(); }
+        public static bool HasOwner(IntPtr h) => GetWindow(h, 4) != IntPtr.Zero;   // GW_OWNER：對話框、彈出的小視窗
+        public static bool HasTitle(IntPtr h) => GetWindowTextLength(h) > 0;
+        /// <summary>看得見的視窗框（DWMWA_EXTENDED_FRAME_BOUNDS，不含 Windows 10/11 四周看不見的拖曳邊）；取不到就用 GetWindowRect</summary>
+        public static bool Frame(IntPtr h, out RECT r)
+        {
+            if (DwmGetWindowRect(h, 9, out r, Marshal.SizeOf(typeof(RECT))) == 0 && r.Right > r.Left) return true;
+            return GetWindowRect(h, out r);
+        }
+
         /// <summary>桌寵中間那塊有沒有被它上面的窗口擋住（順著 Z 序往上看可見、沒最小化、沒被系統藏起來的窗口）</summary>
         public static bool Covered(IntPtr hwnd)
         {

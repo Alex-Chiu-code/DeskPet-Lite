@@ -64,6 +64,14 @@ namespace CrossPet
                 b.TossJs("wanderDone('jumped')");
                 return;
             }
+            if (kind == "climb")
+            {
+                // 自己跳上附近的視窗（設計第 6 項）：找不到夠得到的就算了
+                Platforms.Scan(true);
+                if (!Modes.Gravity || !TossPhysics.Climb(me, Platforms.Ledges, dpi, out var cvx, out var cvy) || !Toss.Nudge(b, cvx, cvy)) { b.TossJs("wanderDone('none')"); return; }
+                b.TossJs($"wanderDone('jumped')");
+                return;
+            }
             var floor = Toss.FloorOf(me);
             if (kind == "friend")
             {

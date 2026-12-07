@@ -23,6 +23,11 @@ namespace CrossPet
         public const double Gravity = 3000;        // 重力加速度（DIP/秒²）：從螢幕中間掉到工作列約 0.5 秒
         public const double FloorBounce = 0.3;     // 落地反彈保留的垂直速度比例
         public const double SettleSpeed = 250;     // 落地後垂直速度低於這個（DIP/秒）就站穩，不再彈
+        // ---- 站在視窗上面（活潑模式＋重力；設計第 6 項） ----
+        public const double ClimbMin = 30;         // 自己跳上去：視窗頂邊至少比腳高這麼多（DIP）
+        public const double ClimbMax = 420;        // 最多跳這麼高（DIP）
+        public const double ClimbReach = 700;      // 左右最遠跳這麼遠（DIP）
+        public const double ClimbClear = 50;       // 跳到比頂邊再高這麼多，落下來站上去（DIP）
 
         /// <summary>地面材質 → 減速度（DIP/秒²）。認不得的值當木地板</summary>
         public static double Friction(string floor)
@@ -46,6 +51,13 @@ namespace CrossPet
         {
             public Rect Bounds, Work;
             public Screen(Rect bounds, Rect work) { Bounds = bounds; Work = work; }
+        }
+
+        /// <summary>視窗的頂邊（實體像素）：L～R 這一段、高度 Y 可以站。被別的視窗蓋住的部分已經扣掉（Platforms 算）</summary>
+        public struct Ledge
+        {
+            public double L, R, Y;
+            public Ledge(double l, double r, double y) { L = l; R = r; Y = y; }
         }
 
         /// <summary>一隻在滑的：視窗左上角、大小、速度。IL/IT/IR/IB：看得見的人物離視窗四邊多遠（佔視窗寬高的比例）；
@@ -85,7 +97,7 @@ namespace CrossPet
         /// 往前推 dt 秒（內部拆成小步）。decel：減速度（實體像素/秒²）。dockSides：左右外牆是貼邊而不是反彈。
         /// 回傳 "left" / "right"：撞到要貼邊的那一側（已經停住、位置夾在牆邊）；否則 null。
         /// </summary>
-        public static string Advance(ref Mover m, double dt, double decel, IList<Screen> screens, bool dockSides, double gravity = 0, double settle = 0)
+        public static string Advance(ref Mover m, double dt, double decel, IList<Screen> screens, bool dockSides, double gravity = 0, double settle = 0, IList<Ledge> ledges = null)
         {
             int steps = Math.Max(1, (int)Math.Ceiling(dt / MaxStep));
             double h = dt / steps;
@@ -93,9 +105,9 @@ namespace CrossPet
             {
                 for (int i = 0; i < steps; i++)
                 {
-                    if (AtRest(m, screens)) { m.Vx = m.Vy = 0; return null; }
-                    // 站在地上時才有摩擦（只減水平速度）；空中只受重力
-                    if (Grounded(m, screens) && m.Vy >= 0)
+                    if (AtRest(m, screens, ledges)) { m.Vx = m.Vy = 0; return null; }
+                    // 站在地上（或視窗頂上）時才有摩擦（只減水平速度）；空中只受重力
+                    if (Standing(m, screens, ledges) && m.Vy >= 0)
                     {
                         var ax = Math.Abs(m.Vx);
                         var nx = Math.Max(0, ax - decel * h);
@@ -104,6 +116,7 @@ namespace CrossPet
                     }
                     else m.X += m.Vx * h;
                     m.Vy += gravity * h;
+                    var bottom0 = m.Bottom;
                     m.Y += m.Vy * h;
                     var vy0 = m.Vy;
                     var side = Walls(ref m, screens, dockSides);
@@ -111,6 +124,13 @@ namespace CrossPet
                     // 落地：Walls 用撞牆的反彈比例，換成落地的；太慢就站穩
                     if (vy0 > 0 && m.Vy < 0 && Grounded(m, screens))
                     {
+                        m.Vy = -vy0 * FloorBounce;
+                        if (-m.Vy < settle) m.Vy = 0;
+                    }
+                    // 往下掉的時候腳穿過視窗頂邊：落在上面（往上飛時穿過去不算）
+                    else if (vy0 > 0 && Crossed(bottom0, m, ledges) is Ledge l)
+                    {
+                        m.Y -= m.Bottom - l.Y;
                         m.Vy = -vy0 * FloorBounce;
                         if (-m.Vy < settle) m.Vy = 0;
                     }
@@ -165,8 +185,74 @@ namespace CrossPet
             var s = Nearest(screens, cx, cy);
             return !Neighbor(screens, s, cx, cy, 3) && m.Bottom >= s.Work.B - 0.5;
         }
-        /// <summary>有重力時算停了：站在地上、不動</summary>
-        public static bool AtRest(Mover m, IList<Screen> screens) => m.Vx == 0 && m.Vy == 0 && Grounded(m, screens);
+        /// <summary>有重力時算停了：站在地上（或視窗頂上）、不動</summary>
+        public static bool AtRest(Mover m, IList<Screen> screens, IList<Ledge> ledges = null) => m.Vx == 0 && m.Vy == 0 && Standing(m, screens, ledges);
+        /// <summary>腳下有東西：地面或某個視窗的頂邊</summary>
+        public static bool Standing(Mover m, IList<Screen> screens, IList<Ledge> ledges) => Grounded(m, screens) || OnLedge(m, ledges) >= 0;
+        /// <summary>站在哪個頂邊上（腳底和頂邊差 1 個像素內、身體中線在那一段上）；沒有回 -1</summary>
+        public static int OnLedge(Mover m, IList<Ledge> ledges)
+        {
+            if (ledges == null) return -1;
+            var cx = (m.Left + m.Right) / 2;
+            for (int i = 0; i < ledges.Count; i++)
+                if (cx >= ledges[i].L && cx <= ledges[i].R && Math.Abs(m.Bottom - ledges[i].Y) <= 1) return i;
+            return -1;
+        }
+        /// <summary>這一小步腳底從 bottom0 往下穿過了哪個頂邊（身體中線在那一段上）；好幾個時取最高的</summary>
+        static Ledge? Crossed(double bottom0, Mover m, IList<Ledge> ledges)
+        {
+            if (ledges == null) return null;
+            var cx = (m.Left + m.Right) / 2;
+            Ledge? best = null;
+            foreach (var l in ledges)
+                if (cx >= l.L && cx <= l.R && bottom0 <= l.Y + 0.5 && m.Bottom >= l.Y && (best == null || l.Y < best.Value.Y)) best = l;
+            return best;
+        }
+
+        /// <summary>從 [l, r] 扣掉蓋在上面的幾段，剩下看得見的幾段（由左到右）。用來算視窗頂邊哪些地方能站</summary>
+        public static List<(double L, double R)> VisibleSegments(double l, double r, IEnumerable<(double L, double R)> covers)
+        {
+            var segs = new List<(double L, double R)> { (l, r) };
+            foreach (var c in covers)
+            {
+                var next = new List<(double L, double R)>();
+                foreach (var s in segs)
+                {
+                    if (c.R <= s.L || c.L >= s.R) { next.Add(s); continue; }
+                    if (c.L > s.L) next.Add((s.L, c.L));
+                    if (c.R < s.R) next.Add((c.R, s.R));
+                }
+                segs = next;
+            }
+            return segs;
+        }
+
+        /// <summary>自己跳上視窗：找夠得到的頂邊（比腳高 ClimbMin～ClimbMax、左右 ClimbReach 內、寬到站得下），
+        /// 算出起跳速度（實體像素/秒），跳到比頂邊高 ClimbClear 再落下來剛好站在上面。找不到回 false</summary>
+        public static bool Climb(Mover m, IList<Ledge> ledges, double dpi, out double vx, out double vy)
+        {
+            vx = vy = 0;
+            if (ledges == null) return false;
+            double cx = (m.Left + m.Right) / 2, w = m.Right - m.Left, g = Gravity * dpi;
+            double best = double.MaxValue, tx = 0, rise = 0;
+            foreach (var l in ledges)
+            {
+                var up = m.Bottom - l.Y;
+                if (up < ClimbMin * dpi || up > ClimbMax * dpi || l.R - l.L < w * 0.6) continue;
+                double lo = l.L + w / 2, hi = l.R - w / 2;
+                var x = lo <= hi ? Math.Max(lo, Math.Min(cx, hi)) : (l.L + l.R) / 2;   // 站得進去的話整隻站在上面
+                var d = Math.Abs(x - cx);
+                if (d > ClimbReach * dpi) continue;
+                var score = d + up * 0.5;
+                if (score < best) { best = score; tx = x; rise = up; }
+            }
+            if (best == double.MaxValue) return false;
+            var clear = ClimbClear * dpi;
+            vy = -Math.Sqrt(2 * g * (rise + clear));
+            var t = -vy / g + Math.Sqrt(2 * clear / g);
+            vx = (tx - cx) / t;
+            return true;
+        }
 
         /// <summary>點在哪塊螢幕；都不在（空洞）就找離得最近的那塊</summary>
         public static Screen Nearest(IList<Screen> screens, double x, double y)

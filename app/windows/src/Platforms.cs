@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Threading;
+using Forms = System.Windows.Forms;
+
+namespace CrossPet
+{
+    /// <summary>
+    /// 站在視窗上面（DeskPet-Lite，設計第 6 項；只在活潑模式、有重力時）。
+    /// - 哪些視窗能站：一般的程式視窗。最大化、全螢幕、很小的、彈出的（對話框、工具視窗、沒標題的）、自己的、系統殼（桌面、工作列）不算
+    /// - 頂邊被別的視窗蓋住的那幾段不能站（往下掉時才不會落在看不見的視窗上）；已經站上去之後被蓋住，她留在原地
+    /// - 站上去以後：視窗移動她跟著動；視窗關掉、縮小、最大化、藏起來，或她走出頂邊，就掉下來
+    /// 找視窗（Scan）最多 0.25 秒一次、只有活潑＋重力時才做；跟著視窗動的計時器只有在有人站在視窗上時才開（打遊戲時不吃資源）。
+    /// 物理（落在頂邊、自己跳上去）在 TossPhysics，這裡只管視窗。
+    /// </summary>
+    static class Platforms
+    {
+        const double MinW = 300, MinH = 200;   // 視窗至少這麼大才能站（DIP）
+        const double MinLedge = 60;            // 頂邊露出來的一段至少這麼寬（DIP）
+        const double TopMargin = 40;           // 頂邊離螢幕工作區頂端至少這麼遠（DIP），太高站上去頭會出螢幕
+
+        struct Plate { public IntPtr Hwnd; public TossPhysics.Ledge Ledge; }
+        static List<Plate> plates = new List<Plate>();
+        static List<TossPhysics.Ledge> ledges = new List<TossPhysics.Ledge>();
+        static double scannedAt = -1;
+
+        /// <summary>現在能站的頂邊（實體像素）。不是活潑＋重力時是空的</summary>
+        public static IList<TossPhysics.Ledge> Ledges { get { Scan(); return ledges; } }
+
+        /// <summary>重新找一次能站的視窗（0.25 秒內找過就用上次的；force 不管）</summary>
+        public static void Scan(bool force = false)
+        {
+            var now = Toss.Now;
+            if (!force && scannedAt >= 0 && now - scannedAt < 0.25) return;
+            scannedAt = now;
+            var found = new List<Plate>();
+            if (Modes.Gravity)
+            {
+                try { found = Find(Native.FullscreenBounds()); } catch (Exception e) { Store.Log("找視窗失敗: " + e.Message); }
+            }
+            plates = found;
+            ledges = found.Select(p => p.Ledge).ToList();
+        }
+
+        /// <summary>fullscreen：有程式全螢幕（遊戲、影片）的那塊螢幕，上面的視窗都不能站（另一塊螢幕照常）</summary>
+        static List<Plate> Find(System.Drawing.Rectangle? fullscreen)
+        {
+            var result = new List<Plate>();
+            var above = new List<Native.RECT>();   // Z 序在它上面、看得見的視窗（扣掉被蓋住的頂邊用）
+            var works = Forms.Screen.AllScreens.Select(s => s.WorkingArea).ToList();
+            Native.EnumWindows((h, _) =>
+            {
+                if (!Native.IsWindowVisible(h) || Native.Minimized(h) || Native.Cloaked(h) || Native.Mine(h)) return true;
+                if (!Native.Frame(h, out var f) || f.Right - f.Left <= 0 || f.Bottom - f.Top <= 0) return true;
+                if (Standable(h, f) && !(fullscreen is System.Drawing.Rectangle fs && fs.Contains((f.Left + f.Right) / 2, (f.Top + f.Bottom) / 2)))
+                {
+                    var y = f.Top;
+                    var dpi = Native.MonitorScale(System.Drawing.Rectangle.FromLTRB(f.Left, f.Top, f.Right, f.Bottom));
+                    var work = works.FirstOrDefault(w => w.Contains((f.Left + f.Right) / 2, y));
+                    if (!work.IsEmpty && y >= work.Top + TopMargin * dpi)
+                    {
+                        var covers = above.Where(r => r.Top <= y && r.Bottom > y).Select(r => ((double)r.Left, (double)r.Right));
+                        foreach (var (l, r) in TossPhysics.VisibleSegments(Math.Max(f.Left, work.Left), Math.Min(f.Right, work.Right), covers))
+                            if (r - l >= MinLedge * dpi) result.Add(new Plate { Hwnd = h, Ledge = new TossPhysics.Ledge(l, r, y) });
+                    }
+                }
+                if (Covers(h)) above.Add(f);
+                return true;
+            }, IntPtr.Zero);
+            return result;
+        }
+
+        /// <summary>一般的程式視窗：沒有擁有者（不是對話框、彈出的）、不是工具視窗、有標題、有標題列或可拖的邊框、
+        /// 沒最大化、夠大、沒蓋滿整塊螢幕、不是桌面和工作列</summary>
+        static bool Standable(IntPtr h, Native.RECT f)
+        {
+            if (Native.Maximized(h) || Native.HasOwner(h) || !Native.HasTitle(h)) return false;
+            var ex = Native.GetWindowLong(h, -20);      // GWL_EXSTYLE
+            if ((ex & 0x80) != 0 || (ex & 0x08000000) != 0) return false;   // WS_EX_TOOLWINDOW、WS_EX_NOACTIVATE
+            var style = Native.GetWindowLong(h, -16);   // GWL_STYLE
+            if ((style & 0x00C00000) != 0x00C00000 && (style & 0x00040000) == 0) return false;   // 沒有 WS_CAPTION 也沒有 WS_THICKFRAME：彈出的
+            if (ZOrderRule.IsShell(Native.ClassOf(h))) return false;
+            var bounds = System.Drawing.Rectangle.FromLTRB(f.Left, f.Top, f.Right, f.Bottom);
+            var dpi = Native.MonitorScale(bounds);
+            if (f.Right - f.Left < MinW * dpi || f.Bottom - f.Top < MinH * dpi) return false;
+            var screen = Forms.Screen.FromRectangle(bounds).Bounds;
+            return !(f.Left <= screen.Left && f.Top <= screen.Top && f.Right >= screen.Right && f.Bottom >= screen.Bottom);   // 全螢幕
+        }
+
+        /// <summary>這個視窗算不算蓋住下面的頂邊：透明的疊加層（顯示卡、錄影軟體蓋滿整個螢幕的那種）、工具視窗、桌面和工作列不算</summary>
+        static bool Covers(IntPtr h)
+        {
+            var ex = Native.GetWindowLong(h, -20);
+            if ((ex & 0x20) != 0 || (ex & 0x80) != 0 || (ex & 0x08000000) != 0) return false;   // WS_EX_TRANSPARENT、TOOLWINDOW、NOACTIVATE
+            return !ZOrderRule.IsShell(Native.ClassOf(h));
+        }
+
+        // ---------------- 站在上面 ----------------
+
+        static readonly Dictionary<ITossBody, (IntPtr hwnd, Native.RECT frame)> rides = new Dictionary<ITossBody, (IntPtr, Native.RECT)>();
+        static readonly HashSet<ITossBody> unsaved = new HashSet<ITossBody>();   // 跟著視窗動過、還沒存位置的（視窗停了才存，不是每一格都寫設定檔）
+        static DispatcherTimer timer;
+
+        public static bool IsRiding(ITossBody b) => rides.ContainsKey(b);
+        /// <summary>被抓起來、被丟、被推、跳起來：先下來（落地時物理會再判一次站在哪）</summary>
+        public static void Leave(ITossBody b) => rides.Remove(b);
+
+        /// <summary>停下來了：腳下是哪個視窗的頂邊就站上去，之後跟著它動。回傳 true = 站在視窗上</summary>
+        public static bool TryRide(ITossBody b)
+        {
+            if (!Modes.Gravity || !Toss.TryRead(b, out var m)) { rides.Remove(b); return false; }
+            Scan(true);
+            var i = TossPhysics.OnLedge(m, ledges);
+            if (i < 0) { rides.Remove(b); return false; }
+            var h = plates[i].Hwnd;
+            if (!Native.Frame(h, out var f)) { rides.Remove(b); return false; }
+            rides[b] = (h, f);
+            if (timer == null)
+            {
+                timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(20) };
+                timer.Tick += (_, __) => Tick();
+            }
+            if (!timer.IsEnabled) timer.Start();
+            return true;
+        }
+
+        static void Tick()
+        {
+            foreach (var b in rides.Keys.ToList())
+            {
+                var (h, old) = rides[b];
+                if (!Modes.Gravity || !b.TossReady || Toss.IsMoving(b)) { rides.Remove(b); continue; }
+                // 視窗關掉、縮小、最大化、藏起來：掉下來
+                if (!Native.IsWindow(h) || !Native.IsWindowVisible(h) || Native.Minimized(h) || Native.Maximized(h) || Native.Cloaked(h)
+                    || !Native.Frame(h, out var f)) { Drop(b); continue; }
+                if (!Toss.TryRead(b, out var m)) { rides.Remove(b); continue; }
+                // 她被別的東西挪走了（拖、回到右下角）：不算站在上面了，有重力的話 Settle 會讓她掉
+                if (Math.Abs(m.Bottom - old.Top) > 3) { rides.Remove(b); continue; }
+                int dx = f.Left - old.Left, dy = f.Top - old.Top;
+                if (dx != 0 || dy != 0)
+                {
+                    m.X += dx; m.Y += dy;
+                    Native.MoveTo(b.TossHandle, (int)Math.Round(m.X), (int)Math.Round(m.Y));
+                }
+                rides[b] = (h, f);
+                // 走出頂邊（中線離開視窗）：掉下來
+                var cx = (m.Left + m.Right) / 2;
+                if (cx < f.Left || cx > f.Right) { Drop(b); continue; }
+                if (dx != 0 || dy != 0) unsaved.Add(b);
+                else if (unsaved.Remove(b)) b.TossStopped();   // 視窗停了：存位置
+            }
+            foreach (var b in unsaved.Where(x => !rides.ContainsKey(x)).ToList()) unsaved.Remove(b);
+            if (rides.Count == 0) timer.Stop();
+        }
+
+        static void Drop(ITossBody b)
+        {
+            rides.Remove(b);
+            Wander.Cancel(b);
+            Scan(true);   // 那個視窗已經不能站了：重新找，Settle 才不會以為她還站著
+            Toss.Settle(b);
+        }
+    }
+}

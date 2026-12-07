@@ -2843,14 +2843,15 @@ setInterval(() => {
   nextWander = Date.now() + a + Math.random() * (b - a)
   const r = Math.random()
   if (r < .25) startWander('friend')        // 外殼找不到別隻時改成隨便走走
-  else if (r < .4) startWander('jump')
+  else if (r < .37 && livelyGravity) startWander('climb')   // 跳上附近的視窗（設計第 6 項）；附近沒有就算了
+  else if (r < .47) startWander('jump')
   else if (r < .85) startWander('walk')
   // 其餘：發呆，原地待著
 }, 1000)
 function startWander(kind) {
   if (kind === 'jump' && !livelyGravity) { hop(); return }   // 沒重力：原地蹦一下就好
   wandering = kind
-  if (kind === 'jump') { $('lean').classList.add('crouch'); setTimeout(() => { $('lean').classList.remove('crouch'); toShell({ wander: 'jump' }) }, 140); return }
+  if (kind === 'jump' || kind === 'climb') { $('lean').classList.add('crouch'); setTimeout(() => { $('lean').classList.remove('crouch'); toShell({ wander: kind }) }, 140); return }
   const dir = Math.random() < .5 ? -1 : 1
   wanderDir(dir)
   $('lean').classList.add('walking')

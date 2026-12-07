@@ -532,5 +532,41 @@ static class Program
         Fall(ref hi, two);
         Check("矮螢幕上掉到它自己的底", Math.Abs(hi.Bottom - 720) < 1);
         Check("沒重力時照舊：速度零就不動", TossPhysics.Advance(ref standing, 1 / 60.0, 2800, one, false) == null && standing.Y == 1040 - 362);
+
+        // 站在視窗上面（設計第 6 項）：往下掉時落在頂邊上，往上飛時穿過去；中線不在那一段上就掉到地上
+        int FallL(ref TossPhysics.Mover m, IList<TossPhysics.Ledge> ls, int max = 600)
+        {
+            int n = 0;
+            while (n < max && !TossPhysics.AtRest(m, one, ls)) { TossPhysics.Advance(ref m, 1 / 60.0, 2800, one, false, TossPhysics.Gravity, TossPhysics.SettleSpeed, ls); n++; }
+            return n;
+        }
+        var shelf = new List<TossPhysics.Ledge> { new TossPhysics.Ledge(600, 1200, 600) };   // 中線 930 在 600～1200 上
+        var onto = M(800, 100, 0, 0);
+        FallL(ref onto, shelf);
+        Check("掉下來落在視窗頂上", Math.Abs(onto.Bottom - 600) < 1 && TossPhysics.OnLedge(onto, shelf) == 0 && TossPhysics.AtRest(onto, one, shelf));
+        var beside = M(1300, 100, 0, 0);   // 中線 1430 不在那一段上
+        FallL(ref beside, shelf);
+        Check("不在頂邊上方：照樣掉到工作列", Math.Abs(beside.Bottom - 1040) < 1);
+        var below = M(800, 500, 0, 0);     // 腳已經在頂邊下面：不會被拉上去
+        FallL(ref below, shelf);
+        Check("腳在頂邊下面放手：掉到地上，不會被吸上去", Math.Abs(below.Bottom - 1040) < 1);
+        var slide = onto; slide.Vx = 1500;
+        FallL(ref slide, shelf);
+        Check("在視窗頂上滑出邊：掉下去", Math.Abs(slide.Bottom - 1040) < 1 && slide.X > 1200 - 130);
+        Check("沒有 ledges 時和以前一樣", TossPhysics.OnLedge(onto, null) == -1 && !TossPhysics.Standing(onto, one, null));
+        // 頂邊被蓋住的部分扣掉
+        var segs = TossPhysics.VisibleSegments(0, 1000, new[] { (200.0, 300.0), (250.0, 500.0), (900.0, 1200.0) });
+        Check("頂邊扣掉被蓋住的：剩 0-200、500-900", segs.Count == 2 && segs[0] == (0, 200) && segs[1] == (500, 900));
+        Check("整段被蓋住：沒有能站的", TossPhysics.VisibleSegments(100, 200, new[] { (0.0, 300.0) }).Count == 0);
+        // 自己跳上去：算出來的速度真的落在那個頂邊上
+        var floorPet = M(300, 1040 - 362, 0, 0);
+        var desk = new List<TossPhysics.Ledge> { new TossPhysics.Ledge(700, 1300, 800) };
+        Check("跳得到：找到頂邊", TossPhysics.Climb(floorPet, desk, 1, out var cvx, out var cvy) && cvy < 0 && cvx > 0);
+        floorPet.Vx = cvx; floorPet.Vy = cvy;
+        FallL(ref floorPet, desk);
+        Check("照算出來的速度跳：站在頂邊上", TossPhysics.OnLedge(floorPet, desk) == 0);
+        Check("太高跳不上去", !TossPhysics.Climb(M(300, 1040 - 362, 0, 0), new List<TossPhysics.Ledge> { new TossPhysics.Ledge(700, 1300, 300) }, 1, out _, out _));
+        Check("太遠跳不過去", !TossPhysics.Climb(M(0, 1040 - 362, 0, 0), new List<TossPhysics.Ledge> { new TossPhysics.Ledge(1500, 1900, 800) }, 1, out _, out _));
+        Check("太窄站不下", !TossPhysics.Climb(M(300, 1040 - 362, 0, 0), new List<TossPhysics.Ledge> { new TossPhysics.Ledge(700, 750, 800) }, 1, out _, out _));
     }
 }
