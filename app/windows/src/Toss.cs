@@ -149,7 +149,7 @@ namespace CrossPet
             if (!Read(b, out var m)) return false;
             m.Vx = vx; m.Vy = vy;
             RefreshScreens();
-            foreach (var o in bodies) if (o != b && o.TossReady) o.TossMeasure();   // 等一下可能被撞到：先量好她們看得見的範圍
+            foreach (var o in bodies) if (o != b && o.TossReady && !Play.Holds(o)) o.TossMeasure();   // 等一下可能被撞到：先量好她們看得見的範圍
             moving[b] = m;
             foreach (var o in bodies)
                 if (o != b && o.TossReady && Read(o, out var om) && TossPhysics.Overlap(TossPhysics.BodyBox(m), TossPhysics.BodyBox(om))) overlapping.Add(Pair(b, o));

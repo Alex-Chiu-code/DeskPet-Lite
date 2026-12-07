@@ -74,7 +74,49 @@ def trampoline():
         d.ellipse(P([(x - 0.012, y - 0.03), (x + 0.012, y + 0.03)], w, h), fill=(255, 236, 160, 255))
     save(im, 'trampoline.png', w, h)
 
+def swing():
+    # 架子（不含座位）：整張畫布就是鞦韆的範圍，座位盪的時候也要在畫布裡
+    w, h = 640, 520
+    im = canvas(w, h); d = ImageDraw.Draw(im)
+    lw = 5 * SS
+    wood, wood2 = (214, 150, 108, 255), (236, 186, 140, 255)
+    for x0, x1 in ((0.05, 0.17), (0.95, 0.83)):   # 兩邊 A 字腳
+        for xb in (x0, x1):
+            d.line(P([(0.5 * (x0 + x1), 0.07), (xb, 1.0)], w, h), fill=INK, width=lw + 6 * SS)
+            d.line(P([(0.5 * (x0 + x1), 0.07), (xb, 1.0)], w, h), fill=wood, width=lw)
+    d.rounded_rectangle(P([(0.06, 0.04), (0.94, 0.10)], w, h), radius=8 * SS, fill=(250, 170, 190, 255), outline=INK, width=lw)
+    for x in (0.11, 0.89):
+        d.ellipse(P([(x - 0.02, 0.045), (x + 0.02, 0.095)], w, h), fill=wood2, outline=INK, width=int(lw * 0.6))
+    save(im, 'swing-frame.png', w, h)
+    # 座位＋鏈子：頂端收在圖片上緣正中間（轉軸）
+    w, h = 180, 380
+    im = canvas(w, h); d = ImageDraw.Draw(im)
+    for xe in (0.12, 0.88):   # 繩子：深色描邊＋淺色繩身（深色、淺色背景都看得到）
+        d.line(P([(0.5, 0.02), (xe, 0.91)], w, h), fill=INK, width=9 * SS)
+        d.line(P([(0.5, 0.02), (xe, 0.91)], w, h), fill=(236, 200, 150, 255), width=5 * SS)
+    d.rounded_rectangle(P([(0.02, 0.90), (0.98, 0.985)], w, h), radius=6 * SS, fill=(250, 200, 110, 255), outline=INK, width=5 * SS)
+    d.ellipse(P([(0.44, 0.0), (0.56, 0.04)], w, h), fill=(120, 120, 135, 255), outline=INK, width=2 * SS)
+    save(im, 'swing-seat.png', w, h)
+
+def seesaw():
+    # 底座：整張畫布就是蹺蹺板的範圍（木板翹起來也在裡面）
+    w, h = 640, 240
+    im = canvas(w, h); d = ImageDraw.Draw(im)
+    lw = 5 * SS
+    d.polygon(P([(0.5, 0.52), (0.40, 1.0), (0.60, 1.0)], w, h), fill=(140, 200, 240, 255), outline=INK)
+    d.line(P([(0.5, 0.52), (0.40, 1.0), (0.60, 1.0), (0.5, 0.52)], w, h), fill=INK, width=lw)
+    d.ellipse(P([(0.47, 0.47), (0.53, 0.63)], w, h), fill=(255, 220, 120, 255), outline=INK, width=lw)
+    save(im, 'seesaw-base.png', w, h)
+    # 木板：水平、左右對稱，轉軸在正中間
+    w, h = 640, 44
+    im = canvas(w, h); d = ImageDraw.Draw(im)
+    d.rounded_rectangle(P([(0.01, 0.12), (0.99, 0.88)], w, h), radius=12 * SS, fill=(250, 170, 190, 255), outline=INK, width=5 * SS)
+    for x in (0.06, 0.94):   # 兩端的握把
+        d.rounded_rectangle(P([(x - 0.012, 0.0), (x + 0.012, 0.3)], w, h), radius=3 * SS, fill=(236, 186, 140, 255), outline=INK, width=3 * SS)
+    d.line(P([(0.05, 0.38), (0.95, 0.38)], w, h), fill=(255, 215, 225, 255), width=3 * SS)
+    save(im, 'seesaw-plank.png', w, h)
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    slide(); trampoline()
+    slide(); trampoline(); swing(); seesaw()
     print('ok')

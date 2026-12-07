@@ -116,7 +116,7 @@ namespace CrossPet
             if (!full && dock == null && !dragging && !Toss.IsMoving(this)) SnapIntoScreen();
         }
         /// <summary>每秒量一次看得見的人物（換了圖、名牌開關、立繪剛量好）：夾位置、對話框、撞牆都用最新的</summary>
-        void MeasureNow() { if (++measureTick % 4 == 0 && !Toss.IsMoving(this)) _ = MeasureToss(); }
+        void MeasureNow() { if (++measureTick % 4 == 0 && !Toss.IsMoving(this) && !Play.Holds(this)) _ = MeasureToss(); }
 
         /// <summary>網頁要知道窗口哪一塊在螢幕上看得到（畫布座標），對話框才能縮進來，不被螢幕邊切掉（和 DPA 一樣）。
         /// 用看得見的人物中心所在那塊螢幕的工作區；沒變就回 null（不用再呼叫網頁）</summary>

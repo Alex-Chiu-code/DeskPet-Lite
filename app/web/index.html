@@ -2902,10 +2902,25 @@ function gearCue(cue, dir) {
   if (cue === 'crouch') { l.classList.add('crouch'); setTimeout(() => l.classList.remove('crouch'), 130) }
   if (cue === 'jump') tossEnd()
   if (cue === 'land') { tossEnd(); hop() }
-  if (cue === 'cheer') show('happy', true)
+  if (cue === 'cheer' || cue === 'swing') show('happy', true)
   if (cue === 'done' || cue === 'stop') { l.classList.remove('walking', 'crouch'); tossEnd() }
   if (cue === 'done') wanderDone('played')
 }
+// 站在鞦韆座位、蹺蹺板上：人物跟著歪（繞腳底轉；外殼每 40 毫秒內最多送一次）
+function gearTilt(deg) {
+  const f = $('figure')
+  if (tum.on) return
+  clearTimeout(tossTimer)
+  const a = artRect(), fr = f.getBoundingClientRect()
+  if (a && fr.width >= 1) {
+    const cx = ((a.left + a.right) / 2) * fit + fitX, cy = a.bottom * fit + fitY
+    f.style.transformOrigin = `${((cx - fr.left) / fr.width * 100).toFixed(1)}% ${((cy - fr.top) / fr.height * 100).toFixed(1)}%`
+  }
+  f.style.transition = 'transform .06s linear'
+  f.style.transform = deg ? `rotate(${deg}deg)` : ''
+}
+// 蹺蹺板上有人在等伴（外殼問閒著的同伴）：她閒著就去玩（外殼會讓她坐另一頭）
+function gearInvite() { if (!wandering && wanderFree()) startWander('play') }
 // 玩完一次（外殼發，只有主桌寵頁面收）：成就預留——發一個事件，現在沒有東西接，不碰小本子和好感度
 function gearPlayed(e) { try { window.dispatchEvent(new CustomEvent('deskpet-gear', { detail: e })) } catch {} }
 function wanderDir(d) { $('lean').style.setProperty('--dir', d < 0 ? -1 : 1) }

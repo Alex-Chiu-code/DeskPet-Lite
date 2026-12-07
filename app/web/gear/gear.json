@@ -1,15 +1,6 @@
 {
-  "slide": {
-    "name": "溜滑梯",
-    "image": "slide.png",
-    "height": 330,
-    "points": { "ladder": [0.20, 1.0], "top": [0.28, 0.19], "exit": [1.08, 1.0] },
-    "path": [[0.43, 0.20], [0.50, 0.24], [0.57, 0.31], [0.64, 0.42], [0.71, 0.56], [0.78, 0.69], [0.85, 0.80], [0.92, 0.87], [0.98, 0.89]]
-  },
-  "trampoline": {
-    "name": "彈跳床",
-    "image": "trampoline.png",
-    "height": 96,
-    "points": { "bed": [0.50, 0.36] }
-  }
+  "slide": {"name": "溜滑梯", "image": "slide.png", "height": 330, "points": {"ladder": [0.2, 1.0], "top": [0.28, 0.19], "exit": [1.08, 1.0]}, "path": [[0.43, 0.2], [0.5, 0.24], [0.57, 0.31], [0.64, 0.42], [0.71, 0.56], [0.78, 0.69], [0.85, 0.8], [0.92, 0.87], [0.98, 0.89]]},
+  "trampoline": {"name": "彈跳床", "image": "trampoline.png", "height": 96, "points": {"bed": [0.5, 0.36]}},
+  "swing": {"name": "鞦韆", "image": "swing-frame.png", "height": 360, "parts": [{"id": "seat", "image": "swing-seat.png", "pivot": [0.5, 0.0], "at": [0.5, 0.07], "width": 0.281}], "points": {"seat": [0.5, 0.727]}},
+  "seesaw": {"name": "蹺蹺板", "image": "seesaw-base.png", "height": 130, "parts": [{"id": "plank", "image": "seesaw-plank.png", "pivot": [0.5, 0.5], "at": [0.5, 0.55], "width": 1.0}], "points": {"left": [0.09, 0.459], "right": [0.91, 0.459]}}
 }

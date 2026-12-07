@@ -88,7 +88,7 @@ namespace CrossPet
             Every(250, () =>
             {
                 _ = UpdateHitRects();
-                if (++measureTick % 4 == 0 && !Toss.IsMoving(this)) _ = MeasureToss();   // 每秒量一次看得見的人物
+                if (++measureTick % 4 == 0 && !Toss.IsMoving(this) && !Play.Holds(this)) _ = MeasureToss();   // 每秒量一次看得見的人物
                 if (IsOpen && !parked && !leaving) WatchFloor();
                 if (!dragging && slideTimer?.IsEnabled != true) { RegroundIfPending(); Toss.Settle(this); Toss.KeepAboveFloor(this); }   // 有重力（活潑模式）：停在半空中的掉下來；陷到地面下的拉上來
                 if (IsOpen && !concealedShown) Native.TuckUnderTaskbar(hwnd);   // 站到工作列那裡：放到工作列下面

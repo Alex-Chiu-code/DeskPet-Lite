@@ -22,14 +22,28 @@ namespace CrossPet
         public double Height;                            // 人物大小 100% 時多高（DIP）
         public Dictionary<string, double[]> Points = new Dictionary<string, double[]>();   // 腳踩的點（圖的比例）
         public List<double[]> Path = new List<double[]>();                                 // 溜滑梯的滑道（圖的比例，從上到下）
+        public List<GearPart> Parts = new List<GearPart>();                                // 會轉的零件（鞦韆的座位、蹺蹺板的板子）
         public double[] P(string key) => Points.TryGetValue(key, out var v) ? v : null;
+        public GearPart Part(string id) => Parts.FirstOrDefault(p => p.Id == id);
+    }
+
+    /// <summary>會轉的零件：另一張圖，繞著自己的 pivot（零件圖的比例）轉，pivot 釘在底圖的 at（底圖的比例）；width = 零件寬 / 底圖寬</summary>
+    sealed class GearPart
+    {
+        public string Id, Image;
+        public double[] Pivot, At;
+        public double Width;
     }
 
     sealed class GearWindow : Forms.Form
     {
         public readonly GearSpec Spec;
         readonly Image source;
-        Bitmap scaled; int scaledW, scaledH;
+        readonly Dictionary<string, Image> partSrc;
+        readonly Dictionary<string, double> angles = new Dictionary<string, double>();   // 零件現在轉幾度（順時針為正）
+        Bitmap scaled, baseScaled; int scaledW, scaledH;
+        readonly Dictionary<string, Bitmap> partScaled = new Dictionary<string, Bitmap>();
+        Forms.Timer coast; string coastId; double coastA, coastT, coastStart;   // 人下來以後座位自己晃、慢慢停
         double squash;                                   // 彈跳床被踩下去多少（0～1）
         int dragOffset = int.MinValue;
         // 現在的位置和大小（實體像素）。圖是用 UpdateLayeredWindow 直接貼的，Form 的 Left／Top／Width 不會跟著更新，一律看這幾個
@@ -40,9 +54,9 @@ namespace CrossPet
         public int XR => XL + PW;
         public int YB => YT + PH;
 
-        public GearWindow(GearSpec spec, Image img)
+        public GearWindow(GearSpec spec, Image img, Dictionary<string, Image> parts)
         {
-            Spec = spec; source = img;
+            Spec = spec; source = img; partSrc = parts ?? new Dictionary<string, Image>();
             FormBorderStyle = Forms.FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = Forms.FormStartPosition.Manual;
@@ -96,6 +110,55 @@ namespace CrossPet
             Render(XL, YT, PW, PH);
         }
 
+        public double Angle(string id) => angles.TryGetValue(id, out var a) ? a : 0;
+
+        /// <summary>零件轉到 deg 度（順時針為正）。玩的人在控制：停掉自己晃</summary>
+        public void SetAngle(string id, double deg) { coast?.Stop(); Turn(id, deg); }
+
+        void Turn(string id, double deg)
+        {
+            if (Math.Abs(deg - Angle(id)) < 0.15) return;
+            angles[id] = deg;
+            if (Visible) Render(XL, YT, PW, PH);
+        }
+
+        /// <summary>沒人了：鞦韆座位從現在的角度自己晃、越晃越小；其他的（蹺蹺板）擺回水平。彈跳床回原樣</summary>
+        public void Release()
+        {
+            SetSquash(0);
+            foreach (var p in Spec.Parts)
+            {
+                var a = Angle(p.Id);
+                if (coast != null && coast.Enabled && coastId == p.Id) continue;   // 已經在自己晃了
+                if (Spec.Id == "swing" && Math.Abs(a) > 0.5)
+                {
+                    coastId = p.Id; coastA = a; coastT = 1.8; coastStart = Toss.Now;
+                    if (coast == null) { coast = new Forms.Timer { Interval = 30 }; coast.Tick += (_, __) => CoastTick(); }
+                    coast.Start();
+                }
+                else SetAngle(p.Id, 0);
+            }
+        }
+
+        void CoastTick()
+        {
+            var t = Toss.Now - coastStart;
+            var amp = coastA * Math.Exp(-t / 2.2);
+            if (Math.Abs(amp) < 0.4 || !Visible) { coast.Stop(); Turn(coastId, 0); return; }
+            Turn(coastId, amp * Math.Cos(2 * Math.PI * t / coastT));
+        }
+
+        /// <summary>零件上的點（底圖的比例，零件沒轉時的位置）在零件轉 deg 度時，螢幕上的實體像素</summary>
+        public (double x, double y) AtPart(double[] p, string id, double deg)
+        {
+            var part = Spec.Part(id);
+            if (part == null) return At(p);
+            double cx = XL + part.At[0] * PW, cy = YT + part.At[1] * PH;
+            double dx = XL + p[0] * PW - cx, dy = YT + p[1] * PH - cy;
+            var r = deg * Math.PI / 180;
+            return (cx + dx * Math.Cos(r) - dy * Math.Sin(r), cy + dx * Math.Sin(r) + dy * Math.Cos(r));
+        }
+
         /// <summary>腳踩的點換成螢幕上的實體像素（squash：彈跳床壓下去時床面跟著低一點）</summary>
         public (double x, double y) At(double[] p) => (XL + p[0] * PW, YT + p[1] * PH + (Spec.Id == "trampoline" ? squash * PH * 0.12 : 0));
 
@@ -105,8 +168,18 @@ namespace CrossPet
             XL = x; YT = y; PW = w; PH = h;
             if (scaled == null || scaledW != w || scaledH != h)
             {
-                scaled?.Dispose();
+                // 大小變了：底圖和零件先縮好存著（動的時候每一格只貼現成的圖，不重新縮）
+                scaled?.Dispose(); baseScaled?.Dispose();
+                foreach (var b in partScaled.Values) b.Dispose();
+                partScaled.Clear();
                 scaled = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+                baseScaled = Scale(source, w, h);
+                foreach (var p in Spec.Parts)
+                    if (partSrc.TryGetValue(p.Id, out var img))
+                    {
+                        var pw = Math.Max(1, (int)Math.Round(p.Width * w));
+                        partScaled[p.Id] = Scale(img, pw, Math.Max(1, (int)Math.Round(pw * (double)img.Height / img.Width)));
+                    }
                 scaledW = w; scaledH = h;
             }
             using (var g = Graphics.FromImage(scaled))
@@ -114,10 +187,36 @@ namespace CrossPet
                 g.Clear(Color.Transparent);
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                 g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                var sh = (int)Math.Round(h * (1 - squash * 0.12));   // 壓扁：底不動，往下壓
-                g.DrawImage(source, new Rectangle(0, h - sh, w, sh));
+                if (squash > 0)
+                {
+                    var sh = (int)Math.Round(h * (1 - squash * 0.12));   // 壓扁：底不動，往下壓
+                    g.DrawImage(source, new Rectangle(0, h - sh, w, sh));
+                }
+                else g.DrawImageUnscaled(baseScaled, 0, 0);
+                g.InterpolationMode = InterpolationMode.Bilinear;
+                foreach (var p in Spec.Parts)
+                {
+                    if (!partScaled.TryGetValue(p.Id, out var bm)) continue;
+                    var st = g.Save();
+                    g.TranslateTransform((float)(p.At[0] * w), (float)(p.At[1] * h));
+                    g.RotateTransform((float)Angle(p.Id));
+                    g.DrawImage(bm, (float)(-p.Pivot[0] * bm.Width), (float)(-p.Pivot[1] * bm.Height), bm.Width, bm.Height);
+                    g.Restore(st);
+                }
             }
             Layered.Update(this, scaled, x, y);
+        }
+
+        static Bitmap Scale(Image img, int w, int h)
+        {
+            var bm = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+            using (var g = Graphics.FromImage(bm))
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.DrawImage(img, new Rectangle(0, 0, w, h));
+            }
+            return bm;
         }
     }
 
@@ -186,6 +285,16 @@ namespace CrossPet
                         foreach (var p in pd) if (p.Value is object[] a && a.Length == 2) s.Points[p.Key] = new[] { Convert.ToDouble(a[0]), Convert.ToDouble(a[1]) };
                     if (d.TryGetValue("path", out var pa) && pa is object[] list)
                         foreach (var p in list) if (p is object[] a && a.Length == 2) s.Path.Add(new[] { Convert.ToDouble(a[0]), Convert.ToDouble(a[1]) });
+                    if (d.TryGetValue("parts", out var pt) && pt is object[] parts)
+                        foreach (var p in parts)
+                            if (p is Dictionary<string, object> q && q.TryGetValue("pivot", out var pv) && pv is object[] pva && q.TryGetValue("at", out var at) && at is object[] ata)
+                                s.Parts.Add(new GearPart
+                                {
+                                    Id = q["id"] as string, Image = q["image"] as string,
+                                    Pivot = new[] { Convert.ToDouble(pva[0]), Convert.ToDouble(pva[1]) },
+                                    At = new[] { Convert.ToDouble(ata[0]), Convert.ToDouble(ata[1]) },
+                                    Width = q.TryGetValue("width", out var wv) ? Convert.ToDouble(wv) : 1,
+                                });
                     specs[s.Id] = s;
                 }
             }
@@ -261,8 +370,14 @@ namespace CrossPet
                 if (!placed.TryGetValue(kv.Key, out var g))
                 {
                     Image img;
-                    try { img = Image.FromFile(Path.Combine(Dir, spec.Image)); } catch (Exception e) { Store.Log("器材圖讀不到: " + e.Message); continue; }
-                    g = new GearWindow(spec, img);
+                    var parts = new Dictionary<string, Image>();
+                    try
+                    {
+                        img = Image.FromFile(Path.Combine(Dir, spec.Image));
+                        foreach (var p in spec.Parts) parts[p.Id] = Image.FromFile(Path.Combine(Dir, p.Image));
+                    }
+                    catch (Exception e) { Store.Log("器材圖讀不到: " + e.Message); continue; }
+                    g = new GearWindow(spec, img, parts);
                     placed[kv.Key] = g;
                 }
                 var d = kv.Value as Dictionary<string, object>;
