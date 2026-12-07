@@ -13,6 +13,16 @@ html, body { margin: 0; background: var(--bg); }
 body { font: 13px/1.5 -apple-system, var(--cjk-ui, "PingFang TC", "Microsoft JhengHei UI"), "Segoe UI", sans-serif; color: var(--ink); padding: 14px 16px 20px; }
 h1 { font-size: 15px; margin: 0 0 2px; }
 .sub { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+/* UI 改版 2：頁首放目前角色的探頭頭像；說明文字收進「?」（滑上去看，點一下固定打開；紅字警告一直顯示） */
+.head { display: flex; align-items: center; gap: 12px; }
+.head img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; object-position: left bottom; flex: none; margin-bottom: 10px;
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel)); border: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.head img:not([src]), .head img[src=""] { visibility: hidden; }
+.tipbtn { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; padding: 0; margin-left: 5px; vertical-align: 1px;
+  border-radius: 50%; border: 1px solid var(--line); background: var(--field); color: var(--muted); font-size: 10px; line-height: 1; cursor: pointer; }
+.tipbtn:hover, .item.tip-open .tipbtn { border-color: var(--accent); color: var(--accent); }
+.item .label small.tip:not(.warn) { display: none; }
+.item.tip-open .label small.tip, .item:has(.tipbtn:hover) .label small.tip { display: block; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
 .card h2 { font-size: 11px; font-weight: 600; color: var(--muted); margin: 0; padding: 8px 14px 4px; letter-spacing: .04em; }
 .item { display: flex; align-items: center; gap: 12px; padding: 9px 14px; border-top: 1px solid var(--line); min-height: 42px; }
@@ -121,8 +131,8 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
 #toast.show { opacity: .92; }
 </style></head>
 <body>
-<h1>DeskPet-Lite 設置</h1>
-<div class="sub" id="version"></div>
+<div class="head"><img id="headAvatar" alt=""><div><h1>DeskPet-Lite 設置</h1>
+<div class="sub" id="version"></div></div></div>
 
 <div class="card hidden" id="updateCard">
   <div class="item"><div class="label"><b id="updateText"></b><small>自動下載、安裝並重新打開，設置、角色和 AI 接入都保留。</small></div>
@@ -130,7 +140,7 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
 </div>
 
 <nav class="tabs" id="tabs">
-  <button data-tab="look">外觀</button><button data-tab="character">角色</button><button data-tab="quota">額度</button><button data-tab="ai">接入 AI</button><button data-tab="links">連線</button><button data-tab="general">通用</button><button data-tab="news">更新紀錄</button>
+  <button data-tab="look">外觀</button><button data-tab="character">角色</button><button data-tab="ai">AI</button><button data-tab="general">通用</button><button data-tab="news">更新紀錄</button>
 </nav>
 
 <div class="card" data-tab="look">
@@ -179,7 +189,7 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
   <div id="friendRows"></div>
 </div>
 
-<div class="card" data-tab="quota">
+<div class="card" data-tab="ai">
   <div class="item"><div class="label"><span id="gptLabel">顯示 GPT 額度<small id="gptNote">讓電腦上的 Codex 自己查用量（不對話、不耗額度，不碰登錄憑據）</small></span></div>
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="gptQuota"><span></span></label></div></div>
   <div class="item"><div class="label">顯示 Gemini 額度<small>詢問本機正在運行的 Antigravity</small></div>
@@ -202,7 +212,7 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
   <div id="integrations"></div>
 </div>
 
-<div class="card" data-tab="links">
+<div class="card" data-tab="character">
   <h2>每個角色連哪幾家 AI</h2>
   <div class="item"><div class="label"><small>開著「秘書」的角色在畫面上時，會演她連著的 AI 的工作，小本子和好感度也跟著她累積；
     沒開就不演、也不累積。同一家 AI 可以連好幾位秘書，誰在場誰演。都不在場時，記給那家 AI 自己的角色（她是秘書的話）。</small></div></div>
@@ -337,6 +347,9 @@ function renderLinks() {
 
 function setState(s) {
   state = s
+  queueMicrotask(foldTips)   // 有些說明是畫出來的（接入 AI、連線）：畫完再收一次
+  { const me = s.characters?.find(c => c.id === s.character), src = me?.images?.avatar || me?.images?.idle || ''
+    if ($('headAvatar').getAttribute('src') !== src) $('headAvatar').src = src }
   applyTheme(s.uiTheme === 'classic' ? null : s.characters?.find(c => c.id === s.character)?.accent)   // 視窗配色跟著角色（theme.js）
   renderLinks()
   if (s.appVersion) { renderNews(); if (document.querySelector('#tabs [data-tab="news"]').classList.contains('on')) markNewsSeen(); renderNewsDot() }
@@ -617,7 +630,21 @@ $('mainPetSelect').onchange = () => post({ cmd: 'set', key: 'mainPet', value: $(
 for (const r of document.querySelectorAll('input[name=petsRest]')) r.onchange = () => post({ cmd: 'set', key: 'petsRest', value: r.value })
 
 // 標籤頁：記住上次看的是哪一頁（每個人自己的小習慣，存不下也沒關係）
+const TAB_ALIAS = { quota: 'ai', links: 'character' }   // UI 改版 2：額度併進 AI、連線併進角色；舊的名字（「新功能」卡片、上次停的分頁）照樣能跳
+function foldTips() {
+  for (const small of document.querySelectorAll('.item .label small')) {
+    const label = small.closest('.label')
+    if (small.classList.contains('tip') || !label || label.closest('#updateCard')) continue
+    const own = [...label.childNodes].filter(n => n !== small).map(n => n.textContent).join('').trim()
+    if (!own) continue   // 整段只有說明（例如「連線」的說明）：照樣顯示
+    small.classList.add('tip')
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tipbtn'; b.textContent = '?'; b.title = ''
+    b.onclick = e => { e.stopPropagation(); small.closest('.item').classList.toggle('tip-open') }
+    small.before(b)
+  }
+}
 function showTab(tab) {
+  tab = TAB_ALIAS[tab] || tab
   if (!document.querySelector(`.card[data-tab="${tab}"]`)) tab = 'look'
   for (const el of document.querySelectorAll('[data-tab]')) el.classList.toggle('on', el.dataset.tab === tab)
   try { localStorage.setItem('deskpet-lite-settings-tab', tab) } catch {}
@@ -674,6 +701,7 @@ function renderNews() {
 for (const b of $('tabs').children) b.onclick = () => showTab(b.dataset.tab)
 let lastTab = null
 try { lastTab = localStorage.getItem('deskpet-lite-settings-tab') } catch {}
+foldTips()
 showTab(lastTab || 'look')
 
 post({ cmd: 'get' })
