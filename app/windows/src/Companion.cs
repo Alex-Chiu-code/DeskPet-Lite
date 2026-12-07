@@ -81,6 +81,7 @@ namespace CrossPet
                 Native.GetWindowRect(hwnd, out var r);
                 var (x, y) = pet.CompanionOrigin(Key, r.Right - r.Left, r.Bottom - r.Top);
                 Native.MoveTo(hwnd, x, y);
+                if (Toss.SavedOnFloor(OriginKey)) regroundUntil = DateTime.Now.AddSeconds(8);   // 上次站在地上：量好人物範圍後放回地上（Toss.Reground）
                 SaveOrigin();   // 走了以後這個客戶端又幹活：回到這裡出現
                 SyncWithMain();
             };
@@ -89,7 +90,7 @@ namespace CrossPet
                 _ = UpdateHitRects();
                 if (++measureTick % 4 == 0 && !Toss.IsMoving(this)) _ = MeasureToss();   // 每秒量一次看得見的人物
                 if (IsOpen && !parked && !leaving) WatchFloor();
-                if (!dragging && slideTimer?.IsEnabled != true) { Toss.Settle(this); Toss.KeepAboveFloor(this); }   // 有重力（活潑模式）：停在半空中的掉下來；陷到地面下的拉上來
+                if (!dragging && slideTimer?.IsEnabled != true) { RegroundIfPending(); Toss.Settle(this); Toss.KeepAboveFloor(this); }   // 有重力（活潑模式）：停在半空中的掉下來；陷到地面下的拉上來
                 if (IsOpen && !concealedShown) Native.TuckUnderTaskbar(hwnd);   // 站到工作列那裡：放到工作列下面
                 if (ready && !closed && !concealedShown) { var js = Pet.VisibleAreaJs(hwnd, tossInsets, pageW); if (js != null && js != lastVisibleJs) { lastVisibleJs = js; Js(js); } }   // 對話框縮進螢幕裡
             });
@@ -198,6 +199,7 @@ namespace CrossPet
                 Native.GetWindowRect(hwnd, out var r);
                 var (x, y) = pet.CompanionOrigin(Key, r.Right - r.Left, r.Bottom - r.Top);
                 Native.MoveTo(hwnd, x, y);
+                if (Toss.SavedOnFloor(OriginKey)) regroundUntil = DateTime.Now.AddSeconds(8);   // 上次站在地上：量好人物範圍後放回地上（Toss.Reground）
                 SaveOrigin();
                 // 備著時是「藏著」的樣子（透明、鼠標穿過）：按主桌寵現在藏沒藏重新對一遍
                 concealedShown = true;
@@ -320,15 +322,23 @@ namespace CrossPet
             Js($"applyCharState({Pet.Q(ai)}, {json})");
         }
 
-        /// <summary>自動記位置（物理像素，和主桌寵的 position 一樣）。集合來、還沒收編客戶端的（&lt;角色&gt;@gather）不記：
-        /// 下次集合要在主桌寵旁邊重新排開；你拖過的照樣記（force）</summary>
+        /// <summary>自動記位置（物理像素，和主桌寵的 position 一樣）。
+        /// 叫出來的（DeskPet-Lite 設計第 3 項「記住站在哪裡，重開後還在」）一律記在 &lt;角色&gt;@gather：
+        /// 收編了客戶端（key 換成 &lt;角色&gt;@&lt;客戶端&gt;）也同時記一份，重開時她先以 @gather 回來，才找得到</summary>
         void SaveOrigin(bool force = false)
         {
-            if (hwnd == IntPtr.Zero || closed || (!force && Key.EndsWith("@gather"))) return;
+            if (hwnd == IntPtr.Zero || closed) return;
             Native.GetWindowRect(hwnd, out var r);
-            Store.Settings[OriginKey] = new Dictionary<string, object> { ["x"] = r.Left, ["y"] = r.Top };
+            var floor = Regrounding || Toss.OnFloor(this);
+            Store.Settings[OriginKey] = new Dictionary<string, object> { ["x"] = r.Left, ["y"] = r.Top, ["floor"] = floor };
+            if (Via == "gather" && !Key.EndsWith("@gather"))
+                Store.Settings["origin-" + Character + "@gather"] = new Dictionary<string, object> { ["x"] = r.Left, ["y"] = r.Top, ["floor"] = floor };
             Store.SaveSettings();
         }
+        /// <summary>重開後還沒放回地上（最多等 8 秒）</summary>
+        DateTime regroundUntil;
+        bool Regrounding => DateTime.Now < regroundUntil;
+        void RegroundIfPending() { if (Regrounding && Toss.Reground(this)) regroundUntil = default; }
 
         // ---------------- 能點到的區域（和主桌寵的 UpdateHitRects 一樣） ----------------
         string lastHitRects;

@@ -70,6 +70,12 @@ namespace CrossPet
             {
                 var standing = new HashSet<string>(companions.Values.Select(c => c.Character));
                 call = new Forms.ToolStripMenuItem("叫她出來");
+                // 數量不設上限，只提示建議數量（設計第 3 項：打遊戲時較省資源；超過只提示、不擋）
+                var many = standing.Count >= RecommendedCompanions;
+                var hint = new Forms.ToolStripMenuItem(many ? $"⚠ 已經 {standing.Count} 隻了，建議 {RecommendedCompanions} 隻以內（打遊戲時較省資源）"
+                                                             : $"現在 {standing.Count} 隻・建議 {RecommendedCompanions} 隻以內") { Enabled = false };
+                call.DropDownItems.Add(hint);
+                call.DropDownItems.Add(new Forms.ToolStripSeparator());
                 foreach (var (id, name) in others)
                 {
                     var cid = id;
@@ -78,7 +84,9 @@ namespace CrossPet
                     call.DropDownItems.Add(item);
                 }
             }
-            menu.Items.Add(Group("夥伴", call, Item("集合！", GatherCompanions), pageGathering ? Item("解散", DismissCompanions) : null));
+            var gatherAll = Item("集合！", GatherCompanions);
+            if (others.Count > RecommendedCompanions) gatherAll.ToolTipText = $"會叫出 {others.Count} 隻，超過建議的 {RecommendedCompanions} 隻（打遊戲時較吃資源）";
+            menu.Items.Add(Group("夥伴", call, gatherAll, pageGathering ? Item("解散", DismissCompanions) : null));
 
             // 換衣服：點的那隻的角色有別的衣服（皮膚）時列出來，原版排第一。衣服按角色記，同一個角色的幾隻一起換（Wear）
             if (Store.SkinChoices.TryGetValue(target, out var outfits) && outfits.Count > 0)
@@ -176,6 +184,9 @@ namespace CrossPet
             menu.Items.Add(Item("退出 DeskPet-Lite", UserQuit));
             Lang.Apply(menu.Items);   // 简体模式：整份選單（含子選單）顯示前換字
         }
+
+        /// <summary>同時叫出來的建議數量（只提示，不擋）</summary>
+        const int RecommendedCompanions = 4;
 
         /// <summary>切換陪伴／活潑模式（全部角色一起）。切到陪伴：就地停下，不回原位（正在掉的照沒重力的規則滑完停下）；
         /// 切到活潑：有重力的話，停在半空中的會在下一輪（0.25 秒內）掉下來（Toss.Settle）</summary>

@@ -31,13 +31,18 @@ namespace CrossPet
             else { var wa = Forms.Screen.PrimaryScreen.WorkingArea; x = wa.Right - w - 40; y = wa.Bottom - h - 100; }
             var (cx, cy) = ClampFigure(x, y, w, h, FigureInsets);
             Native.MoveTo(hwnd, cx, cy);
+            if (Toss.SavedOnFloor("position")) regroundUntil = DateTime.Now.AddSeconds(8);   // 上次站在地上：量好人物範圍後放回地上（Toss.Reground）
             Raise();
         }
         void SavePosition()
         {
             Native.GetWindowRect(hwnd, out var r);
-            Store.Settings["position"] = new Dictionary<string, object> { ["x"] = r.Left, ["y"] = r.Top };
+            Store.Settings["position"] = new Dictionary<string, object> { ["x"] = r.Left, ["y"] = r.Top, ["floor"] = Regrounding || Toss.OnFloor(this) };
             Store.SaveSettings();
         }
+        /// <summary>重開後還沒放回地上（最多等 8 秒）</summary>
+        DateTime regroundUntil;
+        bool Regrounding => DateTime.Now < regroundUntil;
+        void RegroundIfPending() { if (Regrounding && Toss.Reground(this)) regroundUntil = default; }
     }
 }

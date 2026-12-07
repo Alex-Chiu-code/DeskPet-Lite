@@ -83,6 +83,29 @@ namespace CrossPet
             b.TossStopped();
         }
 
+        /// <summary>存位置時一起記：她是不是站在地上（重開時放回地上用，見 Reground）</summary>
+        public static bool OnFloor(ITossBody b)
+        {
+            if (!Read(b, out var m)) return false;
+            RefreshScreensSoon();
+            return TossPhysics.Grounded(m, screens);
+        }
+        /// <summary>存著的位置（settings 裡的 {x, y, floor}）記的是不是站在地上</summary>
+        public static bool SavedOnFloor(string key) =>
+            Store.Settings.TryGetValue(key, out var v) && v is Dictionary<string, object> d && d.TryGetValue("floor", out var f) && f is bool fb && fb;
+        /// <summary>重開後：上次站在地上的放回地上。窗口剛開時尺寸、量到的人物範圍都還不是最後的，按那時夾的位置會浮在半空；
+        /// 量到人物範圍（insets）才做。回傳 true = 做完了（不用再叫）</summary>
+        public static bool Reground(ITossBody b)
+        {
+            if (b.TossInsets == null) return false;
+            if (!b.TossReady || moving.ContainsKey(b) || Wander.IsWalking(b) || !Read(b, out var m)) return false;
+            var floor = FloorOf(m);
+            var dy = floor.B - m.Bottom;
+            if (Math.Abs(dy) >= 1) Native.MoveTo(b.TossHandle, (int)Math.Round(m.X), (int)Math.Round(m.Y + dy));
+            b.TossStopped();
+            return true;
+        }
+
         /// <summary>輕輕推一下（活潑模式走路撞到、跳）：不演「被丟出去」，照物理滑或飛，停下時照常存位置</summary>
         public static bool Nudge(ITossBody b, double vx, double vy)
         {
