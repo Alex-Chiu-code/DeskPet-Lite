@@ -1,21 +1,21 @@
-# 03-swing-seat
+# 10-soccer-ball
 
-Save as: 03-swing-seat.png
+Save as: 10-soccer-ball.png
 Image size: 1024x1024 (square)
-Attach (in this order): refs/style-claude-idle.png, refs/style-gemini-idle.png, refs/style-kimi-idle.png, refs/style-deepseek-idle.png, 01-slide, 02-swing-frame
-Note: The app swings this part left and right around the top centre, so keep the two chains symmetric and the top ends close together at the top centre.
+Attach (in this order): style-claude-idle.png, style-gemini-idle.png, style-kimi-idle.png, style-deepseek-idle.png, layout-10-soccer-ball.png, 01-slide (your approved result), 08-soccer-goal (your approved result)
+Note: Draw it perfectly round: the app spins it.
 
 ---- copy everything below this line into the AI ----
 
 STYLE LOCK (same for every image in this set):
-- This is a prop for an existing desktop-pet app. The attached character images are the style reference: chibi anime girls, about 2.5 heads tall.
+- This is a prop for an existing desktop-pet app. The attached character images (style-*.png) are the style reference: chibi anime girls, about 2.5 heads tall.
 - Match their art style exactly: clean confident dark-brown lineart with a continuous closed outline around the whole object, soft cel shading (base colour + one soft shadow tone + small highlights), gentle gradients, warm and soft palette, slightly rounded, toy-like proportions. It must look like it was drawn by the same illustrator, at the same level of polish and detail. Not 3D, not a photo, not flat vector clip-art, not pixel art.
 - Materials: painted wood with visible but subtle grain, smooth rounded metal tubes, soft fabric or rope where relevant. Colours: cream, warm honey wood, soft coral orange, mint green and sky blue accents. Cute and well made, like a premium toy playground.
 - Background: REAL transparent background (PNG with alpha). If transparent output is not possible, use one flat solid #FF00FF magenta background instead, with no gradient and no anti-aliased halo, and do not use magenta anywhere in the object.
 - Nothing else in the image: no characters, no ground, no grass, no cast shadow, no glow, no text, no logo, no frame, no sparkles.
-- The object is centred, complete (nothing cut off by the image edge), with a small empty margin on all sides. Whatever stands on the ground touches the bottom margin line.
-- Camera: straight-on front view at the character's eye level, the same viewpoint as the character sprites, with only a slight 3/4 turn where noted.
+- The object is complete (nothing cut off by the image edge), with a small empty margin on all sides. Whatever stands on the ground touches the bottom margin line.
 - SCALE: H = the standing height of one chibi character. Sizes below are given in H so the prop fits the characters.
+- LAYOUT: the attached layout-*.png is a rough placeholder that the app's physics is built on. Keep its layout, viewpoint and proportions (where each part is, which side faces where, the overall width-to-height ratio) and redraw it properly in the style above. Do not copy its flat colours or thin lines.
 
 DRAW THIS:
-Only the SEAT of the swing from 02-swing-frame, with its two chains (or ropes), seen from the front. The chains go straight up and end at the TOP-CENTRE of the image (this is the pivot point the app rotates around). Seat: a small wooden plank about 0.6 H wide; chains about 1.1 H long. Nothing else.
+Only one small SOCCER BALL, perfectly round, filling about 80% of the image, seen straight on, cute toy look with soft coloured patches. Its real size in the app is about 0.19 H.
