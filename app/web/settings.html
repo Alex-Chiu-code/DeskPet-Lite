@@ -156,7 +156,8 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="followEvents"><span></span></label></div></div>
   <div class="item"><div class="label">隨機彩蛋<small>偶爾有別的角色冒出來搗亂；關掉後右鍵「召喚彩蛋」還能手動看</small></div>
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="eggs"><span></span></label></div></div>
-  <div class="item"><div class="label">幾個 AI 各顯示一隻<small>同時開著幾個 AI 時，每個各來一隻</small></div>
+  <!-- DeskPet-Lite：AI 工作時不再自動叫角色出來（大家平等，場上的秘書才演），這幾項收起來 -->
+  <div class="item hidden" id="multiPetsRow"><div class="label">幾個 AI 各顯示一隻<small>同時開著幾個 AI 時，每個各來一隻</small></div>
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="multiPets"><span></span></label></div></div>
   <div class="item indent" id="mainPetRow"><div class="label">主桌寵</div>
     <div class="ctl choices"><label><input type="radio" name="mainPet" value="rule">先來的當</label>
@@ -394,8 +395,8 @@ function renderMultiPets(s) {
   const on = !!s.multiPets
   let seen = on
   try { if (on) localStorage.setItem(MULTI_SEEN, '1'); else seen = localStorage.getItem(MULTI_SEEN) === '1' } catch {}
-  $('mainPetRow').classList.toggle('hidden', !on)
-  $('petsRestRow').classList.toggle('hidden', !on)
+  $('mainPetRow').classList.toggle('hidden', true)    // DeskPet-Lite：收起（見上面 multiPetsRow）
+  $('petsRestRow').classList.toggle('hidden', true)
   // 主桌寵：""= 跟著規則換，否則固定的角色 id；下拉是外殼給的可切換角色（不含彩蛋）。固定的角色不在列表裡了也列出來，免得悄悄換掉
   const main = s.mainPet || '', sel = $('mainPetSelect')
   if (document.activeElement !== sel) {

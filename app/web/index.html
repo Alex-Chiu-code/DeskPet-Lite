@@ -1940,8 +1940,8 @@ function applyClientState(character, client, s) {
   if (!companionsActive() || !s || !character || !client) return
   clientStateSeen[character] = true
   updateCompanions()
-  const key = character + '@' + client
-  if (character === mainCharacter() ? ownPlays() && (!claim?.key || claim.key === key) : standsIn(character)) playCharState(character, s)
+  // 主桌寵自己那家的每個客戶端都演（不再有幹活冒出來的那隻接別的客戶端）
+  if (character === mainCharacter() ? ownPlays() : standsIn(character)) playCharState(character, s)
   else noteVerdict(character, s, 'other-client')
 }
 // 集合！每個角色各叫一隻（不含主桌寵正演著的、彩蛋角色），一隻接一隻登場
@@ -2120,6 +2120,8 @@ function updateCompanions() {
   }
   claim = Companions.mainClaim({ mainCharacter: main, foreground, clients, last: claim, nowMs })
   if (nowMs < companionsReadyAt) return
+  // DeskPet-Lite（使用者定的「大家平等」）：AI 工作時不再自動叫角色出來（workPets: false），場上沒有她的秘書就算了；
+  // 場上每一隻（主桌寵、叫出來的）是哪家 AI 的秘書，就一起演那家的工作（外殼 ForwardToPlayers 轉狀態給她們）
   const covered = new Set(playsOf(main).filter(id => id !== main))   // 主桌寵連著、在演的那幾家：不另外叫一隻
   // 連線頁：誰出來演這個客戶端。這家自己的角色是秘書就是她；不然在場已經有它的秘書就不叫（她在演）；
   // 再不然叫第一位連著它的秘書來代班（站在這個客戶端的位置，走的規則照舊）；都沒有就不叫
@@ -2137,7 +2139,7 @@ function updateCompanions() {
   }
   const r = Companions.decide({
     nowMs, clients, claimKey: claim.key, mainCharacter: main, playerFor, inAI: Companions.inAISoftware({ foreground, clients, nowMs }),
-    rest: multiPets.rest, gathered, running: runningKeys, coveredByStandIn: covered, prev: companionsState, workPets: multiPets.on, characterOf,
+    rest: multiPets.rest, gathered, running: runningKeys, coveredByStandIn: covered, prev: companionsState, workPets: false, characterOf,
   })
   // 新來的那隻的 id 不能和別的撞：集合接管了幹活那隻後 id 留著舊 key，那個客戶端之後可能又冒一隻同 key 的。
   // 這一輪剛走的那幾只的 id 也不復用（外殼正讓她說 bye）

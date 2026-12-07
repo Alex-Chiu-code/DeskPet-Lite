@@ -353,8 +353,7 @@ namespace CrossPet
                 clientStates[key] = (json, pose, fi.LastWriteTimeUtc);
                 if (Paused) continue;
                 Js($"applyClientState({Q(character)}, {Q(client)}, {json})");
-                foreach (var c in companions.Values.Where(c => c.Key == key && c.Character == character)) c.ApplyState(json, pose);
-                ForwardToSecretaries(character, json, pose);   // 代班站在這個客戶端位置的秘書也從這裡拿
+                ForwardToPlayers(character, json, pose);
             }
         }
 
@@ -363,15 +362,19 @@ namespace CrossPet
         {
             charStates[id] = (json, pose, at);
             if (!CompanionsForwarding || Paused || clientStateSeen.Contains(id)) return;
-            foreach (var c in companions.Values.Where(c => c.Character == id && c.Client != null)) c.ApplyState(json, pose);
-            ForwardToSecretaries(id, json, pose);
+            ForwardToPlayers(id, json, pose);
         }
 
-        /// <summary>連線頁（DeskPet-Lite）：站著的額外那幾隻裡，是 ai 秘書的也演這份工作（她的頁面按 setLinks 把它當成自己的，見 standsIn）</summary>
-        void ForwardToSecretaries(string ai, string json, string pose)
+        /// <summary>大家平等（DeskPet-Lite）：站著的每一隻，是 ai 的秘書（連線頁；沒設過 = 連自己那家）就演這份工作，
+        /// 幾隻都是就幾隻一起演；不是秘書的不演（她自己那家也一樣）。她的頁面按 setLinks 把別家的當成自己的（standsIn）</summary>
+        void ForwardToPlayers(string ai, string json, string pose)
         {
             var links = Links;
-            foreach (var c in companions.Values.Where(c => c.Character != ai && Plays(links, c.Character, ai))) c.ApplyStandIn(ai, json, pose);
+            foreach (var c in companions.Values.Where(c => Plays(links, c.Character, ai)))
+            {
+                if (c.Character == ai) c.ApplyState(json, pose);
+                else c.ApplyStandIn(ai, json, pose);
+            }
         }
 
         /// <summary>會話表變了（Poll 讀到 &lt;角色&gt;-sessions.json 時調）：每隻拿她自己客戶端的那份</summary>
