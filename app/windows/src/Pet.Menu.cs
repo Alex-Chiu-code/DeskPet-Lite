@@ -53,6 +53,12 @@ namespace CrossPet
             var target = who?.Character ?? current;
             Action<string> hers = js => { if (who != null) who.Js(js); else Js(js); };
             menu.Items.Add(Item("我們的小本子", () => { if (who != null) who.OpenOwnNotebook(); else OpenOwnNotebook(); }));
+            // Token：錢包、顯卡、抽卡、圖鑑（兩種模式都有；和小本子一樣是開一個視窗，放最上層）
+            menu.Items.Add(Item("Token…", () =>
+            {
+                if (tokenWindow == null) { tokenWindow = new TokenWindow(env); tokenWindow.Closed += () => tokenWindow = null; }
+                tokenWindow.Show();
+            }));
 
             var eggItem = Item("召喚彩蛋", () => Js("playEgg(true)"));
             eggItem.Enabled = eggAllowed && !mainAway;   // 有別的桌寵在場時不演彩蛋（頁面發 eggAllowed:false）；主桌寵在家也不演
@@ -87,6 +93,18 @@ namespace CrossPet
             var gatherAll = Item("集合！", GatherCompanions);
             if (others.Count > RecommendedCompanions) gatherAll.ToolTipText = $"會叫出 {others.Count} 隻，超過建議的 {RecommendedCompanions} 隻（打遊戲時較吃資源）";
             menu.Items.Add(Group("夥伴", call, gatherAll, pageGathering ? Item("解散", DismissCompanions) : null));
+            // 玩（活潑模式才有）：擺出器材（擺著的打勾，再點一下收起）、丟一顆球下來（在場時多一個「收起球」）
+            if (Modes.IsLively)
+            {
+                Forms.ToolStripMenuItem gear = null;
+                if (Gears.Specs.Count > 0)
+                {
+                    gear = new Forms.ToolStripMenuItem("擺出器材");
+                    foreach (var spec in Gears.Specs) { var gid = spec.Id; gear.DropDownItems.Add(Item(spec.Name, () => Gears.Toggle(gid), Gears.IsPlaced(gid))); }
+                    if (Gears.Specs.Any(s => Gears.IsPlaced(s.Id))) { gear.DropDownItems.Add(new Forms.ToolStripSeparator()); gear.DropDownItems.Add(Item("全部收起", Gears.RemoveAll)); }
+                }
+                menu.Items.Add(Group("玩", gear, Item("丟一顆球下來", Balls.Drop), Balls.HasLoose ? Item("收起球", Balls.RemoveLoose) : null));
+            }
 
             // 換衣服：點的那隻的角色有別的衣服（皮膚）時列出來，原版排第一。衣服按角色記，同一個角色的幾隻一起換（Wear）
             if (Store.SkinChoices.TryGetValue(target, out var outfits) && outfits.Count > 0)
@@ -150,26 +168,6 @@ namespace CrossPet
             else if (!mainAway) menu.Items.Add(Item("讓她先回去", SendMainHome));   // 主桌寵也能回家（Pet.Away.cs）；點托盤圖示叫回來
             Sep();
 
-            // 擺出器材（第 5 批）：只在活潑模式；擺著的打勾，再點一下收起
-            if (Modes.IsLively && Gears.Specs.Count > 0)
-            {
-                var gear = new Forms.ToolStripMenuItem("擺出器材");
-                foreach (var spec in Gears.Specs) { var gid = spec.Id; gear.DropDownItems.Add(Item(spec.Name, () => Gears.Toggle(gid), Gears.IsPlaced(gid))); }
-                if (Gears.Specs.Any(s => Gears.IsPlaced(s.Id))) { gear.DropDownItems.Add(new Forms.ToolStripSeparator()); gear.DropDownItems.Add(Item("全部收起", Gears.RemoveAll)); }
-                menu.Items.Add(gear);
-            }
-            // 丟一顆球下來：從隨機一塊螢幕頂端掉下來，閒著的會去踢（只在活潑模式；在場時多一個「收起球」）
-            if (Modes.IsLively)
-            {
-                menu.Items.Add(Item("丟一顆球下來", Balls.Drop));
-                if (Balls.HasLoose) menu.Items.Add(Item("收起球", Balls.RemoveLoose));
-            }
-            // Token：錢包、顯卡、抽卡、圖鑑（兩種模式都有）
-            menu.Items.Add(Item("Token…", () =>
-            {
-                if (tokenWindow == null) { tokenWindow = new TokenWindow(env); tokenWindow.Closed += () => tokenWindow = null; }
-                tokenWindow.Show();
-            }));
             menu.Items.Add(Group("模式",
                 Item("陪伴（安靜待著）", () => SetMode(Modes.Calm), Modes.Current == Modes.Calm),
                 Item("活潑（會動會玩）", () => SetMode(Modes.Lively), Modes.Current == Modes.Lively)));
