@@ -55,8 +55,8 @@ namespace CrossPet
             menu.Items.Add(Item("我們的小本子", () => { if (who != null) who.OpenOwnNotebook(); else OpenOwnNotebook(); }));
 
             var eggItem = Item("召喚彩蛋", () => Js("playEgg(true)"));
-            eggItem.Enabled = eggAllowed;   // 有別的桌寵在場時不演彩蛋（頁面發 eggAllowed:false）
-            menu.Items.Add(Group("互動",
+            eggItem.Enabled = eggAllowed && !mainAway;   // 有別的桌寵在場時不演彩蛋（頁面發 eggAllowed:false）；主桌寵在家也不演
+            if (!(who == null && mainAway)) menu.Items.Add(Group("互動",
                 Item("摸摸頭", () => hers("handleClick('pat')")),
                 Item("戳一下", () => hers("handleClick('poke')")),
                 eggItem,   // 彩蛋只在主桌寵演
@@ -65,7 +65,7 @@ namespace CrossPet
             // 夥伴：叫她出來只叫一個角色來陪著。主桌寵演著的不列，已經站著的打勾、點不了（送走用她的「讓她先回去」）。
             // 集合不受開關限制，一直在；正集合著（包括叫了一隻出來）時多一項「解散」，「集合！」把還沒來的都叫來
             Forms.ToolStripMenuItem call = null;
-            var others = Characters().Where(c => c.id != current).ToList();
+            var others = Characters().Where(c => c.id != current || mainAway).ToList();   // 主桌寵在家：她也列出來，選她就是叫她回來
             if (others.Count > 0)
             {
                 var standing = new HashSet<string>(companions.Values.Select(c => c.Character));
@@ -79,7 +79,7 @@ namespace CrossPet
                 foreach (var (id, name) in others)
                 {
                     var cid = id;
-                    var item = Item(name, () => CallCompanion(cid));
+                    var item = Item(name, () => { if (cid == current) CallMainBack(); else CallCompanion(cid); });
                     if (standing.Contains(id)) { item.Checked = true; item.Enabled = false; }
                     call.DropDownItems.Add(item);
                 }
@@ -147,6 +147,7 @@ namespace CrossPet
             }
             // 讓她先回去（同伴才有，放最上層好找）：交給主桌寵頁面判（她這個客戶端開始新的一輪活之前不再出現），頁面再發 companionLeave 讓她走
             if (who != null) menu.Items.Add(Item("讓她先回去", () => Js($"sendHome({Q(who.Id)})")));
+            else if (!mainAway) menu.Items.Add(Item("讓她先回去", SendMainHome));   // 主桌寵也能回家（Pet.Away.cs）；點托盤圖示叫回來
             Sep();
 
             menu.Items.Add(Group("模式",

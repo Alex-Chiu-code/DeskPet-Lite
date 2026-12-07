@@ -61,6 +61,7 @@ namespace CrossPet
             Store.Settings.Remove("position"); Store.SaveSettings();
             RestorePosition();
             if (userHidden) SetUserHidden(false);   // 快捷鍵藏起來的：一起恢復（包括動畫）
+            CallMainBack();   // 回家了的主桌寵也叫回來
             fullscreenOverride = true; hiddenForFullscreen = false;   // 你主動叫她：全屏時也出來，前臺窗口換了再按規則藏
             SetConcealed(false);
         }

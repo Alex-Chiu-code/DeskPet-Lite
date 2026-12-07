@@ -9,7 +9,7 @@ namespace CrossPet
     {
         IntPtr ITossBody.TossHandle => hwnd;
         double ITossBody.TossDpi => Host?.DpiScale ?? 1;
-        bool ITossBody.TossReady => Host != null && hwnd != IntPtr.Zero && !concealed && !sessionLocked && dock == null;
+        bool ITossBody.TossReady => Host != null && hwnd != IntPtr.Zero && !concealed && !mainAway && !sessionLocked && dock == null;
         void ITossBody.TossJs(string code) => Js(code);
         void ITossBody.TossStopped() => SavePosition();
         void ITossBody.TossDock(string side) => SetDock(side);

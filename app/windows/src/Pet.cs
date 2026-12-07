@@ -77,6 +77,7 @@ namespace CrossPet
                 hwnd = Host.Handle;
                 ResizeHost(Scale);
                 RestorePosition();
+                if (SavedAway) SetMainAway(true, save: false);   // 上次關掉時主桌寵在家：照樣不出來（Pet.Away.cs）
                 RegisterHideHotKey();
                 Toss.Register(this);   // 丟出去、被撞（DeskPet-Lite，Toss.cs）
             };
@@ -103,6 +104,7 @@ namespace CrossPet
             trayMenu.Opening += (_, e) => { FillMenu(trayMenu, false); e.Cancel = false; };
             tray.ContextMenuStrip = trayMenu;
             tray.DoubleClick += (_, __) => Recenter();
+            tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) CallMainBack(); };   // 主桌寵回家了：點托盤圖示叫她回來
 
             // 前臺程序一變：重新置頂（別的置頂窗口激活後會蓋過來），停留半秒再按對照表換角色（啟動時窗口會來回搶焦點）
             appSwitch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
@@ -192,6 +194,7 @@ namespace CrossPet
                         if (last != null && Newer(Store.Version, last)) Js($"justUpdated({Q("v" + Store.Version)}, {Q(last)})");
                     }
                     ready = true;
+                    if (mainAway) UpdatePageHidden();   // 主桌寵在家：頁面照常跑，但當成藏著（不演動畫）
                     // 多桌寵：開關關著時頁面不會再發列表，額外的窗口直接關掉；開著時等頁面熱身完發完整列表再對齊（崩潰恢復、渲染出錯重啟後也一樣）
                     CompanionsMainReloaded();
                     PushMultiPets();
@@ -213,7 +216,8 @@ namespace CrossPet
                     {
                         if (!(Store.Json.DeserializeObject(a.WebMessageAsJson) is Dictionary<string, object> m)) return;
                         if (HandlePointer(m)) return;
-                        if (m.ContainsKey("wander")) { Wander.Handle(this, m); return; }   // 活潑模式走動（Wander.cs）
+                        if (m.ContainsKey("wander")) { Wander.Handle(this, m); return; }
+                        if (m.TryGetValue("mainAway", out var ma) && ma is bool mab) { SetMainAway(mab); return; }   // 主桌寵道別完了：藏起來（Pet.Away.cs）   // 活潑模式走動（Wander.cs）
                         HandleCompanionMessage(m);   // 多桌寵：companions / companionLeave / companionCall / eggAllowed / friendship
                         // 「新功能」卡片點了「去看看」：打開設置停在「新功能」頁
                         if (m.TryGetValue("openSettings", out var tab) && tab is string t) { if (t == "character") OpenCharacterWindow(); else OpenSettings(t); return; }
