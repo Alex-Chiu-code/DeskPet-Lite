@@ -19,6 +19,10 @@ namespace CrossPet
         public const double BodyBounce = 0.7;      // 互撞的恢復係數（1 = 完全彈性）
         public const double MaxLean = 14;          // 最大傾斜角度（度）
         public const double MaxStep = 1 / 120.0;   // 每一小步最多推進幾秒（太大的一步拆開算，快速撞牆才不會穿過去）
+        // ---- 重力（活潑模式預設開；設計見 docs/superpowers/specs/lite-modes-design.md） ----
+        public const double Gravity = 3000;        // 重力加速度（DIP/秒²）：從螢幕中間掉到工作列約 0.5 秒
+        public const double FloorBounce = 0.3;     // 落地反彈保留的垂直速度比例
+        public const double SettleSpeed = 250;     // 落地後垂直速度低於這個（DIP/秒）就站穩，不再彈
 
         /// <summary>地面材質 → 減速度（DIP/秒²）。認不得的值當木地板</summary>
         public static double Friction(string floor)
@@ -81,10 +85,38 @@ namespace CrossPet
         /// 往前推 dt 秒（內部拆成小步）。decel：減速度（實體像素/秒²）。dockSides：左右外牆是貼邊而不是反彈。
         /// 回傳 "left" / "right"：撞到要貼邊的那一側（已經停住、位置夾在牆邊）；否則 null。
         /// </summary>
-        public static string Advance(ref Mover m, double dt, double decel, IList<Screen> screens, bool dockSides)
+        public static string Advance(ref Mover m, double dt, double decel, IList<Screen> screens, bool dockSides, double gravity = 0, double settle = 0)
         {
             int steps = Math.Max(1, (int)Math.Ceiling(dt / MaxStep));
             double h = dt / steps;
+            if (gravity > 0)
+            {
+                for (int i = 0; i < steps; i++)
+                {
+                    if (AtRest(m, screens)) { m.Vx = m.Vy = 0; return null; }
+                    // 站在地上時才有摩擦（只減水平速度）；空中只受重力
+                    if (Grounded(m, screens) && m.Vy >= 0)
+                    {
+                        var ax = Math.Abs(m.Vx);
+                        var nx = Math.Max(0, ax - decel * h);
+                        m.X += Math.Sign(m.Vx) * (ax + nx) / 2 * h;
+                        m.Vx = Math.Sign(m.Vx) * nx;
+                    }
+                    else m.X += m.Vx * h;
+                    m.Vy += gravity * h;
+                    m.Y += m.Vy * h;
+                    var vy0 = m.Vy;
+                    var side = Walls(ref m, screens, dockSides);
+                    if (side != null) return side;
+                    // 落地：Walls 用撞牆的反彈比例，換成落地的；太慢就站穩
+                    if (vy0 > 0 && m.Vy < 0 && Grounded(m, screens))
+                    {
+                        m.Vy = -vy0 * FloorBounce;
+                        if (-m.Vy < settle) m.Vy = 0;
+                    }
+                }
+                return null;
+            }
             for (int i = 0; i < steps; i++)
             {
                 var s0 = m.Speed;
@@ -124,6 +156,17 @@ namespace CrossPet
             if (!openB && m.Bottom > lim.B) { m.Y -= m.Bottom - lim.B; if (m.Vy > 0) m.Vy = -m.Vy * WallBounce; }
             return null;
         }
+
+        /// <summary>腳踩在地上：底下沒有接著別的螢幕，看得見的人物底邊在工作區底（差半個像素內）</summary>
+        public static bool Grounded(Mover m, IList<Screen> screens)
+        {
+            if (screens == null || screens.Count == 0) return true;
+            double cx = (m.Left + m.Right) / 2, cy = (m.Top + m.Bottom) / 2;
+            var s = Nearest(screens, cx, cy);
+            return !Neighbor(screens, s, cx, cy, 3) && m.Bottom >= s.Work.B - 0.5;
+        }
+        /// <summary>有重力時算停了：站在地上、不動</summary>
+        public static bool AtRest(Mover m, IList<Screen> screens) => m.Vx == 0 && m.Vy == 0 && Grounded(m, screens);
 
         /// <summary>點在哪塊螢幕；都不在（空洞）就找離得最近的那塊</summary>
         public static Screen Nearest(IList<Screen> screens, double x, double y)

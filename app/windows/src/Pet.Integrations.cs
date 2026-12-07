@@ -146,7 +146,7 @@ namespace CrossPet
                 ["size"] = Scale, ["textSize"] = TextScale, ["textLinked"] = TextLinked, ["showName"] = ShowName, ["showMinis"] = ShowMinis, ["minisFrom"] = MinisFrom, ["eggs"] = EggsEnabled, ["hideFullscreen"] = HideFullscreen, ["aura"] = AuraMode,
                 ["followApps"] = Store.Flag("followApps"), ["followEvents"] = Store.Flag("followEvents"),
                 ["gptQuota"] = Store.Flag("gptQuota"), ["agyQuota"] = Store.Flag("agyQuota"), ["agyQuotaMode"] = AgyQuotaMode, ["gptQuotaNote"] = codexNote,
-                ["login"] = LoginEnabled, ["edgeDock"] = EdgeDockEnabled, ["dsQuota"] = DsQuotaEnabled, ["quotaAggregate"] = QuotaAggregate, ["codexResets"] = CodexResets, ["peakStyle"] = PeakStyle, ["quotaStyle"] = QuotaStyle, ["lang"] = Lang.Code, ["toss"] = Toss.Enabled, ["tossFloor"] = Toss.Floor, ["tossEdge"] = Toss.Edge, ["tossSpin"] = Toss.Spin, ["bubbleStyle"] = BubbleStyle, ["dockReach"] = DockReach, ["links"] = Links, ["peakSkins"] = PeakSkins, ["appVersion"] = Store.Version, ["whatsNewSeen"] = Store.Settings.TryGetValue("whatsNewSeen", out var wns) && wns is string ws ? ws : Store.Version, ["powerSave"] = PowerSave, ["noSleep"] = NoSleep,
+                ["login"] = LoginEnabled, ["edgeDock"] = EdgeDockEnabled, ["dsQuota"] = DsQuotaEnabled, ["quotaAggregate"] = QuotaAggregate, ["codexResets"] = CodexResets, ["peakStyle"] = PeakStyle, ["quotaStyle"] = QuotaStyle, ["lang"] = Lang.Code, ["toss"] = Toss.Enabled, ["tossFloor"] = Toss.Floor, ["tossEdge"] = Toss.Edge, ["tossSpin"] = Toss.Spin, ["mode"] = Modes.Current, ["modes"] = Modes.State(), ["bubbleStyle"] = BubbleStyle, ["dockReach"] = DockReach, ["links"] = Links, ["peakSkins"] = PeakSkins, ["appVersion"] = Store.Version, ["whatsNewSeen"] = Store.Settings.TryGetValue("whatsNewSeen", out var wns) && wns is string ws ? ws : Store.Version, ["powerSave"] = PowerSave, ["noSleep"] = NoSleep,
                 ["sitRemind"] = Store.Flag("sitRemind"), ["sitEvery"] = BreakEvery("sitEvery", 45), ["waterRemind"] = Store.Flag("waterRemind"), ["waterEvery"] = BreakEvery("waterEvery", 60),
                 ["hideHotkey"] = HideHotkey, ["hotkeyFailed"] = hotkeyFailed,
                 // 多桌寵（設置頁「角色」頁）：開關、她們什麼時候去休息、固定主桌寵、友誼（主桌寵頁面最後一次發來的）
@@ -264,6 +264,12 @@ namespace CrossPet
                             break;
                         case "bubbleStyle":   // 對話框樣式（DeskPet-Lite）
                             if (value is string bs && (bs == "dpa" || bs == "crosspet")) { Store.Settings["bubbleStyle"] = bs; Store.SaveSettings(); Js($"setBubbleStyle({Q(bs)})"); }
+                            break;
+                        // 陪伴／活潑模式（DeskPet-Lite，Modes.cs）：mode = "calm" / "lively"；modeGravity = { mode, on }（每個模式各自的重力）
+                        case "mode": if (value is string md) SetMode(md); break;
+                        case "modeGravity":
+                            if (value is Dictionary<string, object> mg && mg.TryGetValue("mode", out var mgm) && mgm is string mgs && Modes.Valid(mgs) && mg.TryGetValue("on", out var mgo) && mgo is bool mgb)
+                            { Modes.Set(mgs, "gravity", mgb); PushSettings(); }
                             break;
                         case "tossSpin": if (value is string tsp && (tsp == "tumble" || tsp == "lean")) { Store.Settings["tossSpin"] = tsp; Store.SaveSettings(); } break;
                         case "tossEdge": if (value is string te && (te == "bounce" || te == "dock")) { Store.Settings["tossEdge"] = te; Store.SaveSettings(); } break;

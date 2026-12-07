@@ -61,14 +61,31 @@ namespace CrossPet
             overlapping.RemoveWhere(p => p.Item1 == b || p.Item2 == b);
         }
         public static bool IsMoving(ITossBody b) => moving.ContainsKey(b);
+        /// <summary>現在的模式有重力（活潑模式預設有，Modes.cs）</summary>
+        static bool Gravity => Modes.Gravity;
+        static double G(ITossBody b) => Gravity ? TossPhysics.Gravity * b.TossDpi : 0;
+        static double SettleOf(ITossBody b) => TossPhysics.SettleSpeed * b.TossDpi;
+
+        /// <summary>有重力時：停在半空中（剛放手、剛切到活潑模式、剛出場）的掉下來。呼叫的地方每 0.25 秒問一次；
+        /// 已經在動、在拖、在滑回螢幕的不管。回傳 true = 開始掉了</summary>
+        public static bool Settle(ITossBody b)
+        {
+            if (!Gravity || !b.TossReady || moving.ContainsKey(b) || !Read(b, out var m)) return false;
+            RefreshScreens();
+            if (TossPhysics.Grounded(m, screens)) return false;
+            moving[b] = m;
+            Start();
+            return true;
+        }
 
         /// <summary>放手：速度（實體像素/秒）夠快就丟出去，回傳 true（停下時才存位置）；不夠快回傳 false，照原本放手處理</summary>
         public static bool Launch(ITossBody b, double vx, double vy)
         {
-            if (!Enabled || !b.TossReady) return false;
+            if (!b.TossReady) return false;
             var dpi = b.TossDpi;
             var speed = Math.Sqrt(vx * vx + vy * vy);
-            if (speed / dpi < TossPhysics.MinThrow) return false;
+            // 有重力：沒丟（太慢或關了丟出去）就是放手掉下來；本來就站在地上才照原本放手處理
+            if (!Enabled || speed / dpi < TossPhysics.MinThrow) return Settle(b);
             if (!Read(b, out var m)) return false;
             m.Vx = vx; m.Vy = vy;
             RefreshScreens();
@@ -146,7 +163,7 @@ namespace CrossPet
                     if (Math.Abs(cur.X - Math.Round(m.X)) > 2 || Math.Abs(cur.Y - Math.Round(m.Y)) > 2) { m.X = cur.X; m.Y = cur.Y; }
                 }
                 var vx0 = m.Vx;
-                var side = TossPhysics.Advance(ref m, dt, floor * b.TossDpi, screens, dockSides);
+                var side = TossPhysics.Advance(ref m, dt, floor * b.TossDpi, screens, dockSides, G(b), SettleOf(b));
                 moving[b] = m;
                 if (side == null && Math.Sign(m.Vx) == -Math.Sign(vx0) && vx0 != 0) Kick(b, m);   // 撞左右牆反彈：網頁跟著反方向轉
                 Native.MoveTo(b.TossHandle, (int)Math.Round(m.X), (int)Math.Round(m.Y));
@@ -184,7 +201,9 @@ namespace CrossPet
                 }
             }
 
-            foreach (var kv in moving.ToList()) if (kv.Value.Speed <= 0 && !stopped.Any(s => s.b == kv.Key)) stopped.Add((kv.Key, null));
+            // 停了：沒重力時速度歸零；有重力時還要站在地上（拋到最高點那一下速度也可能剛好是零）
+            foreach (var kv in moving.ToList())
+                if (kv.Value.Speed <= 0 && (!Gravity || TossPhysics.Grounded(kv.Value, screens)) && !stopped.Any(s => s.b == kv.Key)) stopped.Add((kv.Key, null));
             foreach (var (b, side) in stopped)
             {
                 if (!moving.Remove(b)) continue;

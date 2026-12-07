@@ -87,6 +87,7 @@ namespace CrossPet
                 _ = UpdateHitRects();
                 if (++measureTick % 4 == 0 && !Toss.IsMoving(this)) _ = MeasureToss();   // 每秒量一次看得見的人物
                 if (IsOpen && !parked && !leaving) WatchFloor();
+                if (!dragging && slideTimer?.IsEnabled != true) Toss.Settle(this);   // 有重力（活潑模式）：停在半空中的掉下來
                 if (IsOpen && !concealedShown) Native.TuckUnderTaskbar(hwnd);   // 站到工作列那裡：放到工作列下面
                 if (ready && !closed && !concealedShown) { var js = Pet.VisibleAreaJs(hwnd, tossInsets, pageW); if (js != null && js != lastVisibleJs) { lastVisibleJs = js; Js(js); } }   // 對話框縮進螢幕裡
             });
@@ -412,11 +413,17 @@ namespace CrossPet
                 i.Click += (_, __) => { try { click(); } catch (Exception e) { Store.Log("菜單出錯: " + e); } };
                 menu.Items.Add(i);
             }
-            Add("摸摸頭", () => Js("handleClick('pat')"));
-            Add("戳一下", () => Js("handleClick('poke')"));
+            // 分層（DeskPet-Lite）：小本子在最上層，摸摸頭、戳一下收進「互動」
             Add("我們的小本子", () => pet.OpenNotebook(Character, Host.Bounds, Host.DpiScale, Id));   // 這隻的角色的
-            // 讓她先回去：交給主桌寵頁面判（她這個客戶端開始新的一輪活之前不再出現），頁面再發 companionLeave 讓她走
-            Add("讓她先回去", () => pet.Js($"sendHome({Pet.Q(Id)})"));
+            var interact = new Forms.ToolStripMenuItem("互動");
+            foreach (var (text, js) in new[] { ("摸摸頭", "handleClick('pat')"), ("戳一下", "handleClick('poke')") })
+            {
+                var i = new Forms.ToolStripMenuItem(text);
+                var code = js;
+                i.Click += (_, __) => { try { Js(code); } catch (Exception e) { Store.Log("菜單出錯: " + e); } };
+                interact.DropDownItems.Add(i);
+            }
+            menu.Items.Add(interact);
             // 換衣服：這個角色有別的衣服（皮膚）時列出來，原版排第一。衣服按角色記，同一個角色的幾隻一起換（Pet.Wear）
             if (Store.SkinChoices.TryGetValue(Character, out var skins) && skins.Count > 0)
             {
@@ -433,6 +440,8 @@ namespace CrossPet
                 }
                 menu.Items.Add(outfit);
             }
+            // 讓她先回去：交給主桌寵頁面判（她這個客戶端開始新的一輪活之前不再出現），頁面再發 companionLeave 讓她走
+            Add("讓她先回去", () => pet.Js($"sendHome({Pet.Q(Id)})"));
             menu.Items.Add(new Forms.ToolStripSeparator());
             Add("設置…", () => pet.OpenSettingsFromCompanion());
             // 和主桌寵一樣：窗口從不拿焦點，菜單收不到「失去焦點」，鼠標在菜單外面按下就自己關

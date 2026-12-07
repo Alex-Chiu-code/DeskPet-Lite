@@ -504,5 +504,33 @@ static class Program
         var f = M(0, 0, 2000, 0); var g = M(600, 0, 0, 0);
         Check("離很遠不算撞", !TossPhysics.Collide(ref f, ref g));
         Check("傾斜方向跟著水平速度、有上限", TossPhysics.Lean(2000, 1) > 0 && TossPhysics.Lean(-2000, 1) < 0 && TossPhysics.Lean(99999, 1) == TossPhysics.MaxLean);
+
+        // 重力（活潑模式）：放手掉下來、落地彈一下站穩、地上才有摩擦
+        int Fall(ref TossPhysics.Mover m, IList<TossPhysics.Screen> sc, int max = 600)
+        {
+            int n = 0;
+            while (n < max && !TossPhysics.AtRest(m, sc)) { TossPhysics.Advance(ref m, 1 / 60.0, 2800, sc, false, TossPhysics.Gravity, TossPhysics.SettleSpeed); n++; }
+            return n;
+        }
+        var drop = M(800, 100, 0, 0);
+        Check("空中靜止不算停", !TossPhysics.AtRest(drop, one) && !TossPhysics.Grounded(drop, one));
+        var frames = Fall(ref drop, one);
+        Check("放手掉到工作列上站好", TossPhysics.Grounded(drop, one) && Math.Abs(drop.Bottom - 1040) < 1 && drop.X == 800);
+        Check("掉下來不到 2 秒就站穩", frames < 120);
+        var standing = M(800, 1040 - 362, 0, 0);
+        Check("站在地上不動就是停了", TossPhysics.AtRest(standing, one));
+        var arc = M(200, 600, 1500, -1500);
+        double top = arc.Y;
+        for (int i = 0; i < 600 && !TossPhysics.AtRest(arc, one); i++) { TossPhysics.Advance(ref arc, 1 / 60.0, 2800, one, false, TossPhysics.Gravity, TossPhysics.SettleSpeed); top = Math.Min(top, arc.Y); }
+        Check("往上丟：先往上飛再落地停下", top < 600 - 100 && TossPhysics.AtRest(arc, one) && arc.X > 200);
+        // 空中沒有摩擦：同樣水平速度，從高處丟比在地上推滑得遠
+        var air = M(100, 100, 1200, 0); var ground = M(100, 1040 - 362, 1200, 0);
+        Fall(ref air, one); Fall(ref ground, one);
+        Check("空中不減速，落地後才滑", air.X > ground.X + 100);
+        // 雙螢幕：右邊比較矮，從右邊螢幕掉下來落在它自己的工作區底
+        var hi = M(2200, 100, 0, 0);
+        Fall(ref hi, two);
+        Check("矮螢幕上掉到它自己的底", Math.Abs(hi.Bottom - 720) < 1);
+        Check("沒重力時照舊：速度零就不動", TossPhysics.Advance(ref standing, 1 / 60.0, 2800, one, false) == null && standing.Y == 1040 - 362);
     }
 }

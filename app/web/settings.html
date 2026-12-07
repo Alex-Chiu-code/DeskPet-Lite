@@ -208,6 +208,16 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
 <div class="card" data-tab="news" id="newsList"></div>
 
 <div class="card" data-tab="general">
+  <h2>模式</h2>
+  <div class="item"><div class="label">陪伴／活潑<small>陪伴：安靜待著，不搶你的注意力；活潑：會走會跳、會玩，互動多一點。所有角色一起切，右鍵「模式」也能切</small></div>
+    <div class="ctl"><div class="seg" id="mode"><button data-v="calm">陪伴</button><button data-v="lively">活潑</button></div></div></div>
+  <div class="item indent"><div class="label">陪伴模式的重力<small>開著時，放手或丟出去後她會掉到工作列上站好；關著時停在放手的地方</small></div>
+    <div class="ctl"><label class="switch"><input type="checkbox" id="gravityCalm" aria-label="陪伴模式的重力"><span></span></label></div></div>
+  <div class="item indent"><div class="label">活潑模式的重力</div>
+    <div class="ctl"><label class="switch"><input type="checkbox" id="gravityLively" aria-label="活潑模式的重力"><span></span></label></div></div>
+</div>
+
+<div class="card" data-tab="general">
   <h2>基本</h2>
   <div class="item"><div class="label">介面語言<small>預設繁體；切換後所有視窗馬上換字，小本子也換回各語言原本的字型</small></div>
     <div class="ctl"><div class="seg" id="lang" data-keep-lang><button data-v="zh-Hant">繁體</button><button data-v="zh-Hans">简体</button></div></div></div>
@@ -341,6 +351,10 @@ function setState(s) {
   for (const [id, def] of [['sitEvery', 45], ['waterEvery', 60]]) if (document.activeElement !== $(id)) $(id).value = String(s[id] || def)
   for (const b of $('quotaStyle').children) b.classList.toggle('on', b.dataset.v === (s.quotaStyle || 'text'))
   for (const b of $('lang').children) b.classList.toggle('on', b.dataset.v === (s.lang || 'zh-Hant'))
+  // 陪伴／活潑模式（DeskPet-Lite）：每個模式各自的重力，外殼給的已含預設值（陪伴關、活潑開）
+  for (const b of $('mode').children) b.classList.toggle('on', b.dataset.v === (s.mode || 'calm'))
+  $('gravityCalm').checked = !!s.modes?.calm?.gravity
+  $('gravityLively').checked = s.modes ? !!s.modes.lively?.gravity : true
   for (const b of $('tossFloor').children) b.classList.toggle('on', b.dataset.v === (s.tossFloor || 'wood'))
   for (const b of $('tossEdge').children) b.classList.toggle('on', b.dataset.v === (s.tossEdge || 'bounce'))
   for (const b of $('dockReach').children) b.classList.toggle('on', b.dataset.v === (s.dockReach || 'touch'))
@@ -537,6 +551,12 @@ for (const id of ['tossFloor', 'tossSpin', 'tossEdge', 'bubbleStyle', 'dockReach
   for (const x of $(id).children) x.classList.toggle('on', x === b)
   post({ cmd: 'set', key: id, value: b.dataset.v })
 }
+for (const b of $('mode').children) b.onclick = () => {
+  for (const x of $('mode').children) x.classList.toggle('on', x === b)
+  post({ cmd: 'set', key: 'mode', value: b.dataset.v })
+}
+for (const [id, mode] of [['gravityCalm', 'calm'], ['gravityLively', 'lively']])
+  $(id).onchange = () => post({ cmd: 'set', key: 'modeGravity', value: { mode, on: $(id).checked } })
 for (const b of $('quotaStyle').children) b.onclick = () => post({ cmd: 'set', key: 'quotaStyle', value: b.dataset.v })
 // 介面語言：先在本頁馬上換（不等外殼），外殼存起來後再通知其他視窗
 for (const b of $('lang').children) b.onclick = () => {

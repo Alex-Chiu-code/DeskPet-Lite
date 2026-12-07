@@ -84,6 +84,17 @@ namespace CrossPet
             }
         }
 
+        /// <summary>另外指定數據資料夾時，「只開一個」的名字加上資料夾的雜湊；沒指定就是空字串（和以前一樣）</summary>
+        static string InstanceTag(string dataDir)
+        {
+            if (string.IsNullOrEmpty(dataDir)) return "";
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                var h = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(dataDir).TrimEnd('\\').ToLowerInvariant()));
+                return "-" + BitConverter.ToString(h, 0, 6).Replace("-", "");
+            }
+        }
+
         // [STAThread] 必須緊挨著 Main：WPF 和 WebView2 都要求主線程是 STA（中間插了別的函數，Main 就成了 MTA，啟動報 RPC_E_CHANGED_MODE）
         [STAThread]
         static void Main(string[] args)
@@ -91,8 +102,10 @@ namespace CrossPet
             if (!RenderRecovery.WaitForParent(args)) return;
             if (SelfInstall && args.Length == 0 && !FromInstallDir()) return;   // 放在「只開一個」前面：已裝的舊版開著時，雙擊新版的安裝包也要能裝
             // 只開一個：再次打開時讓已經在跑的那個回到右下角
-            using (var mutex = new Mutex(true, @"Local\DeskPet-Lite-" + Environment.UserName, out var first))
-            using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\DeskPet-Lite-Show-" + Environment.UserName))
+            // 用 DESKPET_LITE_DATA_DIR 指定另一個數據資料夾（測試用）時算另一份：不會把正在用的那隻叫回右下角
+            var who = Environment.UserName + InstanceTag(Environment.GetEnvironmentVariable("DESKPET_LITE_DATA_DIR"));
+            using (var mutex = new Mutex(true, @"Local\DeskPet-Lite-" + who, out var first))
+            using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\DeskPet-Lite-Show-" + who))
             {
                 if (!first) { show.Set(); return; }
 
