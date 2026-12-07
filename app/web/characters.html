@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><script src="lang-t2s.js"></script><script src="lang.js"></script>
+<html lang="zh-Hant"><head><meta charset="utf-8"><script src="lang-t2s.js"></script><script src="lang.js"></script><script src="theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DeskPet-Lite 換角色</title>
 <style>
@@ -97,6 +97,7 @@ function toast(text) {
 
 function setState(s) {
   state = s
+  applyTheme(s.uiTheme === 'classic' ? null : s.characters?.find(c => c.id === s.character)?.accent)   // 視窗配色跟著角色（theme.js）
   const cur = s.characters.find(c => c.id === s.character)
   $('outfitsTitle').textContent = cur ? `${cur.name} 的衣服` : '衣服'
   if (document.activeElement !== $('name')) { $('name').value = cur?.custom || ''; $('name').placeholder = cur?.defaultName || '' }

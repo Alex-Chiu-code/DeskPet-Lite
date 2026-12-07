@@ -441,12 +441,15 @@ namespace CrossPet
             var all = new Forms.ToolStripMenuItem("全部收起");
             all.Click += (_, __) => RemoveAll();
             menu.Items.Add(one); menu.Items.Add(all);
+            MenuStyle.Apply(menu, UiTheme.For(MainCharacter));
             Lang.Apply(menu.Items);
             menu.Closed += (_, __) => menu.BeginInvoke(new Action(menu.Dispose));
             menu.Show(Forms.Cursor.Position);
         }
 
         /// <summary>主桌寵的角色 id（給成就事件用；同伴用她自己的 Character）</summary>
+        /// <summary>主桌寵現在是誰（器材、球的右鍵配色跟著她）</summary>
+        public static string MainCharacter => pet?.CurrentCharacter;
         public static string CharacterOf(ITossBody b) => b is Companion c ? c.Character : pet?.CurrentCharacter;
         /// <summary>玩完了：告訴主桌寵頁面（成就預留：頁面發 deskpet-gear 事件，現在沒有東西接）</summary>
         public static void Played(string gear, ITossBody b, bool? scored = null)

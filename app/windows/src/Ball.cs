@@ -263,6 +263,7 @@ namespace CrossPet
             var away = new Forms.ToolStripMenuItem("收起球");
             away.Click += (_, __) => RemoveLoose();
             menu.Items.Add(again); menu.Items.Add(away);
+            MenuStyle.Apply(menu, UiTheme.For(Gears.MainCharacter));
             Lang.Apply(menu.Items);
             menu.Closed += (_, __) => menu.BeginInvoke(new Action(menu.Dispose));
             menu.Show(Forms.Cursor.Position);

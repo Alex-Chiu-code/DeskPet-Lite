@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><script src="lang-t2s.js"></script><script src="lang.js"></script>
+<html lang="zh-Hant"><head><meta charset="utf-8"><script src="lang-t2s.js"></script><script src="lang.js"></script><script src="theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DeskPet-Lite Token</title>
 <style>
@@ -15,7 +15,7 @@ body { font: 13px/1.5 -apple-system, var(--cjk-ui, "PingFang TC", "Microsoft Jhe
 button { font: inherit; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: .45; cursor: default; }
-button.main { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.main { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); font-weight: 600; }
 h2 { font-size: 11px; font-weight: 600; color: var(--muted); margin: 18px 0 6px; letter-spacing: .04em; }
 .muted { color: var(--muted); }
 
@@ -57,7 +57,7 @@ header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 1
 .card b { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 5px; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: color-mix(in srgb, var(--panel) 82%, transparent); }
 .card .tag { position: absolute; top: 5px; left: 6px; font-size: 10px; font-weight: 700; padding: 0 6px; border-radius: 6px; background: var(--panel); color: var(--muted); }
-.card .new { position: absolute; top: 5px; right: 6px; font-size: 10px; font-weight: 700; padding: 0 6px; border-radius: 6px; background: var(--accent); color: #fff; }
+.card .new { position: absolute; top: 5px; right: 6px; font-size: 10px; font-weight: 700; padding: 0 6px; border-radius: 6px; background: var(--accent); color: var(--accent-ink, #fff); }
 .card .dup { position: absolute; top: 5px; right: 6px; font-size: 10px; padding: 0 6px; border-radius: 6px; background: var(--panel); color: var(--muted); }
 .card.SR { border-color: var(--sr); }
 .card.SR .tag { color: var(--sr); }
@@ -167,6 +167,7 @@ $('pull10').onclick = () => { send({ cmd: 'pull', n: 10 }); $('pull1').disabled 
 // 外殼推狀態（TokenWindow.Push）：每秒一次；第一次帶全部卡片
 function setState(s) {
   st = s
+  applyTheme(s.accent)   // 視窗配色跟著主桌寵（theme.js；設成「原本」時外殼給 null）
   if (s.cards) { all = s.cards; mine = new Set(s.mine || []); bookDirty = true; if ($('book').classList.contains('on')) renderBook() }
   $('bal').textContent = s.tokensText
   $('rate').textContent = `每秒 +${s.prodText}`

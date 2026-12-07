@@ -24,8 +24,11 @@ namespace CrossPet
         static Dictionary<string, (string name, string accent, string url)> info;   // 卡 id → 顯示用的名字、顏色、圖
         public event Action Closed;
 
-        public TokenWindow(CoreWebView2Environment env)
+        readonly Func<string> character;   // 主桌寵現在是誰（配色跟著她）
+
+        public TokenWindow(CoreWebView2Environment env, Func<string> character)
         {
+            this.character = character;
             web = new WebView2();
             window = new Window { Title = Lang.T("DeskPet-Lite Token"), Width = 620, Height = WindowSize.FitHeight(720), MinWidth = 460, Content = web, WindowStartupLocation = WindowStartupLocation.CenterScreen };
             tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -84,6 +87,7 @@ namespace CrossPet
             if (s == null) return;
             var st = new Dictionary<string, object>
             {
+                ["accent"] = UiTheme.For(character?.Invoke()),
                 ["tokens"] = s.Tokens, ["tokensText"] = Economy.Fmt(Math.Floor(s.Tokens)),
                 ["prod"] = s.Production, ["prodText"] = Economy.Fmt(s.Production), ["working"] = Wallet.WorkingNow,
                 ["gpu"] = Economy.Gpus[s.Tier], ["tier"] = s.Tier, ["tiers"] = Economy.Gpus.Length, ["oc"] = s.Oc, ["ocMax"] = Economy.OcMax,

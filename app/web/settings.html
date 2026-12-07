@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><script src="lang-t2s.js"></script><script src="lang.js"></script>
+<html lang="zh-Hant"><head><meta charset="utf-8"><script src="lang-t2s.js"></script><script src="lang.js"></script><script src="theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DeskPet-Lite 設置</title>
 <style>
@@ -42,7 +42,7 @@ h1 { font-size: 15px; margin: 0 0 2px; }
 .item .ctl { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 button { font: inherit; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 7px; padding: 4px 11px; cursor: pointer; }
 button:hover { border-color: var(--accent); }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); }
 button:disabled { opacity: .5; cursor: default; }
 input[type=text], select { font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px; }
 input[type=text] { width: 150px; }
@@ -66,11 +66,11 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
 .seg button { border: none; border-radius: 0; padding: 3px 10px; background: var(--field); }
 .seg button + button { border-left: 1px solid var(--line); }
-.seg button.on { background: var(--accent); color: #fff; }
+.seg button.on { background: var(--accent); color: var(--accent-ink, #fff); }
 /* 連線頁（DeskPet-Lite）：每個角色連哪幾家 AI 的小按鈕 */
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .chips button { padding: 2px 9px; border-radius: 11px; border: 1px solid var(--line); background: var(--field); font-size: 12px; }
-.chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chips button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); }
 .chips.off { opacity: .45; }
 .tag { font-size: 11px; padding: 0 7px; border-radius: 9px; background: var(--hover); color: var(--muted); white-space: nowrap; }
 .tag.ok { color: var(--ok); }
@@ -143,6 +143,8 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="showName"><span></span></label></div></div>
   <div class="item"><div class="label">對話框樣式<small>角色風格：照 DeskPet 動畫版，每個角色有自己的顏色、形狀和小裝飾，字多的話留久一點，時間到自己收起；原版：CrossPet 的白色圓角框</small></div>
     <div class="ctl"><div class="seg" id="bubbleStyle"><button data-v="dpa">角色風格</button><button data-v="crosspet">原版</button></div></div></div>
+  <div class="item"><div class="label">視窗配色<small>跟著角色：設置、換角色、Token 視窗和右鍵選單用目前角色的顏色；原本：暖色</small></div>
+    <div class="ctl"><div class="seg" id="uiTheme"><button data-v="character">跟著角色</button><button data-v="classic">原本</button></div></div></div>
   <div class="item"><div class="label">背景光暈<small>深色背景上會變成一圈亮光，「自動」時深色模式下不顯示</small></div>
     <div class="ctl"><div class="seg" id="aura"><button data-v="auto">自動</button><button data-v="on">始終顯示</button><button data-v="off">關閉</button></div></div></div>
 </div>
@@ -335,6 +337,7 @@ function renderLinks() {
 
 function setState(s) {
   state = s
+  applyTheme(s.uiTheme === 'classic' ? null : s.characters?.find(c => c.id === s.character)?.accent)   // 視窗配色跟著角色（theme.js）
   renderLinks()
   if (s.appVersion) { renderNews(); if (document.querySelector('#tabs [data-tab="news"]').classList.contains('on')) markNewsSeen(); renderNewsDot() }
   $('version').textContent = `版本 ${s.version}`
@@ -367,6 +370,7 @@ function setState(s) {
   for (const b of $('dockReach').children) b.classList.toggle('on', b.dataset.v === (s.dockReach || 'touch'))
   $('dockReachRow').classList.toggle('hidden', s.edgeDock === false)
   for (const b of $('bubbleStyle').children) b.classList.toggle('on', b.dataset.v === (s.bubbleStyle || 'dpa'))
+  for (const b of $('uiTheme').children) b.classList.toggle('on', b.dataset.v === (s.uiTheme || 'character'))
   for (const b of $('tossSpin').children) b.classList.toggle('on', b.dataset.v === (s.tossSpin || 'tumble'))
   for (const id of ['tossFloorRow', 'tossSpinRow', 'tossEdgeRow']) $(id).classList.toggle('hidden', s.toss === false)
   for (const b of $('minisFrom').children) b.classList.toggle('on', b.dataset.v === (s.minisFrom === 'own' ? 'own' : 'all'))
@@ -554,7 +558,7 @@ document.querySelector('input[data-key=toss]').addEventListener('change', e => {
   for (const id of ['tossFloorRow', 'tossSpinRow', 'tossEdgeRow']) $(id).classList.toggle('hidden', !e.target.checked)
 })
 document.querySelector('input[data-key=edgeDock]').addEventListener('change', e => $('dockReachRow').classList.toggle('hidden', !e.target.checked))
-for (const id of ['tossFloor', 'tossSpin', 'tossEdge', 'bubbleStyle', 'dockReach']) for (const b of $(id).children) b.onclick = () => {
+for (const id of ['tossFloor', 'tossSpin', 'tossEdge', 'bubbleStyle', 'dockReach', 'uiTheme']) for (const b of $(id).children) b.onclick = () => {
   for (const x of $(id).children) x.classList.toggle('on', x === b)
   post({ cmd: 'set', key: id, value: b.dataset.v })
 }

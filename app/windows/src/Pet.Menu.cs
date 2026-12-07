@@ -56,7 +56,7 @@ namespace CrossPet
             // Token：錢包、顯卡、抽卡、圖鑑（兩種模式都有；和小本子一樣是開一個視窗，放最上層）
             menu.Items.Add(Item("Token…", () =>
             {
-                if (tokenWindow == null) { tokenWindow = new TokenWindow(env); tokenWindow.Closed += () => tokenWindow = null; }
+                if (tokenWindow == null) { tokenWindow = new TokenWindow(env, () => current); tokenWindow.Closed += () => tokenWindow = null; }
                 tokenWindow.Show();
             }));
 
@@ -194,6 +194,7 @@ namespace CrossPet
             }
             menu.Items.Add(Item("設置…", () => OpenSettings()));
             menu.Items.Add(Item("退出 DeskPet-Lite", UserQuit));
+            MenuStyle.Apply(menu, UiTheme.For(who?.Character ?? current));   // 圓角、跟著角色的顏色、小圖示（MenuStyle.cs；要在換简体字之前，圖示照繁體字找）
             Lang.Apply(menu.Items);   // 简体模式：整份選單（含子選單）顯示前換字
         }
 
