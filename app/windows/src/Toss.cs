@@ -75,7 +75,7 @@ namespace CrossPet
         /// 每 0.25 秒問一次，兩種模式都管；在動、在走、在拖、貼邊、藏起來的不管。底下接著別的螢幕時不算陷下去</summary>
         public static void KeepAboveFloor(ITossBody b)
         {
-            if (!b.TossReady || moving.ContainsKey(b) || Wander.IsWalking(b) || !Read(b, out var m)) return;
+            if (!b.TossReady || moving.ContainsKey(b) || Wander.IsWalking(b) || Play.IsPlaying(b) || !Read(b, out var m)) return;
             RefreshScreensSoon();
             var floor = TossPhysics.Nearest(screens, (m.Left + m.Right) / 2, (m.Top + m.Bottom) / 2).Work;
             if (!TossPhysics.Grounded(m, screens) || m.Bottom <= floor.B + 1) return;
@@ -126,7 +126,7 @@ namespace CrossPet
         /// 已經在動、在拖、在滑回螢幕的不管。回傳 true = 開始掉了</summary>
         public static bool Settle(ITossBody b)
         {
-            if (!Gravity || !b.TossReady || moving.ContainsKey(b) || Platforms.IsRiding(b) || !Read(b, out var m)) return false;
+            if (!Gravity || !b.TossReady || moving.ContainsKey(b) || Platforms.IsRiding(b) || Play.IsPlaying(b) || !Read(b, out var m)) return false;
             RefreshScreensSoon();
             if (TossPhysics.Grounded(m, screens)) return false;
             if (TossPhysics.OnLedge(m, Platforms.Ledges) >= 0) { Platforms.TryRide(b); return false; }   // 站在視窗頂上（例如重開後）：跟著那個視窗
@@ -141,10 +141,11 @@ namespace CrossPet
             if (!b.TossReady) return false;
             Wander.Cancel(b);
             Platforms.Leave(b);
+            Play.Cancel(b);
             var dpi = b.TossDpi;
             var speed = Math.Sqrt(vx * vx + vy * vy);
-            // 有重力：沒丟（太慢或關了丟出去）就是放手掉下來；本來就站在地上才照原本放手處理
-            if (!Enabled || speed / dpi < TossPhysics.MinThrow) return Settle(b);
+            // 有重力：沒丟（太慢或關了丟出去）就是放手掉下來；本來就站在地上才照原本放手處理。放在器材上方：玩起來（Play.DropOn）
+            if (!Enabled || speed / dpi < TossPhysics.MinThrow) return Play.DropOn(b) || Settle(b);
             if (!Read(b, out var m)) return false;
             m.Vx = vx; m.Vy = vy;
             RefreshScreens();
@@ -164,6 +165,7 @@ namespace CrossPet
         {
             Wander.Cancel(b);
             Platforms.Leave(b);
+            Play.Cancel(b);
             if (!moving.Remove(b)) return;
             b.TossJs("tossEnd()");
         }

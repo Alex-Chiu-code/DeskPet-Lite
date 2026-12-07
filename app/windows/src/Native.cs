@@ -95,6 +95,18 @@ namespace CrossPet
         public static string ClassOf(IntPtr h) { var cls = new StringBuilder(64); GetClassName(h, cls, 64); return cls.ToString(); }
         public static bool HasOwner(IntPtr h) => GetWindow(h, 4) != IntPtr.Zero;   // GW_OWNER：對話框、彈出的小視窗
         public static bool HasTitle(IntPtr h) => GetWindowTextLength(h) > 0;
+        /// <summary>這幾個視窗裡 Z 序最下面的那個（從最上面往下找）；都找不到回 IntPtr.Zero</summary>
+        public static IntPtr Lowest(System.Collections.Generic.ICollection<IntPtr> windows)
+        {
+            var low = IntPtr.Zero;
+            if (windows.Count == 0) return low;
+            for (var w = GetTopWindow(IntPtr.Zero); w != IntPtr.Zero; w = GetWindow(w, 2))   // GW_HWNDNEXT
+                if (windows.Contains(w)) low = w;
+            return low;
+        }
+        [DllImport("user32.dll")] static extern IntPtr GetTopWindow(IntPtr parent);
+        /// <summary>把 w 放到 after 正下面（after 置頂的話 w 也變置頂，不置頂的話 w 也不置頂），不搶焦點</summary>
+        public static void PlaceBelow(IntPtr w, IntPtr after) => SetWindowPos(w, after, 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0010);   // NOMOVE、NOSIZE、NOACTIVATE
         /// <summary>看得見的視窗框（DWMWA_EXTENDED_FRAME_BOUNDS，不含 Windows 10/11 四周看不見的拖曳邊）；取不到就用 GetWindowRect</summary>
         public static bool Frame(IntPtr h, out RECT r)
         {

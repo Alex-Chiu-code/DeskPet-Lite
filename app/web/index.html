@@ -435,7 +435,8 @@ function setPose(p, instant) {
   if (tucked) p = `edge_${tucked}${tuckedPeek ? '_peek' : ''}`   // 縮在邊上：一直扒著，別的動作等她出來再演
   if (p === pose) return
   pose = p; poseSince = Date.now()
-  if (wandering && wandering !== 'jump' && p !== 'idle' && p !== 'tired') toShell({ wander: 'stop' })   // 活潑模式：要演別的（AI 開始工作…）就停下來演
+  // 玩器材時只有 AI 開始工作才停（閒著的小動作、玩的表情不算）
+  if (wandering === 'play' ? aiActivity() : wandering && wandering !== 'jump' && p !== 'idle' && p !== 'tired') toShell({ wander: 'stop' })   // 活潑模式：要演別的（AI 開始工作…）就停下來演
   if (p === 'sleeping') noteSlept()
   const frames = framesFor(p)
   showImage(instant ? frames[0] : pick(frames), instant)
@@ -2873,21 +2874,40 @@ setInterval(() => {
   const [a, b] = WANDER_GAP[livelyFreq] || WANDER_GAP.some
   nextWander = Date.now() + a + Math.random() * (b - a)
   const r = Math.random()
-  if (r < .25) startWander('friend')        // 外殼找不到別隻時改成隨便走走
-  else if (r < .37 && livelyGravity) startWander('climb')   // 跳上附近的視窗（設計第 6 項）；附近沒有就算了
-  else if (r < .47) startWander('jump')
-  else if (r < .85) startWander('walk')
+  if (r < .2) startWander('friend')         // 外殼找不到別隻時改成隨便走走
+  else if (r < .3 && livelyGravity) startWander('climb')    // 跳上附近的視窗（設計第 6 項）；附近沒有就算了
+  else if (r < .4) startWander('jump')
+  else if (r < .58) startWander('play')     // 玩器材（第 5 批）；沒擺、都有人在玩就算了
+  else if (r < .88) startWander('walk')
   // 其餘：發呆，原地待著
 }, 1000)
 function startWander(kind) {
   if (kind === 'jump' && !livelyGravity) { hop(); return }   // 沒重力：原地蹦一下就好
   wandering = kind
   if (kind === 'jump' || kind === 'climb') { $('lean').classList.add('crouch'); setTimeout(() => { $('lean').classList.remove('crouch'); toShell({ wander: kind }) }, 140); return }
+  if (kind === 'play') { toShell({ wander: 'play' }); return }   // 外殼挑器材、走過去，動作由 gearCue 演
   const dir = Math.random() < .5 ? -1 : 1
   wanderDir(dir)
   $('lean').classList.add('walking')
   toShell(kind === 'walk' ? { wander: 'walk', dir, dist: 60 + Math.random() * 280, speed: livelySpeed } : { wander: 'friend', speed: livelySpeed })
 }
+// ---- 遊樂器材（DeskPet-Lite 第 5 批）：外殼移動視窗（Play.cs），這裡只演動作和表情 ----
+function gearCue(cue, dir) {
+  const l = $('lean')
+  if (dir) wanderDir(dir)
+  wandering = 'play'
+  if (cue === 'walk' || cue === 'climb') l.classList.add('walking'); else l.classList.remove('walking')
+  if (cue === 'ready') show('surprised', true)
+  if (cue === 'slide') { tossLean(14 * (dir || 1), 0.9); show('happy', true) }
+  if (cue === 'crouch') { l.classList.add('crouch'); setTimeout(() => l.classList.remove('crouch'), 130) }
+  if (cue === 'jump') tossEnd()
+  if (cue === 'land') { tossEnd(); hop() }
+  if (cue === 'cheer') show('happy', true)
+  if (cue === 'done' || cue === 'stop') { l.classList.remove('walking', 'crouch'); tossEnd() }
+  if (cue === 'done') wanderDone('played')
+}
+// 玩完一次（外殼發，只有主桌寵頁面收）：成就預留——發一個事件，現在沒有東西接，不碰小本子和好感度
+function gearPlayed(e) { try { window.dispatchEvent(new CustomEvent('deskpet-gear', { detail: e })) } catch {} }
 function wanderDir(d) { $('lean').style.setProperty('--dir', d < 0 ? -1 : 1) }
 function wanderDone(why) {
   wandering = null

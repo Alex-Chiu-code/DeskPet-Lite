@@ -150,6 +150,14 @@ namespace CrossPet
             else if (!mainAway) menu.Items.Add(Item("讓她先回去", SendMainHome));   // 主桌寵也能回家（Pet.Away.cs）；點托盤圖示叫回來
             Sep();
 
+            // 擺出器材（第 5 批）：只在活潑模式；擺著的打勾，再點一下收起
+            if (Modes.IsLively && Gears.Specs.Count > 0)
+            {
+                var gear = new Forms.ToolStripMenuItem("擺出器材");
+                foreach (var spec in Gears.Specs) { var gid = spec.Id; gear.DropDownItems.Add(Item(spec.Name, () => Gears.Toggle(gid), Gears.IsPlaced(gid))); }
+                if (Gears.Specs.Any(s => Gears.IsPlaced(s.Id))) { gear.DropDownItems.Add(new Forms.ToolStripSeparator()); gear.DropDownItems.Add(Item("全部收起", Gears.RemoveAll)); }
+                menu.Items.Add(gear);
+            }
             menu.Items.Add(Group("模式",
                 Item("陪伴（安靜待著）", () => SetMode(Modes.Calm), Modes.Current == Modes.Calm),
                 Item("活潑（會動會玩）", () => SetMode(Modes.Lively), Modes.Current == Modes.Lively)));
@@ -192,6 +200,6 @@ namespace CrossPet
             PushSettings();
         }
         /// <summary>模式或活潑設定變了：主桌寵、每一隻同伴的網頁都更新</summary>
-        void BroadcastLively() { Js(Modes.LivelyJs); CompanionsJs(Modes.LivelyJs); }
+        void BroadcastLively() { Js(Modes.LivelyJs); CompanionsJs(Modes.LivelyJs); Gears.Sync(); }   // 器材只在活潑模式出現
     }
 }

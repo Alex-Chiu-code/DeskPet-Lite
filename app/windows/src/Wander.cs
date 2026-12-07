@@ -45,6 +45,7 @@ namespace CrossPet
         public static void Handle(ITossBody b, Dictionary<string, object> m)
         {
             var kind = m.TryGetValue("wander", out var k) ? k as string : null;
+            if (kind == "stop" && Play.IsPlaying(b)) { Play.Cancel(b, "stop"); return; }   // 玩器材時要停（AI 開始工作…）
             if (kind == "stop")
             {
                 // 要停（AI 開始工作…）：正跟別隻疊在一起就先快步讓開，不然直接停
@@ -53,7 +54,8 @@ namespace CrossPet
                 else Finish(b, "stop");
                 return;
             }
-            if (!Modes.IsLively || !b.TossReady || Toss.IsMoving(b) || walks.ContainsKey(b) || !Toss.TryRead(b, out var me)) { b.TossJs("wanderDone('busy')"); return; }
+            if (!Modes.IsLively || !b.TossReady || Toss.IsMoving(b) || walks.ContainsKey(b) || Play.IsPlaying(b) || !Toss.TryRead(b, out var me)) { b.TossJs("wanderDone('busy')"); return; }
+            if (kind == "play") { if (!Play.Start(b)) b.TossJs("wanderDone('none')"); return; }   // 玩器材（Play.cs）
             var dpi = b.TossDpi;
             var speed = SpeedOf(m.TryGetValue("speed", out var sp) ? sp as string : null) * dpi;
             if (kind == "jump")

@@ -52,6 +52,7 @@ namespace CrossPet
             else if (!mainAway) { Host.SetVisible(true); Raise(); }   // 主桌寵回家了（Pet.Away.cs）：藏著的同伴出來，她不出來
             UpdatePageHidden();
             SyncCompanionWindows();   // 多桌寵：額外那幾只一起藏 / 一起出來
+            Gears.Sync();             // 遊樂器材也一起
         }
 
         /// 置頂（層級要求置頂、又沒在隱身時）
@@ -71,6 +72,7 @@ namespace CrossPet
         {
             ApplyMainLayer();
             SyncCompanionWindows();
+            Gears.Restack();   // 遊樂器材跟著桌寵的層級、站在她們後面
         }
 
         void ApplyMainLayer()

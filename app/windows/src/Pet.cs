@@ -194,7 +194,8 @@ namespace CrossPet
                         if (last != null && Newer(Store.Version, last)) Js($"justUpdated({Q("v" + Store.Version)}, {Q(last)})");
                     }
                     ready = true;
-                    if (mainAway) { UpdatePageHidden(); Js("setMainAway(true)"); }   // 主桌寵在家：頁面照常跑，但當成藏著（不演動畫）、不算在場
+                    if (mainAway) { UpdatePageHidden(); Js("setMainAway(true)"); }
+                    Gears.Init(this);   // 遊樂器材：擺著的擺回去（活潑模式才出現）   // 主桌寵在家：頁面照常跑，但當成藏著（不演動畫）、不算在場
                     // 多桌寵：開關關著時頁面不會再發列表，額外的窗口直接關掉；開著時等頁面熱身完發完整列表再對齊（崩潰恢復、渲染出錯重啟後也一樣）
                     CompanionsMainReloaded();
                     PushMultiPets();

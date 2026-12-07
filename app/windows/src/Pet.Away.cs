@@ -9,6 +9,11 @@ namespace CrossPet
         // 和「暫時隱藏」不同：同伴留在桌面上。記在 settings 的 mainAway，重開時照上次的樣子（同伴本來就會叫回來）。
         // 叫回來：點托盤圖示、右鍵「夥伴 ▸ 叫她出來」選她、雙擊托盤（回到右下角）
 
+        // 遊樂器材（Gear.cs）要用的
+        internal IntPtr Handle => hwnd;
+        internal string CurrentCharacter => current;
+        internal void RaisePets() => Raise();
+
         bool mainAway;
         internal bool MainAway => mainAway;
         static bool SavedAway => Store.Settings.TryGetValue("mainAway", out var v) && v is bool b && b;
