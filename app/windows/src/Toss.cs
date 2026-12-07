@@ -61,6 +61,26 @@ namespace CrossPet
             overlapping.RemoveWhere(p => p.Item1 == b || p.Item2 == b);
         }
         public static bool IsMoving(ITossBody b) => moving.ContainsKey(b);
+        /// <summary>登記過的每一隻（活潑模式找朋友、走路撞到用）</summary>
+        public static IReadOnlyList<ITossBody> Bodies => bodies;
+        public static bool TryRead(ITossBody b, out TossPhysics.Mover m) => Read(b, out m);
+        /// <summary>這一隻站的那塊螢幕的地面範圍（實體像素）</summary>
+        public static TossPhysics.Rect FloorOf(TossPhysics.Mover m)
+        {
+            RefreshScreens();
+            return TossPhysics.Nearest(screens, (m.Left + m.Right) / 2, (m.Top + m.Bottom) / 2).Work;
+        }
+
+        /// <summary>輕輕推一下（活潑模式走路撞到、跳）：不演「被丟出去」，照物理滑或飛，停下時照常存位置</summary>
+        public static bool Nudge(ITossBody b, double vx, double vy)
+        {
+            if (!b.TossReady || moving.ContainsKey(b) || !Read(b, out var m)) return false;
+            m.Vx = vx; m.Vy = vy;
+            RefreshScreens();
+            moving[b] = m;
+            Start();
+            return true;
+        }
         /// <summary>現在的模式有重力（活潑模式預設有，Modes.cs）</summary>
         static bool Gravity => Modes.Gravity;
         static double G(ITossBody b) => Gravity ? TossPhysics.Gravity * b.TossDpi : 0;
@@ -82,6 +102,7 @@ namespace CrossPet
         public static bool Launch(ITossBody b, double vx, double vy)
         {
             if (!b.TossReady) return false;
+            Wander.Cancel(b);
             var dpi = b.TossDpi;
             var speed = Math.Sqrt(vx * vx + vy * vy);
             // 有重力：沒丟（太慢或關了丟出去）就是放手掉下來；本來就站在地上才照原本放手處理
@@ -103,6 +124,7 @@ namespace CrossPet
         /// <summary>又被抓起來（開始拖）：停下，不存位置（拖完會存）</summary>
         public static void Stop(ITossBody b)
         {
+            Wander.Cancel(b);
             if (!moving.Remove(b)) return;
             b.TossJs("tossEnd()");
         }

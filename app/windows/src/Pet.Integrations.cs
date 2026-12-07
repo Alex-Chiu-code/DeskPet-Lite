@@ -267,9 +267,10 @@ namespace CrossPet
                             break;
                         // 陪伴／活潑模式（DeskPet-Lite，Modes.cs）：mode = "calm" / "lively"；modeGravity = { mode, on }（每個模式各自的重力）
                         case "mode": if (value is string md) SetMode(md); break;
-                        case "modeGravity":
-                            if (value is Dictionary<string, object> mg && mg.TryGetValue("mode", out var mgm) && mgm is string mgs && Modes.Valid(mgs) && mg.TryGetValue("on", out var mgo) && mgo is bool mgb)
-                            { Modes.Set(mgs, "gravity", mgb); PushSettings(); }
+                        case "modeSet":   // { mode, key, value }：某個模式的一項設定（重力、走路速度、多常動）
+                            if (value is Dictionary<string, object> mg && mg.TryGetValue("mode", out var mgm) && mgm is string mgs && Modes.Valid(mgs)
+                                && mg.TryGetValue("key", out var mgk) && mgk is string mks && mg.TryGetValue("value", out var mgv) && Modes.ValidSetting(mks, mgv))
+                            { Modes.Set(mgs, mks, mgv); BroadcastLively(); PushSettings(); }
                             break;
                         case "tossSpin": if (value is string tsp && (tsp == "tumble" || tsp == "lean")) { Store.Settings["tossSpin"] = tsp; Store.SaveSettings(); } break;
                         case "tossEdge": if (value is string te && (te == "bounce" || te == "dock")) { Store.Settings["tossEdge"] = te; Store.SaveSettings(); } break;

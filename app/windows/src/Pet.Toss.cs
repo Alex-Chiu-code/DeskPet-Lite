@@ -99,6 +99,7 @@ namespace CrossPet
         }
         int measureTick;
         bool dragging, floorFull;
+        Wander.MouseWatch mouseWatch;
         /// <summary>全屏結束（工作列回來了）：站在工作列位置上的她滑回工作列上面</summary>
         void WatchFloor()
         {

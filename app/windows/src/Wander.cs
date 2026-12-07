@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Threading;
+using Forms = System.Windows.Forms;
+
+namespace CrossPet
+{
+    /// <summary>
+    /// 活潑模式的走動（DeskPet-Lite，lite-modes-design.md 第 2、5 項）。什麼時候走、走哪種，由網頁決定（它知道她在不在忙）：
+    /// 網頁發 { wander: "walk" | "friend" | "jump" | "stop", dir, dist, speed }，這裡負責移動視窗，走完叫網頁 wanderDone(原因)。
+    /// 走路：沿著地面水平移動，到了、碰到螢幕邊、撞到別隻就停（撞到時兩隻輕輕彈開）。找朋友：走到最近那隻旁邊，到了兩隻都跳一下。
+    /// 只在有人走的時候開計時器，打遊戲時不吃資源。
+    /// </summary>
+    static class Wander
+    {
+        /// <summary>走路速度（DIP/秒）：設定「走路速度」慢／中／快</summary>
+        public static double SpeedOf(string s) => s == "slow" ? 60 : s == "fast" ? 180 : 110;
+        const double BumpSpeed = 260;     // 走路撞到時彈開的速度（DIP/秒），照地面摩擦滑一小段
+        const double FriendGap = 12;      // 走到朋友旁邊時留的空隙（DIP）
+        const double JumpHeight = 70;     // 原地跳多高（DIP）
+
+        sealed class Walk { public double TargetX, Speed, Until; public int Dir; public ITossBody Friend; }
+        const double MaxWalk = 15;        // 一趟最多走幾秒（兩隻互相找、目標一直動時也會停）
+        static readonly Dictionary<ITossBody, Walk> walks = new Dictionary<ITossBody, Walk>();
+        static DispatcherTimer timer;
+        static double last;
+
+        public static bool IsWalking(ITossBody b) => walks.ContainsKey(b);
+
+        /// <summary>網頁發來的 wander 訊息</summary>
+        public static void Handle(ITossBody b, Dictionary<string, object> m)
+        {
+            var kind = m.TryGetValue("wander", out var k) ? k as string : null;
+            if (kind == "stop") { Finish(b, "stop"); return; }
+            if (!Modes.IsLively || !b.TossReady || Toss.IsMoving(b) || walks.ContainsKey(b) || !Toss.TryRead(b, out var me)) { b.TossJs("wanderDone('busy')"); return; }
+            var dpi = b.TossDpi;
+            var speed = SpeedOf(m.TryGetValue("speed", out var sp) ? sp as string : null) * dpi;
+            if (kind == "jump")
+            {
+                // 有重力才跳得回來（網頁那邊沒重力時自己原地蹦一下，不會發這個）
+                var vy = -Math.Sqrt(2 * TossPhysics.Gravity * JumpHeight) * dpi;
+                if (!Modes.Gravity || !Toss.Nudge(b, 0, vy)) { b.TossJs("wanderDone('busy')"); return; }
+                b.TossJs("wanderDone('jumped')");
+                return;
+            }
+            var floor = Toss.FloorOf(me);
+            if (kind == "friend")
+            {
+                var friend = NearestFriend(b, me);
+                if (friend == null) kind = "walk";   // 沒有別隻在場：隨便走走
+                else
+                {
+                    walks[b] = new Walk { Friend = friend, Speed = speed, Until = Toss.Now + MaxWalk };
+                    Retarget(b, me, walks[b]);
+                    b.TossJs($"wanderDir({walks[b].Dir})");
+                    Begin();
+                    return;
+                }
+            }
+            if (kind != "walk") { b.TossJs("wanderDone('busy')"); return; }
+            var dir = m.TryGetValue("dir", out var d) && Convert.ToDouble(d) < 0 ? -1 : 1;
+            var dist = Math.Max(30, Math.Min(600, m.TryGetValue("dist", out var ds) ? Convert.ToDouble(ds) : 150)) * dpi;
+            // 那個方向沒地方走了：換個方向
+            if (dir < 0 && me.Left - dist < floor.L) dir = 1;
+            else if (dir > 0 && me.Right + dist > floor.R) dir = -1;
+            var center = (me.Left + me.Right) / 2;
+            walks[b] = new Walk { Dir = dir, Speed = speed, TargetX = center + dir * dist, Until = Toss.Now + MaxWalk };
+            b.TossJs($"wanderDir({dir})");
+            Begin();
+        }
+
+        /// <summary>被抓起來、被丟出去：不演完，直接停（網頁收到 wanderDone('cancel')）</summary>
+        public static void Cancel(ITossBody b) { if (walks.Remove(b)) b.TossJs("wanderDone('cancel')"); }
+
+        static void Finish(ITossBody b, string why)
+        {
+            if (!walks.Remove(b)) return;
+            b.TossJs($"wanderDone({Pet.Q(why)})");
+            b.TossStopped();
+        }
+
+        static ITossBody NearestFriend(ITossBody b, TossPhysics.Mover me)
+        {
+            ITossBody best = null; double bd = double.MaxValue;
+            var c = (me.Left + me.Right) / 2;
+            foreach (var o in Toss.Bodies)
+            {
+                if (o == b || !o.TossReady || !Toss.TryRead(o, out var om)) continue;
+                if (Math.Abs((om.Top + om.Bottom) / 2 - (me.Top + me.Bottom) / 2) > (me.Bottom - me.Top)) continue;   // 不在同一層（另一隻在高處、別的螢幕）
+                var d = Math.Abs((om.Left + om.Right) / 2 - c);
+                if (d < bd) { bd = d; best = o; }
+            }
+            return best;
+        }
+
+        /// <summary>找朋友：目標是她旁邊（靠我這一邊），留一點空隙</summary>
+        static bool Retarget(ITossBody b, TossPhysics.Mover me, Walk w)
+        {
+            if (!w.Friend.TossReady || !Toss.TryRead(w.Friend, out var fm)) return false;
+            double mc = (me.Left + me.Right) / 2, fc = (fm.Left + fm.Right) / 2;
+            double half = (me.Right - me.Left) / 2 + (fm.Right - fm.Left) / 2 + FriendGap * b.TossDpi;
+            w.TargetX = mc < fc ? fc - half : fc + half;
+            w.Dir = w.TargetX >= mc ? 1 : -1;
+            return true;
+        }
+
+        static void Begin()
+        {
+            if (timer == null)
+            {
+                timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(15) };
+                timer.Tick += (_, __) => Tick();
+            }
+            if (!timer.IsEnabled) { last = Toss.Now; timer.Start(); }
+        }
+
+        static void Tick()
+        {
+            var now = Toss.Now;
+            var dt = Math.Min(0.05, Math.Max(0, now - last));
+            last = now;
+            foreach (var b in walks.Keys.ToList())
+            {
+                if (!walks.TryGetValue(b, out var w)) continue;
+                if (!Modes.IsLively || !b.TossReady || Toss.IsMoving(b) || !Toss.TryRead(b, out var m)) { Finish(b, "stop"); continue; }
+                if (now > w.Until || (w.Friend != null && !Retarget(b, m, w))) { Finish(b, "stop"); continue; }
+                var center = (m.Left + m.Right) / 2;
+                var left = w.Dir * (w.TargetX - center);
+                if (left <= 0) { Arrive(b, w); continue; }
+                var step = Math.Min(left, w.Speed * dt);
+                var floor = Toss.FloorOf(m);
+                if ((w.Dir < 0 && m.Left - step < floor.L) || (w.Dir > 0 && m.Right + step > floor.R)) { Finish(b, "edge"); continue; }
+                m.X += w.Dir * step;
+                // 撞到別隻（找朋友時，要找的那隻不算）：兩隻輕輕彈開
+                var hit = Toss.Bodies.FirstOrDefault(o => o != b && o != w.Friend && o.TossReady && Toss.TryRead(o, out var om)
+                    && TossPhysics.Overlap(TossPhysics.BodyBox(m), TossPhysics.BodyBox(om))
+                    && w.Dir * ((om.Left + om.Right) / 2 - (m.Left + m.Right) / 2) > 0);
+                if (hit != null)
+                {
+                    Finish(b, "bump");
+                    Toss.Nudge(b, -w.Dir * BumpSpeed * b.TossDpi, 0);
+                    Toss.Nudge(hit, w.Dir * BumpSpeed * hit.TossDpi, 0);
+                    hit.TossJs("greeted()");
+                    continue;
+                }
+                Native.MoveTo(b.TossHandle, (int)Math.Round(m.X), (int)Math.Round(m.Y));
+            }
+            if (walks.Count == 0) timer.Stop();
+        }
+
+        static void Arrive(ITossBody b, Walk w)
+        {
+            if (w.Friend == null) { Finish(b, "arrived"); return; }
+            Finish(b, "met");
+            w.Friend.TossJs("greeted()");   // 朋友也回應一下（跳一下）
+        }
+
+        // ---------------- 滑鼠（活潑模式）：她會看滑鼠那邊；滑鼠在頭上來回摸就是摸頭 ----------------
+
+        /// <summary>每隻一份，80 毫秒看一次滑鼠</summary>
+        public sealed class MouseWatch
+        {
+            readonly ITossBody b;
+            double lookSent = double.NaN;
+            int lastX = int.MinValue, lastDir;
+            readonly List<double> turns = new List<double>();
+            double rubCool;
+            public MouseWatch(ITossBody body) { b = body; }
+
+            public void Tick(bool dragging)
+            {
+                if (!Modes.IsLively || dragging || !b.TossReady || !Toss.TryRead(b, out var m)) { Look(0); lastX = int.MinValue; turns.Clear(); return; }
+                var c = Forms.Cursor.Position;
+                double w = m.Right - m.Left, h = m.Bottom - m.Top, cx = (m.Left + m.Right) / 2, cy = (m.Top + m.Bottom) / 2;
+                // 看滑鼠：滑鼠在她左右一段距離內、高度差不多時，往那邊歪一點
+                double reach = 420 * b.TossDpi, dx = c.X - cx;
+                var look = Math.Abs(dx) < reach && Math.Abs(c.Y - cy) < h * 1.2 && Math.Abs(dx) > w * 0.3 ? Math.Max(-1, Math.Min(1, dx / (reach * 0.6))) : 0;
+                Look(Math.Round(look * 4) / 4);
+                // 摸頭：滑鼠在頭那一截（人物上面 35%）左右來回，1.5 秒內折返 4 次
+                bool onHead = Forms.Control.MouseButtons == Forms.MouseButtons.None && c.X >= m.Left && c.X <= m.Right && c.Y >= m.Top && c.Y <= m.Top + h * 0.35;
+                var now = Toss.Now;
+                if (!onHead) { lastX = int.MinValue; turns.Clear(); return; }
+                if (lastX != int.MinValue && Math.Abs(c.X - lastX) >= 4 * b.TossDpi)
+                {
+                    var dir = Math.Sign(c.X - lastX);
+                    if (lastDir != 0 && dir != lastDir) turns.Add(now);
+                    lastDir = dir;
+                }
+                lastX = c.X;
+                turns.RemoveAll(t => now - t > 1.5);
+                if (turns.Count >= 4 && now > rubCool)
+                {
+                    rubCool = now + 3;
+                    turns.Clear();
+                    b.TossJs("rubbed()");
+                }
+            }
+
+            void Look(double v)
+            {
+                if (v == lookSent) return;
+                lookSent = v;
+                b.TossJs($"lookAt({Pet.Num(v)})");
+            }
+        }
+    }
+}

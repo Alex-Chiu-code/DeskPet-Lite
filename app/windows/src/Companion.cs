@@ -92,6 +92,8 @@ namespace CrossPet
                 if (ready && !closed && !concealedShown) { var js = Pet.VisibleAreaJs(hwnd, tossInsets, pageW); if (js != null && js != lastVisibleJs) { lastVisibleJs = js; Js(js); } }   // 對話框縮進螢幕裡
             });
             Every(80, UpdateDockHover);
+            mouseWatch = new Wander.MouseWatch(this);
+            Every(80, () => mouseWatch.Tick(dragging));   // 活潑模式：看滑鼠、在頭上來回摸＝摸頭
             Host.DpiChanged += (_, __) => ui.BeginInvoke(DispatcherPriority.Loaded, new Action(() => { lastHitRects = null; dockCut.Clear(); ApplySizes(Pet.Anchor.Feet); }));
             Host.Load += async (_, __) => await InitWeb(env);
             Host.Show();
@@ -215,8 +217,10 @@ namespace CrossPet
         }
 
         /// <summary>她的頁面發來的消息：鼠標（pointer，見 index.html 的 setPointerBridge）；摸頭記給主桌寵頁面（友誼記賬只在那裡做）；道別演完了關窗口</summary>
+        Wander.MouseWatch mouseWatch;
         void HandleMessage(Dictionary<string, object> m)
         {
+            if (m.ContainsKey("wander")) { Wander.Handle(this, m); return; }   // 活潑模式走動（Wander.cs）
             if (m.TryGetValue("pointer", out var pv) && pv is string pointer)
             {
                 pet.CloseNotebook();   // 在她身上按下：小本子先收起
@@ -338,7 +342,7 @@ namespace CrossPet
                 (int)Math.Ceiling(Convert.ToDouble(r[2]) * zoom), (int)Math.Ceiling(Convert.ToDouble(r[3]) * zoom))));
         }
 
-        // ---------------- 鼠標：單擊摸頭、拖動換位置（甩她會生氣）、右鍵精簡菜單（網頁交來，見 HandleMessage） ----------------
+        // ---------------- 鼠標：單擊摸頭、拖動換位置（甩她會生氣）、右鍵選單（網頁交來，見 HandleMessage） ----------------
         void Drag()
         {
             if (closed) return;
@@ -402,48 +406,15 @@ namespace CrossPet
             if (!full && dock == null && !dragging && !closed && !Toss.IsMoving(this)) SnapIntoScreen();
         }
 
-        /// <summary>精簡菜單：換角色、彩蛋、集合、更新、退出只在主桌寵菜單裡</summary>
+        /// <summary>右鍵選單：和主桌寵同一份（Pet.FillMenu）</summary>
+        internal void OpenOwnNotebook() => pet.OpenNotebook(Character, Host.Bounds, Host.DpiScale, Id);   // 這隻的角色的
+
         void ShowMenu()
         {
             openMenu?.Close();
             var menu = new Forms.ContextMenuStrip();
-            void Add(string text, Action click)
-            {
-                var i = new Forms.ToolStripMenuItem(text);
-                i.Click += (_, __) => { try { click(); } catch (Exception e) { Store.Log("菜單出錯: " + e); } };
-                menu.Items.Add(i);
-            }
-            // 分層（DeskPet-Lite）：小本子在最上層，摸摸頭、戳一下收進「互動」
-            Add("我們的小本子", () => pet.OpenNotebook(Character, Host.Bounds, Host.DpiScale, Id));   // 這隻的角色的
-            var interact = new Forms.ToolStripMenuItem("互動");
-            foreach (var (text, js) in new[] { ("摸摸頭", "handleClick('pat')"), ("戳一下", "handleClick('poke')") })
-            {
-                var i = new Forms.ToolStripMenuItem(text);
-                var code = js;
-                i.Click += (_, __) => { try { Js(code); } catch (Exception e) { Store.Log("菜單出錯: " + e); } };
-                interact.DropDownItems.Add(i);
-            }
-            menu.Items.Add(interact);
-            // 換衣服：這個角色有別的衣服（皮膚）時列出來，原版排第一。衣服按角色記，同一個角色的幾隻一起換（Pet.Wear）
-            if (Store.SkinChoices.TryGetValue(Character, out var skins) && skins.Count > 0)
-            {
-                var ch = Character;
-                var worn = Store.Skins != null && Store.Skins.TryGetValue(ch, out var w) ? w as string ?? "" : "";
-                var outfit = new Forms.ToolStripMenuItem("換衣服");
-                var baseName = Store.BaseOutfit.TryGetValue(ch, out var bo) && bo != null ? bo : "原版";
-                foreach (var (sid, sname) in new[] { ("", baseName) }.Concat(skins))
-                {
-                    var k = sid;
-                    var i = new Forms.ToolStripMenuItem(sname) { Checked = worn == k };
-                    i.Click += (_, __) => { try { pet.Wear(ch, k); } catch (Exception e) { Store.Log("菜單出錯: " + e); } };
-                    outfit.DropDownItems.Add(i);
-                }
-                menu.Items.Add(outfit);
-            }
-            // 讓她先回去：交給主桌寵頁面判（她這個客戶端開始新的一輪活之前不再出現），頁面再發 companionLeave 讓她走
-            Add("讓她先回去", () => pet.Js($"sendHome({Pet.Q(Id)})"));
-            menu.Items.Add(new Forms.ToolStripSeparator());
-            Add("設置…", () => pet.OpenSettingsFromCompanion());
+            // 和主桌寵同一份選單（DeskPet-Lite：所有在場角色的右鍵一致）；按著 Shift 右鍵多出開發者項目
+            pet.FillMenu(menu, Forms.Control.ModifierKeys.HasFlag(Forms.Keys.Shift), this);
             // 和主桌寵一樣：窗口從不拿焦點，菜單收不到「失去焦點」，鼠標在菜單外面按下就自己關
             var watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
             watch.Tick += (_, ___) => { if (Forms.Control.MouseButtons != Forms.MouseButtons.None && !MenuCovers(menu, Forms.Cursor.Position)) menu.Close(); };
@@ -455,8 +426,7 @@ namespace CrossPet
                 ui.BeginInvoke(new Action(menu.Dispose));
             };
             openMenu = menu;
-            Lang.Apply(menu.Items);   // 简体模式：顯示前換字
-            menu.Show(Forms.Cursor.Position);
+            menu.Show(Forms.Cursor.Position);   // 简体模式換字在 FillMenu 裡做了
         }
 
         // ---------------- 大小、藏起來、層級（跟著主桌寵） ----------------

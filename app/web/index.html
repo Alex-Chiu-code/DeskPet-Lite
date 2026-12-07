@@ -50,6 +50,14 @@ html.aura-off #aura, html.aura-off .aura-rings { display: none; }
 /* 她身子 + 迷你小幫手（mini-helper.js 加進來）單獨一層：後半圈小幫手 z-index: -1 只沉到她身後。只隔開這一層，不隔開整個 #stage——
    不然 #stage 裡「新功能」卡片的 z-index 4 只在 #stage 裡算，排在前面的氣泡（z-index 3）會蓋住卡片、擋住卡片上的按鈕 */
 #figure { position: absolute; inset: 0; isolation: isolate; pointer-events: none; }
+/* 活潑模式（DeskPet-Lite）：#lean 包著人物，管走路的晃、跳一下、往滑鼠那邊歪。用獨立的 translate / rotate / scale 屬性，
+   不碰 #figure 的 transform（丟出去的翻滾）和 #body 的動作動畫。轉軸在腳底 */
+#lean { position: absolute; inset: 0; pointer-events: none; transform-origin: 50% 96%; rotate: var(--look, 0deg); transition: rotate .35s ease-out, scale .12s ease-out; }
+#lean.walking { animation: walkSway .44s ease-in-out infinite; }
+#lean.hop { animation: hopOnce .55s cubic-bezier(.3,1.5,.5,1) 1; }
+#lean.crouch { scale: 1.05 .92; }
+@keyframes walkSway { 0%, 100% { translate: 0 0; rotate: calc(var(--dir, 1) * 2deg); } 50% { translate: 0 -2%; rotate: calc(var(--dir, 1) * 5deg); } }
+@keyframes hopOnce { 0% { translate: 0 0; scale: 1.04 .94; } 40% { translate: 0 -8%; scale: .97 1.04; } 100% { translate: 0 0; scale: 1 1; } }
 #body { position: absolute; left: 17.8%; top: 21.1%; width: 64.5%; height: 75%; transform-origin: 50% 100%; pointer-events: auto; }
 /* 立繪按高度佔滿人物框；比框寬的（張開翅膀、帶小幫手、抱大碗……）往左右多伸出去，最多到整個舞臺寬，
    而不是整體縮小——這樣所有姿態里人物一樣高 */
@@ -228,7 +236,7 @@ html.bubble-dpa[data-bubble="qwen"][lang="zh-Hans"] #bubble::after { content: "�
   <div id="bubble" class="hide"></div>
   <div id="stage">
     <div id="aura"></div><div id="shadow"></div>
-    <div id="figure"><div id="body"><img id="a" class="on"><img id="b"><img id="blink"></div></div>
+    <div id="figure"><div id="lean"><div id="body"><img id="a" class="on"><img id="b"><img id="blink"></div></div></div>
     <div id="fx"></div>
     <div id="cards"><div id="more"></div></div>
     <div id="newsCard" class="hidden"><div id="newsText"></div><div class="btns"><button class="go" data-action="news-open">去看看 ›</button><button data-action="news-close">知道了</button></div></div>
@@ -339,6 +347,8 @@ let characterGeneration = 0, characterTimer = null, characterTarget = null
 // 這個頁面是主桌寵（'main'，默認）還是額外那隻（'companion'，外殼 setRole 交來）；roleInfo = { id, key, character, client, label }。
 // 放在最前面：下面不少函數開頭要看它（額外那隻不做只該做一次的事），有的在腳本加載時就會被調
 let role = 'main', roleInfo = null
+// 活潑模式的狀態（DeskPet-Lite）：放在最前面，setPose 一開始就會讀 wandering
+let lively = false, livelyGravity = true, livelySpeed = 'mid', livelyFreq = 'some', wandering = null, nextWander = 0
 function characterTimeout(fn, ms, owner = charId, generation = characterGeneration) {
   return setTimeout(() => { if (owner === charId && generation === characterGeneration) fn() }, ms)
 }
@@ -425,6 +435,7 @@ function setPose(p, instant) {
   if (tucked) p = `edge_${tucked}${tuckedPeek ? '_peek' : ''}`   // 縮在邊上：一直扒著，別的動作等她出來再演
   if (p === pose) return
   pose = p; poseSince = Date.now()
+  if (wandering && wandering !== 'jump' && p !== 'idle' && p !== 'tired') toShell({ wander: 'stop' })   // 活潑模式：要演別的（AI 開始工作…）就停下來演
   if (p === 'sleeping') noteSlept()
   const frames = framesFor(p)
   showImage(instant ? frames[0] : pick(frames), instant)
@@ -2768,6 +2779,59 @@ function tumbleFrame(now) {
   }
   $('figure').style.transform = `rotate(${tum.theta.toFixed(2)}deg)`
   tum.raf = requestAnimationFrame(tumbleFrame)
+}
+// ---- 活潑模式（DeskPet-Lite，docs/superpowers/specs/lite-modes-design.md 第 2、4、5 項）----
+// 什麼時候走、走哪種由這裡決定（這裡知道她忙不忙）；移動視窗由外殼做（Wander.cs），走完外殼調 wanderDone(原因)。
+// 摸頭（滑鼠在頭上來回）、看滑鼠只有動作和表情：不記小本子、不加好感度（和使用者說好的）
+const WANDER_GAP = { some: [10000, 25000], often: [4000, 10000] }   // 多常動：偶爾／常常（毫秒，兩次之間隨機）
+function setLively(on, gravity, speed, freq) {
+  const was = lively
+  lively = !!on; livelyGravity = !!gravity; livelySpeed = speed || 'mid'; livelyFreq = freq || 'some'
+  if (!lively) { if (wandering) toShell({ wander: 'stop' }); lookAt(0) }
+  if (lively && !was) nextWander = Date.now() + 2000 + Math.random() * 3000
+}
+function wanderFree() {
+  return lively && tossFree() && (pose === 'idle' || pose === 'tired')
+    && !$('stage').classList.contains('swap') && !document.body.classList.contains('parked')
+}
+setInterval(() => {
+  if (wandering || !wanderFree() || Date.now() < nextWander) return
+  const [a, b] = WANDER_GAP[livelyFreq] || WANDER_GAP.some
+  nextWander = Date.now() + a + Math.random() * (b - a)
+  const r = Math.random()
+  if (r < .25) startWander('friend')        // 外殼找不到別隻時改成隨便走走
+  else if (r < .4) startWander('jump')
+  else if (r < .85) startWander('walk')
+  // 其餘：發呆，原地待著
+}, 1000)
+function startWander(kind) {
+  if (kind === 'jump' && !livelyGravity) { hop(); return }   // 沒重力：原地蹦一下就好
+  wandering = kind
+  if (kind === 'jump') { $('lean').classList.add('crouch'); setTimeout(() => { $('lean').classList.remove('crouch'); toShell({ wander: 'jump' }) }, 140); return }
+  const dir = Math.random() < .5 ? -1 : 1
+  wanderDir(dir)
+  $('lean').classList.add('walking')
+  toShell(kind === 'walk' ? { wander: 'walk', dir, dist: 60 + Math.random() * 280, speed: livelySpeed } : { wander: 'friend', speed: livelySpeed })
+}
+function wanderDir(d) { $('lean').style.setProperty('--dir', d < 0 ? -1 : 1) }
+function wanderDone(why) {
+  wandering = null
+  $('lean').classList.remove('walking', 'crouch')
+  if (why === 'met') hop()
+}
+function hop() {
+  const l = $('lean'); l.classList.remove('hop'); void l.offsetWidth; l.classList.add('hop')
+  setTimeout(() => l.classList.remove('hop'), 600)
+}
+// 朋友走過來了、走路撞到她：她也跳一下回應
+function greeted() { if (wanderFree() && !wandering) hop() }
+// 滑鼠在她左右時往那邊歪一點（v：-1～1）。走路、沒在活潑模式時擺正
+function lookAt(v) { $('lean').style.setProperty('--look', `${(lively && !wandering ? v : 0) * 4}deg`) }
+// 滑鼠在頭上來回摸：摸頭的動作和表情（只有表情，不記小本子、不加好感度）
+function rubbed() {
+  if (!lively || egg || tucked || sulking || aiActivity() || pose === 'sleeping') return
+  lastActive = Date.now()
+  show('pat', true)
 }
 function tossFree() {
   return !(egg || tucked || farewellLine !== null || updatingNow || devHeld() || sulking || multi) && !aiActivity()

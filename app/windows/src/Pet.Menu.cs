@@ -22,7 +22,9 @@ namespace CrossPet
     sealed partial class Pet
     {
         // ---------------- 菜單 ----------------
-        void FillMenu(Forms.ContextMenuStrip menu, bool developer)
+        /// <summary>右鍵選單（主桌寵、托盤、每一隻同伴都用這份，長得一樣）。who：點的是哪隻同伴；主桌寵和托盤是 null。
+        /// 跟「這一隻」有關的（小本子、摸摸頭、戳一下、換衣服）對點的那隻生效；其餘全體共用</summary>
+        internal void FillMenu(Forms.ContextMenuStrip menu, bool developer, Companion who = null)
         {
             menu.Items.Clear();
             Forms.ToolStripMenuItem Item(string text, Action click, bool? check = null)
@@ -48,15 +50,17 @@ namespace CrossPet
                 foreach (var i in items) if (i != null) g.DropDownItems.Add(i);
                 return g;
             }
-            menu.Items.Add(Item("我們的小本子", OpenOwnNotebook));
+            var target = who?.Character ?? current;
+            Action<string> hers = js => { if (who != null) who.Js(js); else Js(js); };
+            menu.Items.Add(Item("我們的小本子", () => { if (who != null) who.OpenOwnNotebook(); else OpenOwnNotebook(); }));
 
             var eggItem = Item("召喚彩蛋", () => Js("playEgg(true)"));
             eggItem.Enabled = eggAllowed;   // 有別的桌寵在場時不演彩蛋（頁面發 eggAllowed:false）
             menu.Items.Add(Group("互動",
-                Item("摸摸頭", () => Js("handleClick('pat')")),
-                Item("戳一下", () => Js("handleClick('poke')")),
-                eggItem,
-                CodexResets && current == "gpt" ? Item("會重置嗎？", () => Js("askReset()")) : null));   // 只有 GPT 有這個需求
+                Item("摸摸頭", () => hers("handleClick('pat')")),
+                Item("戳一下", () => hers("handleClick('poke')")),
+                eggItem,   // 彩蛋只在主桌寵演
+                CodexResets && current == "gpt" && who == null ? Item("會重置嗎？", () => Js("askReset()")) : null));   // 只有 GPT 有這個需求
 
             // 夥伴：叫她出來只叫一個角色來陪著。主桌寵演著的不列，已經站著的打勾、點不了（送走用她的「讓她先回去」）。
             // 集合不受開關限制，一直在；正集合著（包括叫了一隻出來）時多一項「解散」，「集合！」把還沒來的都叫來
@@ -74,7 +78,19 @@ namespace CrossPet
                     call.DropDownItems.Add(item);
                 }
             }
-            menu.Items.Add(Group("夥伴", call, Item("集合！", GatherCompanions), pageGathering ? Item("解散", DismissCompanions) : null));
+            menu.Items.Add(Group("夥伴", call, Item("集合！", GatherCompanions), pageGathering ? Item("解散", DismissCompanions) : null,
+                // 讓她先回去：交給主桌寵頁面判（她這個客戶端開始新的一輪活之前不再出現），頁面再發 companionLeave 讓她走
+                who != null ? Item("讓她先回去", () => Js($"sendHome({Q(who.Id)})")) : null));
+
+            // 換衣服：點的那隻的角色有別的衣服（皮膚）時列出來，原版排第一。衣服按角色記，同一個角色的幾隻一起換（Wear）
+            if (Store.SkinChoices.TryGetValue(target, out var outfits) && outfits.Count > 0)
+            {
+                var wornNow = Store.Skins != null && Store.Skins.TryGetValue(target, out var wn) ? wn as string ?? "" : "";
+                var baseOutfit = Store.BaseOutfit.TryGetValue(target, out var bon) && bon != null ? bon : "原版";
+                var outfit = new Forms.ToolStripMenuItem("換衣服");
+                foreach (var (sid, sname) in new[] { ("", baseOutfit) }.Concat(outfits)) { var k = sid; outfit.DropDownItems.Add(Item(sname, () => Wear(target, k), wornNow == k)); }
+                menu.Items.Add(outfit);
+            }
 
             // 右鍵直接換（用戶要回來的）：一項一套，有別的衣服（皮膚）的角色展開成幾項：「DeepSeek · 女僕裝」「DeepSeek · Claude 衛衣」。
             // 最下面「看圖選…」打開角色窗口（卡片牆）
@@ -134,7 +150,10 @@ namespace CrossPet
         {
             if (!Modes.Valid(mode) || mode == Modes.Current) return;
             Modes.SetCurrent(mode);
+            BroadcastLively();
             PushSettings();
         }
+        /// <summary>模式或活潑設定變了：主桌寵、每一隻同伴的網頁都更新</summary>
+        void BroadcastLively() { Js(Modes.LivelyJs); CompanionsJs(Modes.LivelyJs); }
     }
 }

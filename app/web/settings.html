@@ -215,6 +215,10 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
     <div class="ctl"><label class="switch"><input type="checkbox" id="gravityCalm" aria-label="陪伴模式的重力"><span></span></label></div></div>
   <div class="item indent"><div class="label">活潑模式的重力</div>
     <div class="ctl"><label class="switch"><input type="checkbox" id="gravityLively" aria-label="活潑模式的重力"><span></span></label></div></div>
+  <div class="item indent"><div class="label">走路速度<small>活潑模式下她們走來走去的速度</small></div>
+    <div class="ctl"><div class="seg" id="walkSpeed"><button data-v="slow">慢</button><button data-v="mid">中</button><button data-v="fast">快</button></div></div></div>
+  <div class="item indent"><div class="label">多常動<small>偶爾：大約十幾秒動一次；常常：幾秒就動一次。AI 在工作時，演工作的那隻會先停下來演</small></div>
+    <div class="ctl"><div class="seg" id="activity"><button data-v="some">偶爾</button><button data-v="often">常常</button></div></div></div>
 </div>
 
 <div class="card" data-tab="general">
@@ -355,6 +359,8 @@ function setState(s) {
   for (const b of $('mode').children) b.classList.toggle('on', b.dataset.v === (s.mode || 'calm'))
   $('gravityCalm').checked = !!s.modes?.calm?.gravity
   $('gravityLively').checked = s.modes ? !!s.modes.lively?.gravity : true
+  for (const b of $('walkSpeed').children) b.classList.toggle('on', b.dataset.v === (s.modes?.lively?.walkSpeed || 'mid'))
+  for (const b of $('activity').children) b.classList.toggle('on', b.dataset.v === (s.modes?.lively?.activity || 'some'))
   for (const b of $('tossFloor').children) b.classList.toggle('on', b.dataset.v === (s.tossFloor || 'wood'))
   for (const b of $('tossEdge').children) b.classList.toggle('on', b.dataset.v === (s.tossEdge || 'bounce'))
   for (const b of $('dockReach').children) b.classList.toggle('on', b.dataset.v === (s.dockReach || 'touch'))
@@ -556,7 +562,11 @@ for (const b of $('mode').children) b.onclick = () => {
   post({ cmd: 'set', key: 'mode', value: b.dataset.v })
 }
 for (const [id, mode] of [['gravityCalm', 'calm'], ['gravityLively', 'lively']])
-  $(id).onchange = () => post({ cmd: 'set', key: 'modeGravity', value: { mode, on: $(id).checked } })
+  $(id).onchange = () => post({ cmd: 'set', key: 'modeSet', value: { mode, key: 'gravity', value: $(id).checked } })
+for (const id of ['walkSpeed', 'activity']) for (const b of $(id).children) b.onclick = () => {
+  for (const x of $(id).children) x.classList.toggle('on', x === b)
+  post({ cmd: 'set', key: 'modeSet', value: { mode: 'lively', key: id, value: b.dataset.v } })
+}
 for (const b of $('quotaStyle').children) b.onclick = () => post({ cmd: 'set', key: 'quotaStyle', value: b.dataset.v })
 // 介面語言：先在本頁馬上換（不等外殼），外殼存起來後再通知其他視窗
 for (const b of $('lang').children) b.onclick = () => {

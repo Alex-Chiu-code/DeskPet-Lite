@@ -17,7 +17,7 @@ namespace CrossPet
         static readonly Dictionary<string, Dictionary<string, object>> Defaults = new Dictionary<string, Dictionary<string, object>>
         {
             [Calm] = new Dictionary<string, object> { ["gravity"] = false },
-            [Lively] = new Dictionary<string, object> { ["gravity"] = true },
+            [Lively] = new Dictionary<string, object> { ["gravity"] = true, ["walkSpeed"] = "mid", ["activity"] = "some" },
         };
 
         public static bool Valid(string mode) => mode == Calm || mode == Lively;
@@ -49,6 +49,22 @@ namespace CrossPet
             d[key] = value;
             Store.SaveSettings();
         }
+
+        /// <summary>設定頁改的值合不合法：gravity 開關；walkSpeed 慢／中／快；activity 偶爾／常常</summary>
+        public static bool ValidSetting(string key, object value)
+        {
+            switch (key)
+            {
+                case "gravity": return value is bool;
+                case "walkSpeed": return value is string s && (s == "slow" || s == "mid" || s == "fast");
+                case "activity": return value is string a && (a == "some" || a == "often");
+                default: return false;
+            }
+        }
+
+        /// <summary>網頁的 setLively(活潑?, 重力?, 走路速度, 多常動)</summary>
+        public static string LivelyJs =>
+            $"setLively({(IsLively ? "true" : "false")}, {(Gravity ? "true" : "false")}, {Pet.Q(Get<string>(Lively, "walkSpeed") ?? "mid")}, {Pet.Q(Get<string>(Lively, "activity") ?? "some")})";
 
         /// <summary>現在的模式有沒有重力</summary>
         public static bool Gravity => Get<bool>(Current, "gravity");
