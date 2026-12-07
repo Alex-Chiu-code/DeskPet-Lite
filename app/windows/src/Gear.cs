@@ -415,6 +415,7 @@ namespace CrossPet
                 if (!(Play.IsBusy(g))) g.PlaceAt(x, s);
                 if (spec.BallImage != null) Balls.Show(g);
             }
+            Balls.ShowLoose();
             shown = true;
             Restack();
         }
@@ -422,7 +423,7 @@ namespace CrossPet
         /// <summary>器材放在最下面那隻桌寵的正下面：桌寵一定站在器材前面，層級（置頂／普通）也跟著桌寵。主桌寵對層級時（每 0.3 秒）一起調</summary>
         public static void Restack()
         {
-            if (!shown || placed.Count == 0) return;
+            if (!shown || (placed.Count == 0 && !Balls.HasLoose)) return;
             var pets = new HashSet<IntPtr>(Toss.Bodies.Where(b => b.TossHandle != IntPtr.Zero).Select(b => b.TossHandle));
             var low = Native.Lowest(pets);
             if (low == IntPtr.Zero) return;

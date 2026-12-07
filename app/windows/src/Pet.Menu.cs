@@ -158,6 +158,12 @@ namespace CrossPet
                 if (Gears.Specs.Any(s => Gears.IsPlaced(s.Id))) { gear.DropDownItems.Add(new Forms.ToolStripSeparator()); gear.DropDownItems.Add(Item("全部收起", Gears.RemoveAll)); }
                 menu.Items.Add(gear);
             }
+            // 丟一顆球下來：從隨機一塊螢幕頂端掉下來，閒著的會去踢（只在活潑模式；在場時多一個「收起球」）
+            if (Modes.IsLively)
+            {
+                menu.Items.Add(Item("丟一顆球下來", Balls.Drop));
+                if (Balls.HasLoose) menu.Items.Add(Item("收起球", Balls.RemoveLoose));
+            }
             menu.Items.Add(Group("模式",
                 Item("陪伴（安靜待著）", () => SetMode(Modes.Calm), Modes.Current == Modes.Calm),
                 Item("活潑（會動會玩）", () => SetMode(Modes.Lively), Modes.Current == Modes.Lively)));

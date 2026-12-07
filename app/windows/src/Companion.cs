@@ -225,6 +225,7 @@ namespace CrossPet
         void HandleMessage(Dictionary<string, object> m)
         {
             if (m.ContainsKey("wander")) { Wander.Handle(this, m); return; }   // 活潑模式走動（Wander.cs）
+            if (m.ContainsKey("beingPet")) { Mood.Petted(this); return; }   // 被摸了：別隻可能吃醋（Mood.cs）
             if (m.TryGetValue("pointer", out var pv) && pv is string pointer)
             {
                 pet.CloseNotebook();   // 在她身上按下：小本子先收起

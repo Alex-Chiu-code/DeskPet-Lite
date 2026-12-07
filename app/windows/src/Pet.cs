@@ -218,6 +218,7 @@ namespace CrossPet
                         if (!(Store.Json.DeserializeObject(a.WebMessageAsJson) is Dictionary<string, object> m)) return;
                         if (HandlePointer(m)) return;
                         if (m.ContainsKey("wander")) { Wander.Handle(this, m); return; }
+                        if (m.ContainsKey("beingPet")) { Mood.Petted(this); return; }   // 被摸了：別隻可能吃醋（Mood.cs）
                         if (m.TryGetValue("mainAway", out var ma) && ma is bool mab) { SetMainAway(mab); return; }   // 主桌寵道別完了：藏起來（Pet.Away.cs）   // 活潑模式走動（Wander.cs）
                         HandleCompanionMessage(m);   // 多桌寵：companions / companionLeave / companionCall / eggAllowed / friendship
                         // 「新功能」卡片點了「去看看」：打開設置停在「新功能」頁

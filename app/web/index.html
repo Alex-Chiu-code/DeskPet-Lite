@@ -2689,6 +2689,7 @@ function handleClick(kind, x, y) {
   lastActive = Date.now()
   // 摸頭記給友誼：主桌寵自己記；額外那隻告訴外殼，外殼轉給主桌寵頁面 notePat(角色)
   if (kind === 'pat') { if (role === 'main') notePat(mainCharacter()); else toShell({ patted: true }) }
+  if (kind === 'pat' && lively) toShell({ beingPet: true })   // 心情：別隻可能吃醋（外殼 Mood.cs 判，只有表情；不碰小本子）
   // 戳一下記進小本子：同摸頭，額外那隻交給外殼轉給主桌寵（notePoke）
   if (kind === 'poke') { if (role === 'main') notePoke(mainCharacter()); else toShell({ poked: true }) }
   if (kind === 'pat' && Math.random() < EGG_CLICK_CHANCE && playEgg(true)) return
@@ -2885,13 +2886,15 @@ setInterval(() => {
   else if (r < .4) startWander('jump')
   else if (r < .58) startWander('play')     // 玩器材（第 5 批）；沒擺、都有人在玩就算了
   else if (r < .88) startWander('walk')
+  else if (r < .93) startWander('cuddle')   // 撒嬌：走到滑鼠旁邊蹭蹭；滑鼠太近、太遠、在別的螢幕就算了
   // 其餘：發呆，原地待著
 }, 1000)
-function startWander(kind) {
+function startWander(kind, what) {
   if (kind === 'jump' && !livelyGravity) { hop(); return }   // 沒重力：原地蹦一下就好
   wandering = kind
   if (kind === 'jump' || kind === 'climb') { $('lean').classList.add('crouch'); setTimeout(() => { $('lean').classList.remove('crouch'); toShell({ wander: kind }) }, 140); return }
-  if (kind === 'play') { toShell({ wander: 'play' }); return }   // 外殼挑器材、走過去，動作由 gearCue 演
+  if (kind === 'play') { toShell(what === 'ball' ? { wander: 'play', ball: true } : { wander: 'play' }); return }   // 外殼挑器材、走過去，動作由 gearCue 演
+  if (kind === 'cuddle') { $('lean').classList.add('walking'); toShell({ wander: 'cuddle', speed: livelySpeed }); return }   // 方向由外殼 wanderDir 給
   const dir = Math.random() < .5 ? -1 : 1
   wanderDir(dir)
   $('lean').classList.add('walking')
@@ -2932,7 +2935,7 @@ function gearScored() { if (!aiActivity()) { show('happy', true); hop() } }
 // 你丟進了：閒著的開心一下（只有表情）
 function gearCheer() { if (wanderFree() && !wandering) { show('happy', true); hop() } }
 // 蹺蹺板上有人在等伴（外殼問閒著的同伴）：她閒著就去玩（外殼會讓她坐另一頭）
-function gearInvite() { if (!wandering && wanderFree()) startWander('play') }
+function gearInvite(what) { if (!wandering && wanderFree()) startWander('play', what) }   // what = 'ball'：散球停下來叫她，先去踢球
 // 玩完一次（外殼發，只有主桌寵頁面收）：成就預留——發一個事件，現在沒有東西接，不碰小本子和好感度
 function gearPlayed(e) { try { window.dispatchEvent(new CustomEvent('deskpet-gear', { detail: e })) } catch {} }
 function wanderDir(d) { $('lean').style.setProperty('--dir', d < 0 ? -1 : 1) }
@@ -2940,7 +2943,10 @@ function wanderDone(why) {
   wandering = null
   $('lean').classList.remove('walking', 'crouch')
   if (why === 'met') hop()
+  if (why === 'cuddle' && wanderFree()) { show('pat', true); hop() }   // 撒嬌：走到滑鼠旁邊了，蹭蹭
 }
+// 吃醋（外殼 Mood.cs：你在摸別隻）：閒著的話轉過去嘟嘴。只有表情，不記小本子、不動好感度
+function jealous(dir) { if (wanderFree() && !wandering) { wanderDir(dir); show('annoyed', true) } }   // annoyed：沒有專屬圖時用嘟嘴圖，4.5 秒後自己回去（pout 本身不會回去）
 function hop() {
   const l = $('lean'); l.classList.remove('hop'); void l.offsetWidth; l.classList.add('hop')
   setTimeout(() => l.classList.remove('hop'), 600)

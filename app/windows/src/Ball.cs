@@ -19,7 +19,8 @@ namespace CrossPet
     /// </summary>
     sealed class BallWindow : Forms.Form
     {
-        public readonly GearWindow Home;
+        public readonly GearWindow Home;                 // 哪樣器材的球；丟下來的散球是 null
+        public readonly double Bounce;
         readonly Image source;
         Bitmap scaled, frame; int scaledD;
         public BallPhysics.State S;
@@ -38,14 +39,14 @@ namespace CrossPet
         double grabDx, grabDy;
         int nudges;   // 停在半空中（橫桿上…）時推了幾次
 
-        public BallWindow(GearWindow home, Image img)
+        public BallWindow(GearWindow home, Image img, double bounce)
         {
-            Home = home; source = img;
+            Home = home; source = img; Bounce = bounce;
             FormBorderStyle = Forms.FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = Forms.FormStartPosition.Manual;
             TopMost = true;
-            Text = home.Spec.Name + "的球";
+            Text = home != null ? home.Spec.Name + "的球" : "球";
             MouseDown += (_, e) =>
             {
                 if (e.Button != Forms.MouseButtons.Left) return;
@@ -67,7 +68,7 @@ namespace CrossPet
             };
             MouseUp += (_, e) =>
             {
-                if (e.Button == Forms.MouseButtons.Right) { Gears.ShowMenu(Home); return; }
+                if (e.Button == Forms.MouseButtons.Right) { if (Home != null) Gears.ShowMenu(Home); else Balls.ShowLooseMenu(); return; }
                 if (!Dragging) return;
                 Dragging = false; Capture = false;
                 var dpi = Native.MonitorScale(new Rectangle((int)S.X, (int)S.Y, 1, 1));
@@ -119,11 +120,11 @@ namespace CrossPet
             {
                 // 停在器材上面（橫桿頂、網頂）：往器材外側推一下讓它滾下來，桌寵才撿得到；推幾次還下不來就算了
                 nudges++;
-                S.Vx = 90 * f.Dpi * (S.X >= Home.XL + Home.PW / 2.0 ? 1 : -1);
+                S.Vx = 90 * f.Dpi * (Home == null || S.X >= Home.XL + Home.PW / 2.0 ? 1 : -1);
                 S.Still = 0;
                 asleep = false;
             }
-            if (asleep) Moving = false;
+            if (asleep) { Moving = false; Balls.Rested(this); }
             Render();
             return Moving;
         }
@@ -160,10 +161,17 @@ namespace CrossPet
     static class Balls
     {
         static readonly Dictionary<GearWindow, BallWindow> balls = new Dictionary<GearWindow, BallWindow>();
+        static BallWindow loose;   // 右鍵「丟一顆球下來」的散球（不屬於器材，只有一顆，不存檔）
         static DispatcherTimer timer;
         static double last;
+        static readonly Random rnd = new Random();
+        const string LooseImage = "soccerball.png";
+        const double LooseRadius = 17, LooseBounce = 0.6;
 
-        public static IEnumerable<BallWindow> All => balls.Values.ToList();
+        public static IEnumerable<BallWindow> All => loose != null ? balls.Values.Concat(new[] { loose }).ToList() : balls.Values.ToList();
+        /// <summary>散球（擺著、看得見才算）</summary>
+        public static BallWindow Loose => loose != null && loose.Visible ? loose : null;
+        public static bool HasLoose => loose != null;
         public static BallWindow For(GearWindow g) => balls.TryGetValue(g, out var b) && b.Visible ? b : null;
 
         static double Radius(GearWindow g, Forms.Screen s) => g.Spec.BallRadius * Pet.Scale * Native.MonitorScale(s.Bounds);
@@ -177,7 +185,7 @@ namespace CrossPet
             {
                 Image img;
                 try { img = Image.FromFile(Path.Combine(Gears.Dir, g.Spec.BallImage)); } catch (Exception e) { Store.Log("球的圖讀不到: " + e.Message); return; }
-                b = new BallWindow(g, img);
+                b = new BallWindow(g, img, g.Spec.BallBounce);
                 balls[g] = b;
                 b.R = r;
                 b.Show();
@@ -209,8 +217,68 @@ namespace CrossPet
 
         public static void HideAll()
         {
-            foreach (var b in balls.Values) { Play.CancelBall(b); b.Rest(b.X, b.Y); b.Hide(); }
+            foreach (var b in All) { Play.CancelBall(b); b.Rest(b.X, b.Y); b.Hide(); }
             timer?.Stop();
+        }
+
+        /// <summary>切回活潑模式、主桌寵出來：散球也回來（原來的位置）</summary>
+        public static void ShowLoose() { if (loose != null && !loose.Visible) { loose.Show(); loose.Render(); } }
+
+        /// <summary>右鍵「丟一顆球下來」：從隨機一塊螢幕頂端的隨機位置掉下來（已經有散球就把它拿起來重丟）</summary>
+        public static void Drop()
+        {
+            var screens = Forms.Screen.AllScreens;
+            var s = screens[rnd.Next(screens.Length)];
+            var dpi = Native.MonitorScale(s.Bounds);
+            var r = LooseRadius * Pet.Scale * dpi;
+            if (loose == null)
+            {
+                Image img;
+                try { img = Image.FromFile(Path.Combine(Gears.Dir, LooseImage)); } catch (Exception e) { Store.Log("球的圖讀不到: " + e.Message); return; }
+                loose = new BallWindow(null, img, LooseBounce);
+            }
+            Play.CancelBall(loose);
+            if (!loose.Visible) loose.Show();
+            loose.R = r;
+            var work = s.WorkingArea;
+            var x = work.Left + r + 20 + rnd.NextDouble() * Math.Max(1, work.Width - 2 * r - 40);
+            loose.Rest(x, work.Top + r + 2);
+            loose.Launch((rnd.NextDouble() * 2 - 1) * 150 * dpi, 0, null);
+            Gears.Restack();
+        }
+
+        public static void RemoveLoose()
+        {
+            if (loose == null) return;
+            Play.CancelBall(loose);
+            loose.Close(); loose.Dispose();
+            loose = null;
+        }
+
+        public static void ShowLooseMenu()
+        {
+            var menu = new Forms.ContextMenuStrip();
+            var again = new Forms.ToolStripMenuItem("再丟一次");
+            again.Click += (_, __) => Drop();
+            var away = new Forms.ToolStripMenuItem("收起球");
+            away.Click += (_, __) => RemoveLoose();
+            menu.Items.Add(again); menu.Items.Add(away);
+            Lang.Apply(menu.Items);
+            menu.Closed += (_, __) => menu.BeginInvoke(new Action(menu.Dispose));
+            menu.Show(Forms.Cursor.Position);
+        }
+
+        /// <summary>球停下來了：你丟的、天上掉下來的，叫一隻同一塊地上閒著的桌寵過去玩（大約七成）；
+        /// 散球被桌寵踢過去的，大約四成再有一隻（可能是同一隻）去接著踢</summary>
+        public static void Rested(BallWindow b)
+        {
+            var chance = b.ByUser || (b.Home == null && b.Thrower == null) ? 0.7 : b.Home == null ? 0.4 : 0;
+            if (!Modes.IsLively || rnd.NextDouble() >= chance) return;
+            var floor = GearWindow.FloorY(Forms.Screen.FromPoint(new Point((int)b.X, (int)b.Y)));
+            if (Math.Abs(b.Y + b.R - floor) > 3) return;
+            var free = Toss.Bodies.Where(x => x.TossReady && !Play.IsPlaying(x) && !Wander.IsWalking(x) && !Platforms.IsRiding(x)
+                && Toss.TryRead(x, out var m) && Math.Abs(m.Bottom - floor) < 14 * x.TossDpi).ToList();
+            if (free.Count > 0) free[rnd.Next(free.Count)].TossJs(b.Home == null ? "gearInvite('ball')" : "gearInvite()");
         }
 
         /// <summary>有球開始動：開計時器</summary>
@@ -230,7 +298,7 @@ namespace CrossPet
             var dt = Math.Max(0.001, Math.Min(0.05, now - last));
             last = now;
             var any = false;
-            foreach (var b in balls.Values.ToList())
+            foreach (var b in All)
             {
                 if (!b.Moving || !b.Visible) continue;
                 var (f, owners) = FieldAt(b);
@@ -247,7 +315,7 @@ namespace CrossPet
             var f = new BallPhysics.Field
             {
                 Floor = GearWindow.FloorY(s), Left = work.Left, Right = work.Right,
-                Bounce = b.Home.Spec.BallBounce, Dpi = Native.MonitorScale(s.Bounds),
+                Bounce = b.Bounce, Dpi = Native.MonitorScale(s.Bounds),
                 Walls = new List<BallPhysics.Wall>(), Lines = new List<BallPhysics.Line>(),
             };
             var owners = new List<GearWindow>();

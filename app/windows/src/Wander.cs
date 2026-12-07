@@ -33,7 +33,7 @@ namespace CrossPet
         const double FriendGap = 12;      // 走到朋友旁邊時留的空隙（DIP）
         const double JumpHeight = 70;     // 原地跳多高（DIP）
 
-        sealed class Walk { public double TargetX, Speed, Until; public int Dir; public ITossBody Friend; public bool Clearing; }
+        sealed class Walk { public double TargetX, Speed, Until; public int Dir; public ITossBody Friend; public bool Clearing, Cuddle; }
         const double MaxWalk = 15;        // 一趟最多走幾秒（兩隻互相找、目標一直動時也會停）
         static readonly Dictionary<ITossBody, Walk> walks = new Dictionary<ITossBody, Walk>();
         static DispatcherTimer timer;
@@ -55,7 +55,7 @@ namespace CrossPet
                 return;
             }
             if (!Modes.IsLively || !b.TossReady || Toss.IsMoving(b) || walks.ContainsKey(b) || Play.IsPlaying(b) || !Toss.TryRead(b, out var me)) { b.TossJs("wanderDone('busy')"); return; }
-            if (kind == "play") { if (!Play.Start(b)) b.TossJs("wanderDone('none')"); return; }   // 玩器材（Play.cs）
+            if (kind == "play") { if (!Play.Start(b, m.ContainsKey("ball"))) b.TossJs("wanderDone('none')"); return; }   // 玩器材（Play.cs）；ball：被散球叫去的，先踢球
             var dpi = b.TossDpi;
             var speed = SpeedOf(m.TryGetValue("speed", out var sp) ? sp as string : null) * dpi;
             if (kind == "jump")
@@ -75,6 +75,22 @@ namespace CrossPet
                 return;
             }
             var floor = Toss.FloorOf(me);
+            if (kind == "cuddle")
+            {
+                // 撒嬌：走到滑鼠底下那塊地旁邊蹭蹭。滑鼠要在同一塊螢幕、左右離她 80～1000（太近不用走、太遠算了）
+                var c = Forms.Cursor.Position;
+                var mc = (me.Left + me.Right) / 2;
+                var dx = c.X - mc;
+                var sameScreen = Forms.Screen.FromPoint(c).DeviceName == Forms.Screen.FromPoint(new System.Drawing.Point((int)mc, (int)me.Bottom - 2)).DeviceName;
+                if (!sameScreen || Math.Abs(dx) < 80 * dpi || Math.Abs(dx) > 1000 * dpi) { b.TossJs("wanderDone('none')"); return; }
+                var cdir = dx >= 0 ? 1 : -1;
+                var half = (me.Right - me.Left) / 2;
+                var target = Math.Max(floor.L + half, Math.Min(floor.R - half, c.X - cdir * half * 0.6));
+                walks[b] = new Walk { Dir = cdir, Speed = speed, TargetX = target, Until = Toss.Now + MaxWalk, Cuddle = true };
+                b.TossJs($"wanderDir({cdir})");
+                Begin();
+                return;
+            }
             if (kind == "friend")
             {
                 var friend = NearestFriend(b, me);
@@ -187,6 +203,7 @@ namespace CrossPet
 
         static void Arrive(ITossBody b, Walk w)
         {
+            if (w.Cuddle) { Finish(b, "cuddle"); return; }   // 撒嬌：到滑鼠旁邊就好，疊到別隻也沒關係（蹭完她自己會再走開）
             // 停的地方跟別隻疊太多（超過身體寬的 1/3）：繼續往前（前面沒地方就往回）走到空位再停
             if (Toss.TryRead(b, out var m) && ClearSpot(b, m, w.Dir, out var x, out var d))
             {
@@ -262,6 +279,7 @@ namespace CrossPet
                     rubCool = now + 3;
                     turns.Clear();
                     b.TossJs("rubbed()");
+                    Mood.Petted(b);
                 }
             }
 
