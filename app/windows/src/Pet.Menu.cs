@@ -164,6 +164,12 @@ namespace CrossPet
                 menu.Items.Add(Item("丟一顆球下來", Balls.Drop));
                 if (Balls.HasLoose) menu.Items.Add(Item("收起球", Balls.RemoveLoose));
             }
+            // Token：錢包、顯卡、抽卡、圖鑑（兩種模式都有）
+            menu.Items.Add(Item("Token…", () =>
+            {
+                if (tokenWindow == null) { tokenWindow = new TokenWindow(env); tokenWindow.Closed += () => tokenWindow = null; }
+                tokenWindow.Show();
+            }));
             menu.Items.Add(Group("模式",
                 Item("陪伴（安靜待著）", () => SetMode(Modes.Calm), Modes.Current == Modes.Calm),
                 Item("活潑（會動會玩）", () => SetMode(Modes.Lively), Modes.Current == Modes.Lively)));

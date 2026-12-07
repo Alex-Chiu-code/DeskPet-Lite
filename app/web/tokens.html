@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><script src="lang-t2s.js"></script><script src="lang.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeskPet-Lite Token</title>
+<style>
+/* Token 視窗（DeskPet-Lite 第 7 批）：錢包＋顯卡、抽卡、圖鑑。和設置頁同一套配色；跟著系統深淺色 */
+:root { --bg: #f6f3ee; --panel: #fff; --ink: #3b2a22; --muted: #8a7a70; --line: #e7dfd5; --accent: #c8792f; --field: #fffdfa; --hover: #faf5ee;
+  --sr: #6f8fe0; --ssr: #e0a52f; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1f1b18; --panel: #2a2522; --ink: #efe6dd; --muted: #a8998d; --line: #3d3631; --accent: #e09a52; --field: #241f1c; --hover: #332c28; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); }
+body { font: 13px/1.5 -apple-system, var(--cjk-ui, "PingFang TC", "Microsoft JhengHei UI"), "Segoe UI", sans-serif; color: var(--ink); padding: 0 18px 20px; }
+button { font: inherit; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button.main { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+h2 { font-size: 11px; font-weight: 600; color: var(--muted); margin: 18px 0 6px; letter-spacing: .04em; }
+.muted { color: var(--muted); }
+
+/* 上面：餘額＋分頁（捲動時黏在上面） */
+header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 14px 0 0; }
+.bal { display: flex; align-items: baseline; gap: 10px; }
+.bal b { font-size: 28px; line-height: 1.2; }
+.bal .rate { color: var(--muted); }
+.bal .boost { color: var(--accent); font-weight: 600; display: none; }
+.bal .boost.on { display: inline; }
+.tabs { display: flex; gap: 2px; margin-top: 10px; border-bottom: 1px solid var(--line); }
+.tabs button { border: none; background: none; border-radius: 0; padding: 7px 14px; color: var(--muted); border-bottom: 2px solid transparent; }
+.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+.page { display: none; padding-top: 6px; }
+.page.on { display: block; }
+
+/* 錢包 */
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.gpu { display: flex; align-items: center; gap: 14px; }
+.gpu .chip { width: 64px; height: 44px; border-radius: 8px; flex: none; background: linear-gradient(135deg, #4a4f57, #24272c); position: relative; }
+.gpu .chip::after { content: ''; position: absolute; inset: 9px 12px; border-radius: 50%; border: 3px solid #7a828c; }
+.gpu .name { font-size: 16px; font-weight: 600; }
+.ocbar { display: flex; gap: 3px; margin-top: 4px; }
+.ocbar i { width: 14px; height: 6px; border-radius: 3px; background: var(--line); }
+.ocbar i.on { background: var(--accent); }
+.buy { display: flex; align-items: center; gap: 10px; padding: 10px 0 0; margin-top: 10px; border-top: 1px solid var(--line); }
+.buy .label { flex: 1; min-width: 0; }
+.buy .label small { display: block; color: var(--muted); font-size: 11.5px; }
+.stats { display: grid; grid-template-columns: 1fr auto; gap: 3px 14px; }
+.stats span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* 抽卡 */
+.pullbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.pullbar .note { flex: 1; min-width: 160px; color: var(--muted); font-size: 12px; }
+.results { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin-top: 14px; min-height: 160px; }
+.card { position: relative; height: 156px; border-radius: 12px; overflow: hidden; border: 2px solid var(--line);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 8%, var(--panel)), color-mix(in srgb, var(--c) 30%, var(--panel))); }
+.card img { position: absolute; left: 0; right: 0; top: 4px; width: 100%; height: calc(100% - 26px); object-fit: contain; }
+.card b { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 5px; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: color-mix(in srgb, var(--panel) 82%, transparent); }
+.card .tag { position: absolute; top: 5px; left: 6px; font-size: 10px; font-weight: 700; padding: 0 6px; border-radius: 6px; background: var(--panel); color: var(--muted); }
+.card .new { position: absolute; top: 5px; right: 6px; font-size: 10px; font-weight: 700; padding: 0 6px; border-radius: 6px; background: var(--accent); color: #fff; }
+.card .dup { position: absolute; top: 5px; right: 6px; font-size: 10px; padding: 0 6px; border-radius: 6px; background: var(--panel); color: var(--muted); }
+.card.SR { border-color: var(--sr); }
+.card.SR .tag { color: var(--sr); }
+.card.SSR { border-color: var(--ssr); box-shadow: 0 0 12px color-mix(in srgb, var(--ssr) 55%, transparent); }
+.card.SSR .tag { color: var(--ssr); }
+/* 翻卡：先是背面，一張接一張翻過來 */
+.flip { perspective: 600px; height: 156px; }
+.flip .in { position: relative; width: 100%; height: 100%; transition: transform .45s ease; transform-style: preserve-3d; }
+.flip.open .in { transform: rotateY(180deg); }
+.flip .back, .flip .card { position: absolute; inset: 0; backface-visibility: hidden; }
+.flip .card { transform: rotateY(180deg); }
+.flip .back { border-radius: 12px; border: 2px solid var(--line); background: repeating-linear-gradient(45deg, var(--accent) 0 8px, color-mix(in srgb, var(--accent) 75%, var(--panel)) 8px 16px); }
+
+/* 圖鑑：沒有的只看得到剪影 */
+.book h3 { font-size: 13px; margin: 14px 0 6px; display: flex; gap: 8px; align-items: baseline; }
+.book h3 small { color: var(--muted); font-weight: normal; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px; }
+.grid .card { height: 118px; }
+.grid .card b { font-size: 10.5px; }
+.grid .card.no { --c: #999; border-style: dashed; }
+.grid .card.no img { filter: brightness(0); opacity: .18; }
+.grid .card.no.SSR { box-shadow: none; }   /* 還沒有的不發光，只看得出是 SSR */
+.filter { display: flex; gap: 6px; flex-wrap: wrap; }
+.filter button { padding: 3px 10px; font-size: 12px; }
+.filter button.on { border-color: var(--accent); color: var(--accent); }
+#toast { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 6px 14px; border-radius: 8px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+#toast.show { opacity: .92; }
+</style></head>
+<body>
+<header>
+  <div class="bal"><b id="bal">—</b><span>Token</span><span class="rate" id="rate"></span><span class="boost" id="boost">秘書工作中 ×2</span></div>
+  <div class="tabs">
+    <button data-tab="wallet" class="on">錢包</button>
+    <button data-tab="gacha">抽卡</button>
+    <button data-tab="book">圖鑑 <span id="bookCount" class="muted"></span></button>
+  </div>
+</header>
+
+<section class="page on" id="wallet">
+  <h2>顯卡（掛機產出）</h2>
+  <div class="box">
+    <div class="gpu">
+      <div class="chip"></div>
+      <div>
+        <div class="name" id="gpuName">—</div>
+        <div class="muted" id="gpuInfo"></div>
+        <div class="ocbar" id="ocbar"></div>
+      </div>
+    </div>
+    <div class="buy">
+      <div class="label">超頻 <small id="ocNote"></small></div>
+      <button id="ocBtn">超頻</button>
+    </div>
+    <div class="buy">
+      <div class="label">換新顯卡 <small id="upNote"></small></div>
+      <button id="upBtn" class="main">購買</button>
+    </div>
+  </div>
+  <h2>收支</h2>
+  <div class="box stats" id="stats"></div>
+  <h2 id="workTitle">秘書工作多賺的</h2>
+  <div class="box stats" id="workBy"></div>
+  <p class="muted" style="font-size:12px">程式開著就會累積（陪伴、活潑模式都算）；秘書在演 AI 工作時兩倍。活潑模式摸頭、玩器材也有一點。Token 和好感度、小本子完全分開。</p>
+</section>
+
+<section class="page" id="gacha">
+  <h2>抽卡</h2>
+  <div class="pullbar">
+    <button id="pull1" class="main">抽一次</button>
+    <button id="pull10">抽十次</button>
+    <div class="note" id="pullNote"></div>
+  </div>
+  <div class="results" id="results"></div>
+</section>
+
+<section class="page book" id="book">
+  <h2>圖鑑</h2>
+  <div class="filter" id="filter">
+    <button data-f="all" class="on">全部</button><button data-f="mine">已收集</button><button data-f="SR">SR</button><button data-f="SSR">SSR</button>
+  </div>
+  <div id="bookList"></div>
+</section>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id)
+const send = m => { try { chrome.webview.postMessage(m) } catch {} }
+let st = null, all = [], mine = new Set(), filter = 'all', bookDirty = true
+
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 1800) }
+
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b))
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === b.dataset.tab))
+  if (b.dataset.tab === 'book' && bookDirty) renderBook()
+})
+$('filter').querySelectorAll('button').forEach(b => b.onclick = () => {
+  filter = b.dataset.f
+  $('filter').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b))
+  renderBook()
+})
+$('ocBtn').onclick = () => send({ cmd: 'oc' })
+$('upBtn').onclick = () => send({ cmd: 'upgrade' })
+$('pull1').onclick = () => { send({ cmd: 'pull', n: 1 }); $('pull1').disabled = $('pull10').disabled = true }
+$('pull10').onclick = () => { send({ cmd: 'pull', n: 10 }); $('pull1').disabled = $('pull10').disabled = true }
+
+// 外殼推狀態（TokenWindow.Push）：每秒一次；第一次帶全部卡片
+function setState(s) {
+  st = s
+  if (s.cards) { all = s.cards; mine = new Set(s.mine || []); bookDirty = true; if ($('book').classList.contains('on')) renderBook() }
+  $('bal').textContent = s.tokensText
+  $('rate').textContent = `每秒 +${s.prodText}`
+  $('boost').classList.toggle('on', !!s.working)
+  $('gpuName').textContent = s.gpu
+  $('gpuInfo').textContent = `第 ${s.tier + 1} / ${s.tiers} 張・超頻 ${s.oc} / ${s.ocMax}`
+  $('ocbar').innerHTML = Array.from({ length: s.ocMax }, (_, i) => `<i class="${i < s.oc ? 'on' : ''}"></i>`).join('')
+  $('ocNote').textContent = s.ocCost == null ? '這張卡已經超頻到頂了' : `產出 +15%・要 ${s.ocCostText}`
+  $('ocBtn').disabled = s.ocCost == null || s.tokens < s.ocCost
+  $('upNote').textContent = s.nextCost == null ? '已經是最後一張了' : `${s.next}・每秒 ${s.nextProdText}・要 ${s.nextCostText}${eta(s.nextCost)}`
+  $('upBtn').disabled = s.nextCost == null || s.tokens < s.nextCost
+  const t = s.stats
+  $('stats').innerHTML = [['掛機', t.idle], ['秘書工作多賺', t.work], ['摸頭、玩器材', t.play], ['買顯卡、超頻', t.gpu], ['抽卡', t.pull], ['重複卡退回', t.refund], ['餵點心', t.food]]
+    .map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('')
+  $('workTitle').style.display = $('workBy').style.display = s.workBy.length ? '' : 'none'
+  $('workBy').innerHTML = s.workBy.map(w => `<span>${esc(w.name)}</span><span>${w.text}</span>`).join('')
+  $('pullNote').textContent = `下一抽 ${s.pullCostText}・十抽 ${s.pull10Text}・已抽 ${s.pulls} 次（越抽越貴；重複的退回 1/3）`
+  if (!pulling) { $('pull1').disabled = s.tokens < s.pullCost; $('pull10').disabled = s.tokens < s.pullCost }
+  $('bookCount').textContent = `${s.owned}/${s.total}`
+}
+function eta(cost) {
+  if (!st || st.tokens >= cost) return ''
+  const sec = (cost - st.tokens) / st.prod
+  return sec < 60 ? `（約 ${Math.ceil(sec)} 秒後）` : sec < 3600 ? `（約 ${Math.ceil(sec / 60)} 分鐘後）` : `（約 ${(sec / 3600).toFixed(1)} 小時後）`
+}
+const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+
+function cardHtml(c, owned = true) {
+  const tag = c.rarity === 'N' ? '' : `<span class="tag">${c.rarity}</span>`
+  return `<div class="card ${c.rarity} ${owned ? '' : 'no'}" style="--c:${esc(c.accent)}" title="${esc(c.name)}・${esc(c.pose)}">`
+    + `<img src="${esc(c.url)}" alt="" loading="lazy">${tag}<b>${esc(c.name)}</b></div>`
+}
+
+// 抽到了：背面朝上排好，一張接一張翻過來
+let pulling = false
+function pulled(list) {
+  if (!list.length) { toast('Token 不夠'); $('pull1').disabled = $('pull10').disabled = false; return }
+  pulling = true
+  const box = $('results'); box.innerHTML = ''
+  list.forEach(c => {
+    if (c.isNew) { mine.add(c.id); bookDirty = true }
+    const f = document.createElement('div'); f.className = 'flip'
+    const extra = c.isNew ? '<span class="new">NEW</span>' : `<span class="dup">退 ${esc(c.refundText || 0)}</span>`
+    f.innerHTML = `<div class="in"><div class="back"></div>${cardHtml(c).replace('</div>', extra + '</div>')}</div>`
+    box.append(f)
+  })
+  const flips = [...box.children]
+  flips.forEach((f, i) => setTimeout(() => f.classList.add('open'), 250 + i * 220))
+  setTimeout(() => { pulling = false; if (st) setState(st) }, 250 + flips.length * 220 + 300)
+  if (list.length < (list.length > 1 ? 10 : 1)) toast(`Token 只夠抽 ${list.length} 次`)
+}
+
+// 圖鑑：照角色分組；沒有的只看得到剪影
+function renderBook() {
+  bookDirty = false
+  const groups = new Map()
+  for (const c of all) {
+    if (filter === 'mine' && !mine.has(c.id)) continue
+    if ((filter === 'SR' || filter === 'SSR') && c.rarity !== filter) continue
+    if (!groups.has(c.character)) groups.set(c.character, { name: c.name, list: [] })
+    groups.get(c.character).list.push(c)
+  }
+  let html = ''
+  for (const [id, g] of groups) {
+    const have = all.filter(c => c.character === id && mine.has(c.id)).length, total = all.filter(c => c.character === id).length
+    html += `<h3>${esc(g.name)}<small>${have}/${total}</small></h3><div class="grid">${g.list.map(c => cardHtml(c, mine.has(c.id))).join('')}</div>`
+  }
+  $('bookList').innerHTML = html || '<p class="muted">還沒有卡片，去抽一次看看。</p>'
+}
+
+send({ cmd: 'get' })
+</script>
+</body></html>

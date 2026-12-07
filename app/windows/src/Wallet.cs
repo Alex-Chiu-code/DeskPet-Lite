@@ -52,6 +52,9 @@ namespace CrossPet
             if (now - lastSave > 30) Save();
         }
 
+        /// <summary>有秘書正在演 AI 工作（產出兩倍中）</summary>
+        public static bool WorkingNow => working.Count > 0;
+
         /// <summary>網頁回報：她開始／停止演 AI 工作（aiWorking）</summary>
         public static void SetWorking(ITossBody b, string character, bool on)
         {

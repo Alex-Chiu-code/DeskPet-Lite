@@ -53,6 +53,7 @@ namespace CrossPet
         Native.ForegroundWatcher foreground;
         DispatcherTimer appSwitch;
         DevConsole dev;
+        TokenWindow tokenWindow;   // Token 視窗（右鍵「Token…」）
         SettingsWindow settings, characterWindow;   // 設置窗口、換角色窗口（同一套狀態，見 PushSettings）
         FeedbackWindow feedback;
         const double BaseWidth = 260, BaseHeight = 362;
