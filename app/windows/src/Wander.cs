@@ -157,7 +157,8 @@ namespace CrossPet
                 if (now > w.Until || (w.Friend != null && !Retarget(b, m, w))) { Finish(b, "stop"); continue; }
                 var center = (m.Left + m.Right) / 2;
                 var left = w.Dir * (w.TargetX - center);
-                if (left <= 0) { Arrive(b, w); continue; }
+                // 差不到 1 像素就算到了：視窗位置只能是整數，最後那零點幾像素走了也會被四捨五入吃掉，她會原地「走」到 15 秒上限
+                if (left < 1) { Arrive(b, w); continue; }
                 var step = Math.Min(left, w.Speed * dt);
                 var floor = Toss.FloorOf(m);
                 if ((w.Dir < 0 && m.Left - step < floor.L) || (w.Dir > 0 && m.Right + step > floor.R))
