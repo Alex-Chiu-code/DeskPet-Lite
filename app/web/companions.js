@@ -238,7 +238,8 @@
     const kept = []
     for (const pet of p.pets || []) {
       if (pet.via === 'gather') {
-        if (!gatherSet.has(pet.character) || covered.has(pet.character)) {
+        // 叫出來的（集合、叫她出來）不管 coveredByStandIn：主桌寵代演的只是那家 AI 的工作，這隻是使用者親手叫的（DeskPet-Lite）
+        if (!gatherSet.has(pet.character)) {
           // 解散時她收編的客戶端還在幹活（open 下：程序還開著）就不走，轉成幹活那隻；不然走了第 4 步又冒出來
           const c = pet.client && byKey.get(pet.key)
           if (workPets && c && (c.working || open) && !blocked(c)) kept.push({ ...pet, via: 'work' })
@@ -280,7 +281,7 @@
     //    不然收編在幹活的客戶端，都沒有就空著來
     const answered = []
     for (const character of gatherSet) {
-      if (covered.has(character) || kept.some(x => x.via === 'gather' && x.character === character)) continue
+      if (kept.some(x => x.via === 'gather' && x.character === character)) continue
       const own = kept.find(x => x.via === 'work' && x.character === character)
       if (own) { own.via = 'gather'; answered.push(own.key); continue }
       const c = adoptable(character)

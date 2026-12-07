@@ -71,6 +71,18 @@ namespace CrossPet
             return TossPhysics.Nearest(screens, (m.Left + m.Right) / 2, (m.Top + m.Bottom) / 2).Work;
         }
 
+        /// <summary>腳陷到地面以下（換角色那一下量到的範圍不準、落地時站低了；換了圖腳的位置不同）：拉回地面上。
+        /// 每 0.25 秒問一次，兩種模式都管；在動、在走、在拖、貼邊、藏起來的不管。底下接著別的螢幕時不算陷下去</summary>
+        public static void KeepAboveFloor(ITossBody b)
+        {
+            if (!b.TossReady || moving.ContainsKey(b) || Wander.IsWalking(b) || !Read(b, out var m)) return;
+            RefreshScreensSoon();
+            var floor = TossPhysics.Nearest(screens, (m.Left + m.Right) / 2, (m.Top + m.Bottom) / 2).Work;
+            if (!TossPhysics.Grounded(m, screens) || m.Bottom <= floor.B + 1) return;
+            Native.MoveTo(b.TossHandle, (int)Math.Round(m.X), (int)Math.Round(m.Y - (m.Bottom - floor.B)));
+            b.TossStopped();
+        }
+
         /// <summary>輕輕推一下（活潑模式走路撞到、跳）：不演「被丟出去」，照物理滑或飛，停下時照常存位置</summary>
         public static bool Nudge(ITossBody b, double vx, double vy)
         {

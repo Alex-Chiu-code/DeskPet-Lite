@@ -394,9 +394,18 @@ test('主桌寵是 GPT，兩隻 Claude → 先出現的那隻 quota:true', () =>
   assert.deepEqual(b.pets.map(p => [p.key, p.quota]), [['claude@claude-desktop', true], ['claude@claude-cli', false]])
 })
 
-test('coveredByStandIn 含 gpt → codex 幹活不冒', () => {
+test('coveredByStandIn 含 gpt → codex 幹活不冒；叫出來的 gpt 照樣站著，但不收編 codex', () => {
   const r = run({ coveredByStandIn: new Set(['gpt']), gathered: ['gpt'], clients: cl(0, desktopBusy(0), codexBusy(0)) })
-  assert.deepEqual(r.pets, [])
+  assert.deepEqual(r.pets.map(p => [p.character, p.client, p.via]), [['gpt', null, 'gather']])
+  const w = run({ coveredByStandIn: new Set(['gpt']), clients: cl(0, desktopBusy(0), codexBusy(0)) })
+  assert.deepEqual(w.pets, [])
+})
+
+test('換主桌寵後新角色代演了叫出來的那隻的角色 → 她不消失', () => {
+  const a = run({ gathered: ['claude'], clients: cl(0) })
+  const b = run({ t: 1000, gathered: ['claude'], coveredByStandIn: new Set(['claude']), clients: cl(1000), prev: a.state })
+  assert.deepEqual(b.pets.map(p => p.character), ['claude'])
+  assert.deepEqual(b.leaving, [])
 })
 
 test('解散時收編的客戶端還在幹活 → 不走，轉成 via:work 留著（不 bye、不重新冒）；沒在幹活的照常走', () => {

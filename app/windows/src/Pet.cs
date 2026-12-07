@@ -82,7 +82,7 @@ namespace CrossPet
             };
             // 拖動 / 單擊 / 右鍵：網頁收到鼠標後交給外殼（pointer 消息，見 HandlePointer），外殼照舊處理（和 macOS 版的 DragView 一樣）
             // 鼠標只在桌寵本體、氣泡、名牌、額度上才接（hitRects），窗口其餘地方穿過去，點擊直接落到後面的窗口
-            Every(TimeSpan.FromMilliseconds(250), () => { _ = UpdateHitRects(); PushVisibleArea(); MeasureNow(); WatchFloor(); if (!concealed) Native.TuckUnderTaskbar(hwnd); if (!dragging && slideTimer?.IsEnabled != true) Toss.Settle(this); });   // PushVisibleArea：對話框縮進螢幕裡（DeskPet-Lite）
+            Every(TimeSpan.FromMilliseconds(250), () => { _ = UpdateHitRects(); PushVisibleArea(); MeasureNow(); WatchFloor(); if (!concealed) Native.TuckUnderTaskbar(hwnd); if (!dragging && slideTimer?.IsEnabled != true) { Toss.Settle(this); Toss.KeepAboveFloor(this); } });   // PushVisibleArea：對話框縮進螢幕裡（DeskPet-Lite）
             Every(TimeSpan.FromMilliseconds(80), UpdateDockHover);
             mouseWatch = new Wander.MouseWatch(this);
             Every(TimeSpan.FromMilliseconds(80), () => mouseWatch.Tick(dragging));   // 活潑模式：看滑鼠、在頭上來回摸＝摸頭

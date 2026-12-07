@@ -78,9 +78,7 @@ namespace CrossPet
                     call.DropDownItems.Add(item);
                 }
             }
-            menu.Items.Add(Group("夥伴", call, Item("集合！", GatherCompanions), pageGathering ? Item("解散", DismissCompanions) : null,
-                // 讓她先回去：交給主桌寵頁面判（她這個客戶端開始新的一輪活之前不再出現），頁面再發 companionLeave 讓她走
-                who != null ? Item("讓她先回去", () => Js($"sendHome({Q(who.Id)})")) : null));
+            menu.Items.Add(Group("夥伴", call, Item("集合！", GatherCompanions), pageGathering ? Item("解散", DismissCompanions) : null));
 
             // 換衣服：點的那隻的角色有別的衣服（皮膚）時列出來，原版排第一。衣服按角色記，同一個角色的幾隻一起換（Wear）
             if (Store.SkinChoices.TryGetValue(target, out var outfits) && outfits.Count > 0)
@@ -146,6 +144,8 @@ namespace CrossPet
                 switchTo.DropDownItems.Add(Item("看圖選…", OpenCharacterWindow));
                 menu.Items.Add(switchTo);
             }
+            // 讓她先回去（同伴才有，放最上層好找）：交給主桌寵頁面判（她這個客戶端開始新的一輪活之前不再出現），頁面再發 companionLeave 讓她走
+            if (who != null) menu.Items.Add(Item("讓她先回去", () => Js($"sendHome({Q(who.Id)})")));
             Sep();
 
             menu.Items.Add(Group("模式",
