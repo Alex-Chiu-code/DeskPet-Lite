@@ -90,7 +90,7 @@ namespace CrossPet
                 ["accent"] = UiTheme.For(character?.Invoke()),
                 ["tokens"] = s.Tokens, ["tokensText"] = Economy.Fmt(Math.Floor(s.Tokens)),
                 ["prod"] = s.Production, ["prodText"] = Economy.Fmt(s.Production), ["working"] = Wallet.WorkingNow,
-                ["gpu"] = Economy.Gpus[s.Tier], ["tier"] = s.Tier, ["tiers"] = Economy.Gpus.Length, ["oc"] = s.Oc, ["ocMax"] = Economy.OcMax,
+                ["gpu"] = Economy.Gpus[s.Tier], ["gpuKind"] = Economy.GpuKind(s.Tier), ["tier"] = s.Tier, ["tiers"] = Economy.Gpus.Length, ["oc"] = s.Oc, ["ocMax"] = Economy.OcMax,
                 ["next"] = s.Tier + 1 < Economy.Gpus.Length ? Economy.Gpus[s.Tier + 1] : null,
                 ["nextCost"] = s.NextCost, ["nextCostText"] = s.NextCost is double nc ? Economy.Fmt(nc) : null,
                 ["nextProdText"] = s.Tier + 1 < Economy.Gpus.Length ? Economy.Fmt(Economy.Prod(s.Tier + 1)) : null,
@@ -107,10 +107,22 @@ namespace CrossPet
             };
             if (full)
             {
+                st["art"] = Art();   // web/token/ 裡有哪些圖（美術還沒做好的就照原本的樣子）
                 st["cards"] = Cards.Select(x => CardJs(x, false, 0)).ToArray();
                 st["mine"] = s.Cards.ToArray();
             }
             Run($"setState({Store.Json.Serialize(st)})");
+        }
+
+        /// <summary>Token 視窗的美術（art/token 畫好、處理過放進 app/web/token/）：有哪幾張</summary>
+        static string[] Art()
+        {
+            try
+            {
+                var dir = Path.Combine(Store.Install, "web", "token");
+                return Directory.Exists(dir) ? Directory.GetFiles(dir, "*.png").Select(Path.GetFileName).ToArray() : new string[0];
+            }
+            catch { return new string[0]; }
         }
 
         void Run(string code) { try { web.CoreWebView2?.ExecuteScriptAsync(code); } catch { } }

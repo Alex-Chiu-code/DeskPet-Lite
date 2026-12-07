@@ -37,6 +37,11 @@ header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 1
 .gpu { display: flex; align-items: center; gap: 14px; }
 .gpu .chip { width: 64px; height: 44px; border-radius: 8px; flex: none; background: linear-gradient(135deg, #4a4f57, #24272c); position: relative; }
 .gpu .chip::after { content: ''; position: absolute; inset: 9px 12px; border-radius: 50%; border: 3px solid #7a828c; }
+/* 有顯卡圖（web/token/gpu-<樣子>.png）就用圖；卡背圖（card-back.png）同理。沒有就是上面畫的樣子 */
+.gpu .chip.art { width: 96px; height: 64px; background: none; }
+.gpu .chip.art::after { display: none; }
+.gpu .chip.art img { width: 100%; height: 100%; object-fit: contain; }
+body.cardback .flip .back { background: var(--panel) url(token/card-back.png) center / cover no-repeat; }
 .gpu .name { font-size: 16px; font-weight: 600; }
 .ocbar { display: flex; gap: 3px; margin-top: 4px; }
 .ocbar i { width: 14px; height: 6px; border-radius: 3px; background: var(--line); }
@@ -100,7 +105,7 @@ header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 1
   <h2>顯卡（掛機產出）</h2>
   <div class="box">
     <div class="gpu">
-      <div class="chip"></div>
+      <div class="chip" id="chip"></div>
       <div>
         <div class="name" id="gpuName">—</div>
         <div class="muted" id="gpuInfo"></div>
@@ -145,6 +150,7 @@ header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 1
 <script>
 const $ = id => document.getElementById(id)
 const send = m => { try { chrome.webview.postMessage(m) } catch {} }
+let art = new Set()
 let st = null, all = [], mine = new Set(), filter = 'all', bookDirty = true
 
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 1800) }
@@ -168,10 +174,14 @@ $('pull10').onclick = () => { send({ cmd: 'pull', n: 10 }); $('pull1').disabled 
 function setState(s) {
   st = s
   applyTheme(s.accent)   // 視窗配色跟著主桌寵（theme.js；設成「原本」時外殼給 null）
+  if (s.art) { art = new Set(s.art); document.body.classList.toggle('cardback', art.has('card-back.png')) }
   if (s.cards) { all = s.cards; mine = new Set(s.mine || []); bookDirty = true; if ($('book').classList.contains('on')) renderBook() }
   $('bal').textContent = s.tokensText
   $('rate').textContent = `每秒 +${s.prodText}`
   $('boost').classList.toggle('on', !!s.working)
+  const gpuArt = art.has(`gpu-${s.gpuKind}.png`)
+  $('chip').classList.toggle('art', gpuArt)
+  if (gpuArt && $('chip').dataset.kind !== s.gpuKind) { $('chip').dataset.kind = s.gpuKind; $('chip').innerHTML = `<img src="token/gpu-${s.gpuKind}.png" alt="">` }
   $('gpuName').textContent = s.gpu
   $('gpuInfo').textContent = `第 ${s.tier + 1} / ${s.tiers} 張・超頻 ${s.oc} / ${s.ocMax}`
   $('ocbar').innerHTML = Array.from({ length: s.ocMax }, (_, i) => `<i class="${i < s.oc ? 'on' : ''}"></i>`).join('')

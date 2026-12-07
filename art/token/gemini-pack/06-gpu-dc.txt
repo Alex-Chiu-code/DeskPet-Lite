@@ -1,0 +1,19 @@
+# 06-gpu-dc
+
+Save as: 06-gpu-dc.png
+Image size: 1536x1024 (landscape)
+Attach (in this order): style-claude-idle.png, style-gemini-idle.png, style-kimi-idle.png, style-deepseek-idle.png, 01-gpu-retro (your approved result), 05-gpu-triple (your approved result)
+
+---- copy everything below this line into the AI ----
+
+STYLE LOCK (same for every image in this set):
+- This is an item picture for the shop window of an existing desktop-pet app. The attached character images (style-*.png) are the style reference: chibi anime girls.
+- Match their art style: clean confident dark-brown lineart with a continuous closed outline around the whole object, soft cel shading (base colour + one soft shadow tone + small highlights), gentle gradients, slightly rounded, cute toy-like proportions, polished like a premium game item icon. Not 3D render, not a photo, not flat vector clip-art, not pixel art.
+- Background: REAL transparent background (PNG with alpha). If transparent output is not possible, use one flat solid #FF00FF magenta background instead, with no gradient and no anti-aliased halo, and do not use magenta anywhere in the object.
+- Nothing else in the image: no characters, no hands, no desk, no cast shadow, no glow around it, no sparkles. NO text, NO letters, NO numbers, NO brand names or logos anywhere (this is a made-up brand).
+- The object is centred and complete (nothing cut off), filling about 85% of the image width, with a small empty margin.
+- Camera: the graphics card lying flat and seen straight from the front (the fan side facing the viewer), horizontal, long side left-to-right, with only a very slight 3/4 tilt so the edge thickness shows a little. The gold PCIe connector fingers are along the bottom edge.
+- It is a cute, slightly chunky toy version of a real-looking graphics card. Colours stay soft and warm so it fits next to the characters.
+
+DRAW THIS:
+A data-center AI accelerator card: NO fans; a long, clean, solid metal block with a dense heat-sink fin pattern, a smooth metallic silver-green finish and a small glowing status light at the right end. Serious, sleek, the most advanced looking of the set.

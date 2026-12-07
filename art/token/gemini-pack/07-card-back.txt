@@ -1,0 +1,18 @@
+# 07-card-back
+
+Save as: 07-card-back.png
+Image size: 1024x1536 (portrait)
+Attach (in this order): style-claude-idle.png, style-gemini-idle.png, style-kimi-idle.png, style-deepseek-idle.png
+Note: Used behind every card before it flips over, for every character, so keep the colours neutral and warm.
+
+---- copy everything below this line into the AI ----
+
+STYLE LOCK (same for every image in this set):
+- This is an item picture for the shop window of an existing desktop-pet app. The attached character images (style-*.png) are the style reference: chibi anime girls.
+- Match their art style: clean confident dark-brown lineart with a continuous closed outline around the whole object, soft cel shading (base colour + one soft shadow tone + small highlights), gentle gradients, slightly rounded, cute toy-like proportions, polished like a premium game item icon. Not 3D render, not a photo, not flat vector clip-art, not pixel art.
+- Nothing else in the image: no characters, no hands, no desk, no cast shadow, no glow around it, no sparkles. NO text, NO letters, NO numbers, NO brand names or logos anywhere (this is a made-up brand).
+- The card fills the whole image.
+- Camera: perfectly flat, straight-on, filling the WHOLE image edge to edge (this is the back face of a collectible card, so here the design itself fills the canvas: no transparent margin, no magenta).
+
+DRAW THIS:
+The BACK of a cute collectible trading card in portrait shape: a cream and soft gold ornate frame with small rounded corners, a soft pastel pattern of tiny stars and hearts inside, and in the centre a round emblem with a little sparkle star. Symmetric left-right and top-bottom. NO text.

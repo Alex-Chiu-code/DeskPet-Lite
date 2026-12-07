@@ -33,6 +33,10 @@ namespace CrossPet
             "Gefork RX 5090", "Hoppa 100", "Hoppa 200", "Blakwel 200", "Blakwel 300",
         };
 
+        /// <summary>顯卡長什麼樣（Token 視窗的圖 web/token/gpu-&lt;樣子&gt;.png；和 DeskPet HD 同一套分法）</summary>
+        public static string GpuKind(int tier) =>
+            tier <= 6 ? "retro" : tier <= 15 ? "blower" : tier == 16 ? "titan" : tier == 17 || tier == 20 ? "dual" : tier <= 19 ? "triple" : "dc";
+
         /// <summary>互動的小獎勵：(幾秒的產出, 冷卻秒數)。只在活潑模式給（呼叫的地方管）</summary>
         public static readonly Dictionary<string, (double secs, double cool)> Rewards = new Dictionary<string, (double, double)>
         {
