@@ -116,7 +116,80 @@ def seesaw():
     d.line(P([(0.05, 0.38), (0.95, 0.38)], w, h), fill=(255, 215, 225, 255), width=3 * SS)
     save(im, 'seesaw-plank.png', w, h)
 
+def hoop():
+    # 側面看的籃框，開口朝左：右邊是底座和柱子，柱子頂伸出橫桿接籃板，籃框從籃板往左伸，下面掛網子
+    w, h = 300, 600
+    im = canvas(w, h); d = ImageDraw.Draw(im)
+    lw = 5 * SS
+    d.rounded_rectangle(P([(0.55, 0.93), (0.98, 1.0)], w, h), radius=8 * SS, fill=(120, 160, 220, 255), outline=INK, width=lw)   # 底座
+    d.rounded_rectangle(P([(0.80, 0.10), (0.87, 0.94)], w, h), radius=6 * SS, fill=(200, 205, 215, 255), outline=INK, width=lw)  # 柱子
+    d.rounded_rectangle(P([(0.60, 0.10), (0.84, 0.14)], w, h), radius=6 * SS, fill=(200, 205, 215, 255), outline=INK, width=lw)  # 橫桿
+    d.rounded_rectangle(P([(0.58, 0.03), (0.64, 0.31)], w, h), radius=4 * SS, fill=(255, 255, 255, 255), outline=INK, width=lw)  # 籃板
+    d.rectangle(P([(0.595, 0.17), (0.625, 0.24)], w, h), outline=(240, 110, 90, 255), width=3 * SS)
+    # 網子：從籃框往下收窄
+    net = (255, 255, 255, 255)
+    for k in range(6):
+        t = k / 5
+        x0 = 0.21 + (0.57 - 0.21) * t
+        x1 = 0.28 + (0.50 - 0.28) * t
+        d.line(P([(x0, 0.255), (x1, 0.40)], w, h), fill=INK, width=4 * SS)
+        d.line(P([(x0, 0.255), (x1, 0.40)], w, h), fill=net, width=2 * SS)
+    for y in (0.30, 0.35, 0.40):
+        k = (y - 0.255) / (0.40 - 0.255)
+        d.line(P([(0.21 + 0.07 * k, y), (0.57 - 0.07 * k, y)], w, h), fill=INK, width=4 * SS)
+        d.line(P([(0.21 + 0.07 * k, y), (0.57 - 0.07 * k, y)], w, h), fill=net, width=2 * SS)
+    d.rounded_rectangle(P([(0.18, 0.24), (0.59, 0.265)], w, h), radius=4 * SS, fill=(245, 120, 60, 255), outline=INK, width=4 * SS)   # 籃框
+    save(im, 'hoop.png', w, h)
+
+def goal():
+    # 側面看的足球門，門口朝左：左邊是門柱（側面看是一根直的），上面和後面是網子
+    w, h = 600, 360
+    im = canvas(w, h); d = ImageDraw.Draw(im)
+    lw = 5 * SS
+    net = (255, 255, 255, 255)
+    # 網子格線（在屋頂和後網圍起來的範圍裡）
+    for k in range(1, 10):
+        x = 0.06 + 0.88 * k / 10
+        top = 0.06 + 0.12 * k / 10
+        d.line(P([(x, top), (x + 0.0, 0.98)], w, h), fill=(255, 255, 255, 150), width=2 * SS)
+    for k in range(1, 8):
+        y = 0.18 + 0.80 * k / 8
+        d.line(P([(0.06, y), (0.90 + 0.08 * (y - 0.18) / 0.80, y)], w, h), fill=(255, 255, 255, 150), width=2 * SS)
+    for a, b in (((0.06, 0.06), (0.90, 0.18)), ((0.90, 0.18), (0.98, 0.98))):
+        d.line(P([a, b], w, h), fill=INK, width=7 * SS)
+        d.line(P([a, b], w, h), fill=net, width=3 * SS)
+    d.rounded_rectangle(P([(0.06, 0.95), (0.98, 0.99)], w, h), radius=4 * SS, fill=(220, 220, 225, 255), outline=INK, width=3 * SS)  # 地上的框
+    d.rounded_rectangle(P([(0.035, 0.03), (0.085, 1.0)], w, h), radius=8 * SS, fill=(255, 255, 255, 255), outline=INK, width=lw)     # 門柱
+    save(im, 'goal.png', w, h)
+
+def balls():
+    w = h = 128
+    # 籃球
+    im = canvas(w, h); d = ImageDraw.Draw(im)
+    d.ellipse(P([(0.04, 0.04), (0.96, 0.96)], w, h), fill=(240, 130, 60, 255), outline=INK, width=5 * SS)
+    d.line(P([(0.5, 0.05), (0.5, 0.95)], w, h), fill=INK, width=3 * SS)
+    d.line(P([(0.05, 0.5), (0.95, 0.5)], w, h), fill=INK, width=3 * SS)
+    d.arc(P([(-0.35, 0.1), (0.35, 0.9)], w, h), 300, 60, fill=INK, width=3 * SS)
+    d.arc(P([(0.65, 0.1), (1.35, 0.9)], w, h), 120, 240, fill=INK, width=3 * SS)
+    save(im, 'basketball.png', w, h)
+    # 足球：白底＋五邊形
+    im = canvas(w, h); d = ImageDraw.Draw(im)
+    d.ellipse(P([(0.04, 0.04), (0.96, 0.96)], w, h), fill=(255, 255, 255, 255), outline=INK, width=5 * SS)
+    def pent(cx, cy, r, rot):
+        return [(cx + r * math.cos(rot + i * 2 * math.pi / 5), cy + r * math.sin(rot + i * 2 * math.pi / 5)) for i in range(5)]
+    d.polygon(P(pent(0.5, 0.5, 0.15, -math.pi / 2), w, h), fill=(60, 60, 70, 255))
+    for i in range(5):
+        a = -math.pi / 2 + i * 2 * math.pi / 5
+        cx, cy = 0.5 + 0.40 * math.cos(a), 0.5 + 0.40 * math.sin(a)
+        d.line(P([(0.5 + 0.15 * math.cos(a), 0.5 + 0.15 * math.sin(a)), (cx, cy)], w, h), fill=INK, width=3 * SS)
+        d.pieslice(P([(cx - 0.12, cy - 0.12), (cx + 0.12, cy + 0.12)], w, h), 0, 360, fill=(60, 60, 70, 255))
+    d.ellipse(P([(0.04, 0.04), (0.96, 0.96)], w, h), outline=INK, width=5 * SS)
+    # 球外面的部分擦掉（五邊形畫出界了）
+    mask = canvas(w, h); ImageDraw.Draw(mask).ellipse(P([(0.02, 0.02), (0.98, 0.98)], w, h), fill=(255, 255, 255, 255))
+    im.putalpha(Image.composite(im.getchannel('A'), Image.new('L', im.size, 0), mask.getchannel('A')))
+    save(im, 'soccerball.png', w, h)
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    slide(); trampoline(); swing(); seesaw()
+    slide(); trampoline(); swing(); seesaw(); hoop(); goal(); balls()
     print('ok')

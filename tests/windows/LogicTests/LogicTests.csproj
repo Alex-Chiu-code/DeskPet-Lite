@@ -25,5 +25,6 @@
     <Compile Include="../../../app/windows/src/NotebookPlace.cs" />
     <Compile Include="../../../app/windows/src/CompanionCallRule.cs" />
     <Compile Include="../../../app/windows/src/TossPhysics.cs" />
+    <Compile Include="../../../app/windows/src/BallPhysics.cs" />
   </ItemGroup>
 </Project>

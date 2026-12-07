@@ -382,6 +382,7 @@ static class Program
         }
 
         TossTests();
+        BallTests();
         Console.WriteLine(fails == 0 ? "全部通過" : $"{fails} 項失敗");
         return fails == 0 ? 0 : 1;
     }
@@ -568,5 +569,130 @@ static class Program
         Check("太高跳不上去", !TossPhysics.Climb(M(300, 1040 - 362, 0, 0), new List<TossPhysics.Ledge> { new TossPhysics.Ledge(700, 1300, 300) }, 1, out _, out _));
         Check("太遠跳不過去", !TossPhysics.Climb(M(0, 1040 - 362, 0, 0), new List<TossPhysics.Ledge> { new TossPhysics.Ledge(1500, 1900, 800) }, 1, out _, out _));
         Check("太窄站不下", !TossPhysics.Climb(M(300, 1040 - 362, 0, 0), new List<TossPhysics.Ledge> { new TossPhysics.Ledge(700, 750, 800) }, 1, out _, out _));
+    }
+
+    static BallPhysics.State Ball(double x, double y, double vx, double vy) => new BallPhysics.State { X = x, Y = y, Vx = vx, Vy = vy, R = 16 };
+    /// <summary>跑 secs 秒（每步 1/60）；回傳第一次得分的線（沒有 = -1）和停下來沒</summary>
+    static (int scored, bool asleep) Run(ref BallPhysics.State s, BallPhysics.Field f, double secs)
+    {
+        int scored = -1; bool asleep = false;
+        for (double t = 0; t < secs - 1e-9 && !asleep; t += 1 / 60.0)
+        {
+            var k = BallPhysics.Step(ref s, f, 1 / 60.0, out asleep);
+            if (scored < 0) scored = k;
+        }
+        return (scored, asleep);
+    }
+
+    static void BallTests()
+    {
+        BallPhysics.Field F() => new BallPhysics.Field { Floor = 1000, Left = 0, Right = 1920, Bounce = 0.7 };
+        var s = Ball(500, 300, 0, 0);
+        var r = Run(ref s, F(), 6);
+        Check("球：掉下來彈幾下停在地上", r.asleep && Math.Abs(s.Y - 984) < 0.5);
+        s = Ball(1800, 984, 1500, 0);
+        Run(ref s, F(), 0.2);
+        Check("球：撞螢幕右邊彈回來", s.Vx < 0 && s.X + s.R <= 1920 + 1e-6);
+        s = Ball(300, 984, 600, 0);
+        Run(ref s, F(), 8);
+        Check("球：在地上滾會慢下來停住", s.Vx == 0 && s.X > 300 && s.X < 1904);
+        // 瞄準：不撞東西時 flight 秒後經過目標
+        var (vx, vy) = BallPhysics.Aim(100, 700, 600, 400, 0.8, 1);
+        s = Ball(100, 700, vx, vy);
+        var hi = new BallPhysics.Field { Floor = 5000, Left = -5000, Right = 5000 };
+        for (int i = 0; i < 48; i++) BallPhysics.Step(ref s, hi, 1 / 60.0, out _);
+        Check("球：瞄準算出來的速度會經過目標", Math.Abs(s.X - 600) < 2 && Math.Abs(s.Y - 400) < 6);
+        // 籃框：往下穿過才算
+        BallPhysics.Field Hoop()
+        {
+            var f = F();
+            f.Lines.Add(new BallPhysics.Line(800, 600, 870, 600, 0, 1));
+            f.Walls.Add(new BallPhysics.Wall(880, 450, 880, 620, 0.6));   // 籃板
+            f.Walls.Add(new BallPhysics.Wall(790, 600, 790, 600, 0.5));   // 籃框前緣
+            f.Walls.Add(new BallPhysics.Wall(875, 600, 875, 600, 0.5));   // 籃框後緣
+            return f;
+        }
+        (vx, vy) = BallPhysics.Aim(500, 700, 835, 596, 0.9, 1);
+        s = Ball(500, 700, vx, vy);
+        Check("球：投進籃框算得分", Run(ref s, Hoop(), 2).scored == 0);
+        (vx, vy) = BallPhysics.Aim(500, 700, 700, 596, 0.9, 1);
+        s = Ball(500, 700, vx, vy);
+        Check("球：沒投到不算", Run(ref s, Hoop(), 2).scored == -1);
+        s = Ball(835, 700, 0, -1400);
+        var up = Hoop(); up.Walls.Clear();
+        var crossedUp = false;
+        for (int i = 0; i < 12; i++) if (BallPhysics.Step(ref s, up, 1 / 60.0, out _) >= 0) crossedUp = true;
+        Check("球：從下面往上穿過籃框不算", !crossedUp && s.Y < 600);
+        s = Ball(784, 500, 0, 0);
+        Run(ref s, Hoop(), 0.6);
+        Check("球：掉在籃框外緣會往外彈開", s.X < 774);
+        s = Ball(400, 950, 2000, 0);
+        var net = F(); net.Walls.Add(new BallPhysics.Wall(600, 800, 600, 1000, 0.1));
+        Run(ref s, net, 0.2);
+        Check("球：撞到網子幾乎不彈", s.Vx <= 0 && s.Vx > -300 && s.X < 600);
+        s = Ball(400, 950, 3500, 0);
+        var thin = F(); thin.Walls.Add(new BallPhysics.Wall(600, 0, 600, 1000, 0.5));
+        Run(ref s, thin, 0.3);
+        Check("球：很快也不會穿牆", s.X < 600);
+        s = Ball(300, 600, 0, 0);
+        var slope = F(); slope.Walls.Add(new BallPhysics.Wall(200, 600, 600, 700, 0.3));
+        Run(ref s, slope, 3);
+        Check("球：放在斜的網頂上會滾下去", s.X > 600);
+        // 照 gear.json 的尺寸（人物大小 100%、螢幕 100%）模擬桌寵投籃、射門，進球率要在合理範圍
+        if (Environment.GetEnvironmentVariable("BALL_TUNE") is string tune)
+            foreach (var v in tune.Split(';'))
+            {
+                var a = v.Split(',').Select(double.Parse).ToArray();
+                BallPhysics.HoopSpread = a[0]; BallPhysics.GoalLow = a[1]; BallPhysics.GoalHigh = a[2]; if (a.Length > 3) { BallPhysics.GoalT0 = a[3]; BallPhysics.GoalTk = a[4]; }
+                Console.WriteLine($"  TUNE {v}: 投籃 {ShotRate(true):P0} 射門 {ShotRate(false):P0}");
+            }
+        var rate = ShotRate(hoop: true); Console.WriteLine($"  投籃進球率 {rate:P0}");
+        Check("球：桌寵投籃大約一半會進", rate > 0.3 && rate < 0.75);
+        rate = ShotRate(hoop: false); Console.WriteLine($"  射門進球率 {rate:P0}");
+        Check("球：桌寵射門多半會進", rate > 0.5 && rate < 0.92);
+    }
+
+    /// <summary>照 Play.cs 的瞄準方式、gear.json 的器材尺寸，模擬 400 次，回傳進球率</summary>
+    static double ShotRate(bool hoop)
+    {
+        var rnd = new Random(7);
+        var json = (Dictionary<string, object>)Js(JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "../../../../../../app/web/gear/gear.json"))).RootElement);
+        var spec = (Dictionary<string, object>)json[hoop ? "hoop" : "goal"];
+        double H = Convert.ToDouble(spec["height"]), W = hoop ? H * 300 / 600 : H * 600 / 360, XL = 500, YT = 1030 - H;
+        (double x, double y) At(object[] p, int i = 0) => (XL + Convert.ToDouble(p[i]) * W, YT + Convert.ToDouble(p[i + 1]) * H);
+        var f = new BallPhysics.Field { Floor = 1030, Left = 0, Right = 1920, Bounce = Convert.ToDouble(((Dictionary<string, object>)spec["ball"])["bounce"]) };
+        foreach (object[] w in (object[])spec["walls"]) { var a = At(w); var b = At(w, 2); f.Walls.Add(new BallPhysics.Wall(a.x, a.y, b.x, b.y, Convert.ToDouble(w[4]))); }
+        var sc = (object[])spec["score"]; var l0 = At(sc); var l1 = At(sc, 2);
+        f.Lines.Add(new BallPhysics.Line(l0.x, l0.y, l1.x, l1.y, Convert.ToDouble(sc[4]), Convert.ToDouble(sc[5])));
+        var r = Convert.ToDouble(((Dictionary<string, object>)spec["ball"])["radius"]);
+        var pts = (Dictionary<string, object>)spec["points"];
+        int ok = 0, n = 400;
+        for (int i = 0; i < n; i++)
+        {
+            BallPhysics.State s;
+            double tx, ty, T;
+            if (hoop)
+            {
+                var rim = At((object[])pts["rim"]);
+                var half = Math.Abs(l1.x - l0.x) / 2;
+                double hx = rim.x - (150 + rnd.NextDouble() * 200) + 20, hy = 1030 - 0.95 * 200 - 43;
+                (tx, ty) = BallPhysics.HoopTarget(rim.x, rim.y, half, rnd.NextDouble());
+                T = BallPhysics.HoopFlight(tx - hx, 1);
+                s = new BallPhysics.State { X = hx, Y = hy, R = r };
+            }
+            else
+            {
+                var mouth = At((object[])pts["mouth"]);
+                double bx = mouth.x - (130 + rnd.NextDouble() * 230);
+                (tx, ty) = BallPhysics.GoalTarget(mouth.x, W, YT, H, 1030, r, rnd.NextDouble());
+                T = BallPhysics.GoalFlight(tx - bx, 1);
+                s = new BallPhysics.State { X = bx, Y = 1030 - r, R = r };
+            }
+            var (vx, vy) = BallPhysics.Aim(s.X, s.Y, tx, ty, T, 1);
+            s.Vx = vx; s.Vy = vy;
+            if (Run(ref s, f, 4).scored == 0) ok++;
+        }
+        return ok / (double)n;
     }
 }

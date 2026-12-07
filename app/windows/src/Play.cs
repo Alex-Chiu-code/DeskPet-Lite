@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Threading;
+using Forms = System.Windows.Forms;
 
 namespace CrossPet
 {
@@ -21,11 +22,13 @@ namespace CrossPet
             public double Dur;
             public Func<double, (double x, double y)> At;   // t：這段的 0～1
             public string Cue; public int Dir;
+            public Func<string> CueF;                       // 到這段時才決定演什麼（看球進了沒）
             public Action<double> Also;                     // 這段每一格順便做的（彈跳床壓下去）
         }
         sealed class Job
         {
             public GearWindow Gear; public List<Seg> Segs; public int I = -1; public double Start;
+            public BallWindow Ball; public bool Launched;   // 籃框、足球門：用哪顆球、丟出去了沒
         }
         // 蹺蹺板上的兩隻：A 先來（Side：A 坐哪一頭，-1 左、1 右），Wait 是 A 在等的那一段
         sealed class Saw
@@ -54,10 +57,12 @@ namespace CrossPet
         {
             if (!Modes.IsLively || jobs.ContainsKey(b) || Platforms.IsRiding(b) || !Toss.TryRead(b, out var m)) return false;
             var feetX = (m.Left + m.Right) / 2;
-            var g = Gears.Visible.Where(x => (!IsBusy(x) || Joinable(x)) && Math.Abs(m.Bottom - x.YB) < 8 * b.TossDpi)
+            var g = Gears.Visible.Where(x => (!IsBusy(x) || Joinable(x)) && Math.Abs(m.Bottom - x.YB) < 8 * b.TossDpi
+                    && (x.Spec.BallImage == null || BallReady(x, m, b.TossDpi)))
                 .OrderBy(x => Joinable(x) ? 0 : 1).ThenBy(x => Math.Abs((x.XL + x.XR) / 2.0 - feetX)).FirstOrDefault();
             if (g == null) return false;
             if (g.Spec.Id == "seesaw") return Seesaw(b, g, m, walk: true);
+            if (g.Spec.BallImage != null) return BallGame(b, g, m);
             var segs = Script(b, g, m, walk: true);
             if (segs == null) return false;
             Begin(b, g, segs);
@@ -71,6 +76,7 @@ namespace CrossPet
             var feetX = (m.Left + m.Right) / 2;
             var g = Gears.Visible.FirstOrDefault(x => (!IsBusy(x) || Joinable(x)) && feetX >= x.XL && feetX <= x.XR && m.Bottom <= x.YB + 4);
             if (g == null) return false;
+            if (g.Spec.BallImage != null) { PlayAfterLanding(b); return false; }   // 籃框、球門站不上去：先掉到地上
             if (g.Spec.Id == "seesaw")
             {
                 if (!Seesaw(b, g, m, walk: false)) return false;
@@ -91,6 +97,7 @@ namespace CrossPet
             jobs.Remove(b);
             tilts.Remove(b);
             endedAt[b] = Toss.Now;
+            if (j.Ball != null && j.Ball.HeldBy == b) j.Ball.Launch(0, 0, null);   // 拿著球被抓走：球掉下去
             b.TossJs($"gearCue('stop'); wanderDone({Pet.Q(why)})");
             b.TossStopped();
             // 蹺蹺板上的另一隻也下來
@@ -105,17 +112,18 @@ namespace CrossPet
         /// <summary>器材被拖、被收起：在上面玩的停下</summary>
         public static void CancelOn(GearWindow g) { foreach (var b in jobs.Where(kv => kv.Value.Gear == g).Select(kv => kv.Key).ToList()) Cancel(b); }
 
-        static void Begin(ITossBody b, GearWindow g, List<Seg> segs)
+        static Job Begin(ITossBody b, GearWindow g, List<Seg> segs)
         {
             Wander.Cancel(b);
             Platforms.Leave(b);
-            jobs[b] = new Job { Gear = g, Segs = segs };
+            var job = jobs[b] = new Job { Gear = g, Segs = segs };
             if (timer == null)
             {
                 timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(15) };
                 timer.Tick += (_, __) => Tick();
             }
             if (!timer.IsEnabled) timer.Start();
+            return job;
         }
 
         static void Tick()
@@ -144,7 +152,11 @@ namespace CrossPet
             if (jobs.Count == 0) timer.Stop();
         }
 
-        static void Cue(ITossBody b, Seg s) { if (s.Cue != null) b.TossJs($"gearCue({Pet.Q(s.Cue)}, {s.Dir})"); }
+        static void Cue(ITossBody b, Seg s)
+        {
+            var c = s.CueF?.Invoke() ?? s.Cue;
+            if (c != null) b.TossJs($"gearCue({Pet.Q(c)}, {s.Dir})");
+        }
 
         static void Done(ITossBody b, Job j)
         {
@@ -153,9 +165,10 @@ namespace CrossPet
             endedAt[b] = Toss.Now;
             if (saws.TryGetValue(j.Gear, out var s) && !(s.A != null && jobs.ContainsKey(s.A)) && !(s.B != null && jobs.ContainsKey(s.B))) saws.Remove(j.Gear);
             if (!IsBusy(j.Gear)) j.Gear.Release();
+            if (j.Ball != null && j.Ball.HeldBy == b) j.Ball.Launch(0, 0, null);
             b.TossJs("gearCue('done')");
             b.TossStopped();
-            Gears.Played(j.Gear.Spec.Id, b);
+            Gears.Played(j.Gear.Spec.Id, b, j.Ball != null ? ScoredBy(j, b) : (bool?)null);
         }
 
         /// <summary>把她的腳（看得見的人物底邊中間）放到 (x, y)</summary>
@@ -452,6 +465,161 @@ namespace CrossPet
             j.I = -1;
             tilts.Remove(b);
             b.TossJs("gearTilt(0)");
+        }
+
+        // ---------------- 籃框、足球門（附球） ----------------
+
+        /// <summary>這樣器材的球能不能玩：在地上停著、沒人拿、跟她在同一塊地上</summary>
+        static bool BallReady(GearWindow g, TossPhysics.Mover m, double dpi)
+        {
+            var ball = Balls.For(g);
+            if (ball == null || !ball.Free || jobs.Values.Any(j => j.Ball == ball)) return false;
+            if (Math.Abs(ball.S.Y + ball.S.R - m.Bottom) > 14 * dpi) return false;
+            var mine = Forms.Screen.FromPoint(new System.Drawing.Point((int)((m.Left + m.Right) / 2), (int)m.Bottom - 2));
+            return Forms.Screen.FromPoint(new System.Drawing.Point((int)ball.S.X, (int)ball.S.Y)).DeviceName == mine.DeviceName;
+        }
+
+        /// <summary>這一次她丟／踢出去的有沒有進</summary>
+        static bool ScoredBy(Job j, ITossBody b) => j.Launched && j.Ball != null && j.Ball.Thrower == b && j.Ball.ScoredOn != null;
+
+        /// <summary>球被你抓走、器材收起來：還沒丟出去的那隻不玩了（丟出去以後在看結果的不管）</summary>
+        public static void CancelBall(BallWindow ball)
+        {
+            foreach (var b in jobs.Where(kv => kv.Value.Ball == ball && !kv.Value.Launched).Select(kv => kv.Key).ToList()) Cancel(b);
+        }
+
+        /// <summary>拖到籃框、球門上放手：先照常掉到地上，站穩了再去玩</summary>
+        static void PlayAfterLanding(ITossBody b)
+        {
+            var until = Toss.Now + 4;
+            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+            t.Tick += (_, __) =>
+            {
+                if (Toss.Now > until || jobs.ContainsKey(b)) { t.Stop(); return; }
+                if (Toss.IsMoving(b) || !b.TossReady) return;
+                t.Stop();
+                if (Start(b)) b.TossJs("wandering = 'play'");
+            };
+            t.Start();
+        }
+
+        static bool BallGame(ITossBody b, GearWindow g, TossPhysics.Mover m)
+        {
+            var ball = Balls.For(g);
+            if (ball == null) return false;
+            var dpi = b.TossDpi;
+            var k = dpi * Pet.Scale;
+            var speed = Wander.SpeedOf(Modes.Get<string>(Modes.Lively, "walkSpeed") ?? "mid") * dpi;
+            var feet = ((m.Left + m.Right) / 2, m.Bottom);
+            var work = Forms.Screen.FromPoint(new System.Drawing.Point((int)feet.Item1, (int)feet.Item2 - 2)).WorkingArea;
+            var body = new Body { H = m.Bottom - m.Top, Half = (m.Right - m.Left) * 0.3 };
+            Job job = null;
+            var segs = g.Spec.Id == "goal"
+                ? Kick(b, g, ball, () => job, feet, speed, k, dpi, work, body)
+                : Shoot(b, g, ball, () => job, feet, speed, k, dpi, work, body);
+            if (segs == null) return false;
+            job = Begin(b, g, segs);
+            job.Ball = ball;
+            return true;
+        }
+
+        sealed class Body { public double H, Half; }
+        // 球在她身上哪裡：抱在身側、舉過頭
+        static (double x, double y) Carry((double x, double y) f, int dir, Body o) => (f.x + dir * o.Half, f.y - o.H * 0.42);
+        static (double x, double y) Overhead((double x, double y) f, int dir, Body o) => (f.x + dir * o.Half * 0.3, f.y - o.H * 0.95);
+
+        /// <summary>投籃：走去撿球、走到籃框前面（開口那邊）一段距離、舉起來、跳起來投；看進了沒</summary>
+        static List<Seg> Shoot(ITossBody b, GearWindow g, BallWindow ball, Func<Job> job, (double x, double y) feet,
+            double speed, double k, double dpi, System.Drawing.Rectangle work, Body o)
+        {
+            var rimP = g.Spec.P("rim");
+            var line = g.ScoreLine();
+            if (rimP == null || line == null) return null;
+            var rim = g.At(rimP);
+            var l = line.Value;
+            var rimHalf = Math.Abs(l.X2 - l.X1) / 2;
+            var floorY = feet.y;
+            var spotX = rim.x - (150 + rnd.NextDouble() * 200) * k;
+            spotX = Math.Max(work.Left + o.Half * 2 + 10, spotX);
+            var segs = new List<Seg>();
+            var bx = ball.S.X;
+            var toBall = bx >= feet.x ? 1 : -1;
+            segs.Add(Walk(feet, bx, speed, toBall));
+            var at = (bx, floorY);
+            segs.Add(new Seg { Dur = 0.25, Cue = "crouch", Dir = toBall, At = t => at, Also = t => { if (t >= 0.5) { var h = Carry(at, toBall, o); ball.Hold(b, h.x, h.y); } } });
+            var toSpot = spotX >= bx ? 1 : -1;
+            var walk = Walk(at, spotX, speed, toSpot);
+            walk.Also = t => { var h = Carry(walk.At(t), toSpot, o); ball.Hold(b, h.x, h.y); };
+            segs.Add(walk);
+            var spot = (spotX, floorY);
+            var face = rim.x >= spotX ? 1 : -1;
+            segs.Add(new Seg { Dur = 0.35, Cue = "aim", Dir = face, At = t => spot, Also = t => { var h = Overhead(spot, face, o); ball.Hold(b, h.x, h.y); } });
+            var sink = 8 * k;
+            segs.Add(new Seg { Dur = 0.15, Cue = "crouch", Dir = face, At = t => spot, Also = t => { var h = Overhead(spot, face, o); ball.Hold(b, h.x, h.y + sink * Math.Sin(t * Math.PI)); } });
+            var jump = Arc(spot, spot, 45 * k, 0.55, "shoot", face);
+            jump.Also = t =>
+            {
+                var j = job();
+                if (j == null || j.Launched) return;
+                var hand = Overhead(jump.At(t), face, o);
+                ball.Hold(b, hand.x, hand.y);
+                if (t < 0.4) return;
+                // 出手：瞄準籃框中間，左右有點誤差（差不多一半會進）
+                j.Launched = true;
+                var (tx, ty) = BallPhysics.HoopTarget(rim.x, rim.y, rimHalf, rnd.NextDouble());
+                var T = BallPhysics.HoopFlight(tx - hand.x, k);
+                var (vx, vy) = BallPhysics.Aim(hand.x, hand.y, tx, ty, T, dpi);
+                ball.Launch(vx, vy, b);
+            };
+            segs.Add(jump);
+            segs.Add(new Seg { Dur = 0.25, Cue = "land", Dir = face, At = t => spot });
+            segs.Add(new Seg { Dur = 1.3, Dir = face, At = t => spot });   // 看球
+            segs.Add(new Seg { Dur = 0.6, Dir = face, At = t => spot, CueF = () => ScoredBy(job(), b) ? "cheer" : "miss" });
+            return segs;
+        }
+
+        /// <summary>射門：走到球後面、把球盤到門前一段距離（要從門口那邊踢，必要時跳過球換邊）、踢；看進了沒</summary>
+        static List<Seg> Kick(ITossBody b, GearWindow g, BallWindow ball, Func<Job> job, (double x, double y) feet,
+            double speed, double k, double dpi, System.Drawing.Rectangle work, Body o)
+        {
+            var mouthP = g.Spec.P("mouth");
+            if (mouthP == null || g.ScoreLine() == null) return null;
+            var mouth = g.At(mouthP);
+            var floorY = feet.y;
+            var r = ball.S.R;
+            var ballY = ball.S.Y;
+            var off = o.Half + r;   // 腳到球心
+            var spotX = mouth.x - (130 + rnd.NextDouble() * 230) * k;   // 從這裡踢（球的位置）
+            spotX = Math.Max(work.Left + off * 2 + 10, spotX);
+            var segs = new List<Seg>();
+            var bx = ball.S.X;
+            var dir = spotX >= bx ? 1 : -1;   // 盤球往哪邊
+            var behind = bx - dir * off;
+            segs.Add(Walk(feet, behind, speed, behind >= feet.x ? 1 : -1));
+            var drib = Walk((behind, floorY), spotX - dir * off, speed * 0.8, dir);
+            drib.Also = t => { var p = drib.At(t); var x = p.x + dir * off; ball.Hold(b, x, ballY, x / r); };
+            segs.Add(drib);
+            var kickFrom = (spotX - off, floorY);
+            if (dir < 0)   // 她在球的右邊：跳過球到左邊（門口朝左，要往右踢）
+                segs.Add(Arc((spotX + off, floorY), kickFrom, 40 * k, 0.45, "jump", -1));
+            segs.Add(new Seg { Dur = 0.3, Cue = "aim", Dir = 1, At = t => kickFrom });
+            segs.Add(new Seg { Dur = 0.15, Cue = "crouch", Dir = 1, At = t => kickFrom });
+            var kick = new Seg { Dur = 0.3, Cue = "kick", Dir = 1, At = t => (kickFrom.Item1 + 10 * k * Math.Sin(t * Math.PI), floorY) };
+            kick.Also = t =>
+            {
+                var j = job();
+                if (j == null || j.Launched) return;
+                // 踢出去：瞄門裡面一點，高度隨機（太高會撞到橫桿、網子頂，就沒進）
+                j.Launched = true;
+                var (tx, ty) = BallPhysics.GoalTarget(mouth.x, g.PW, g.YT, g.PH, floorY, r, rnd.NextDouble());
+                var T = BallPhysics.GoalFlight(tx - ball.S.X, k);
+                var (vx, vy) = BallPhysics.Aim(ball.S.X, ball.S.Y, tx, ty, T, dpi);
+                ball.Launch(vx, vy, b);
+            };
+            segs.Add(kick);
+            segs.Add(new Seg { Dur = 1.3, Dir = 1, At = t => kickFrom });
+            segs.Add(new Seg { Dur = 0.6, Dir = 1, At = t => kickFrom, CueF = () => ScoredBy(job(), b) ? "cheer" : "miss" });
+            return segs;
         }
     }
 }

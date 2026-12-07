@@ -23,6 +23,9 @@ namespace CrossPet
         public Dictionary<string, double[]> Points = new Dictionary<string, double[]>();   // 腳踩的點（圖的比例）
         public List<double[]> Path = new List<double[]>();                                 // 溜滑梯的滑道（圖的比例，從上到下）
         public List<GearPart> Parts = new List<GearPart>();                                // 會轉的零件（鞦韆的座位、蹺蹺板的板子）
+        public List<double[]> Walls = new List<double[]>();                                // 球會撞到的牆 [x1, y1, x2, y2, 彈性]（籃板、籃框、網子）
+        public double[] Score;                                                             // 得分線 [x1, y1, x2, y2, dx, dy]：球往 (dx, dy) 穿過就算進
+        public string BallImage; public double BallRadius, BallBounce = 0.7;               // 附的球（籃框、足球門）；半徑是人物大小 100% 時的 DIP
         public double[] P(string key) => Points.TryGetValue(key, out var v) ? v : null;
         public GearPart Part(string id) => Parts.FirstOrDefault(p => p.Id == id);
     }
@@ -159,6 +162,20 @@ namespace CrossPet
             return (cx + dx * Math.Cos(r) - dy * Math.Sin(r), cy + dx * Math.Sin(r) + dy * Math.Cos(r));
         }
 
+        /// <summary>球會撞到的牆（螢幕上的實體像素）</summary>
+        public IEnumerable<BallPhysics.Wall> BallWalls() => Spec.Walls.Select(w =>
+        {
+            var a = At(new[] { w[0], w[1] }); var b = At(new[] { w[2], w[3] });
+            return new BallPhysics.Wall(a.x, a.y, b.x, b.y, w.Length > 4 ? w[4] : 0.5);
+        });
+        /// <summary>得分線（螢幕上的實體像素）；沒有就 null</summary>
+        public BallPhysics.Line? ScoreLine()
+        {
+            if (Spec.Score == null || Spec.Score.Length < 6) return null;
+            var a = At(new[] { Spec.Score[0], Spec.Score[1] }); var b = At(new[] { Spec.Score[2], Spec.Score[3] });
+            return new BallPhysics.Line(a.x, a.y, b.x, b.y, Spec.Score[4], Spec.Score[5]);
+        }
+
         /// <summary>腳踩的點換成螢幕上的實體像素（squash：彈跳床壓下去時床面跟著低一點）</summary>
         public (double x, double y) At(double[] p) => (XL + p[0] * PW, YT + p[1] * PH + (Spec.Id == "trampoline" ? squash * PH * 0.12 : 0));
 
@@ -285,6 +302,15 @@ namespace CrossPet
                         foreach (var p in pd) if (p.Value is object[] a && a.Length == 2) s.Points[p.Key] = new[] { Convert.ToDouble(a[0]), Convert.ToDouble(a[1]) };
                     if (d.TryGetValue("path", out var pa) && pa is object[] list)
                         foreach (var p in list) if (p is object[] a && a.Length == 2) s.Path.Add(new[] { Convert.ToDouble(a[0]), Convert.ToDouble(a[1]) });
+                    if (d.TryGetValue("walls", out var wl) && wl is object[] walls)
+                        foreach (var w in walls) if (w is object[] a && a.Length >= 4) s.Walls.Add(a.Select(Convert.ToDouble).ToArray());
+                    if (d.TryGetValue("score", out var sc) && sc is object[] sa && sa.Length >= 6) s.Score = sa.Select(Convert.ToDouble).ToArray();
+                    if (d.TryGetValue("ball", out var bl) && bl is Dictionary<string, object> bd)
+                    {
+                        s.BallImage = bd["image"] as string;
+                        s.BallRadius = bd.TryGetValue("radius", out var rv) ? Convert.ToDouble(rv) : 16;
+                        if (bd.TryGetValue("bounce", out var bv)) s.BallBounce = Convert.ToDouble(bv);
+                    }
                     if (d.TryGetValue("parts", out var pt) && pt is object[] parts)
                         foreach (var p in parts)
                             if (p is Dictionary<string, object> q && q.TryGetValue("pivot", out var pv) && pv is object[] pva && q.TryGetValue("at", out var at) && at is object[] ata)
@@ -321,7 +347,7 @@ namespace CrossPet
 
         public static void Remove(string id)
         {
-            if (placed.TryGetValue(id, out var g)) { Play.CancelOn(g); placed.Remove(id); g.Close(); g.Dispose(); }
+            if (placed.TryGetValue(id, out var g)) { Play.CancelOn(g); Balls.Remove(g); placed.Remove(id); g.Close(); g.Dispose(); }
             Saved().Remove(id);
             Store.SaveSettings();
         }
@@ -361,6 +387,7 @@ namespace CrossPet
             if (!want)
             {
                 if (shown) foreach (var g in placed.Values) { Play.CancelOn(g); g.Hide(); }
+                Balls.HideAll();
                 shown = false;
                 return;
             }
@@ -386,6 +413,7 @@ namespace CrossPet
                 var s = Forms.Screen.AllScreens.FirstOrDefault(sc => sc.Bounds.Contains(x + 10, b - 2)) ?? Forms.Screen.FromHandle(pet.Handle);
                 if (!g.Visible) { g.Show(); }
                 if (!(Play.IsBusy(g))) g.PlaceAt(x, s);
+                if (spec.BallImage != null) Balls.Show(g);
             }
             shown = true;
             Restack();
@@ -398,6 +426,8 @@ namespace CrossPet
             var pets = new HashSet<IntPtr>(Toss.Bodies.Where(b => b.TossHandle != IntPtr.Zero).Select(b => b.TossHandle));
             var low = Native.Lowest(pets);
             if (low == IntPtr.Zero) return;
+            // 最下面的桌寵 → 球 → 器材：球在器材前面、桌寵後面
+            foreach (var b in Balls.All) if (b.Visible) { Native.PlaceBelow(b.Handle, low); low = b.Handle; }
             foreach (var g in placed.Values) if (g.Visible) { Native.PlaceBelow(g.Handle, low); low = g.Handle; }
         }
 
@@ -420,8 +450,14 @@ namespace CrossPet
         /// <summary>玩完了：告訴主桌寵頁面（成就預留：頁面發 deskpet-gear 事件，現在沒有東西接）</summary>
         public static void Played(string gear, ITossBody b, bool? scored = null)
         {
-            var who = CharacterOf(b);
-            pet?.Js($"gearPlayed({{gear:{Pet.Q(gear)},character:{Pet.Q(who ?? "")},scored:{(scored == null ? "null" : scored.Value ? "true" : "false")}}})");
+            var who = b == null ? "" : CharacterOf(b);
+            pet?.Js($"gearPlayed({{gear:{Pet.Q(gear)},character:{Pet.Q(who ?? "")},scored:{(scored == null ? "null" : scored.Value ? "true" : "false")},by:{Pet.Q(b == null ? "user" : "pet")}}})");
+        }
+        /// <summary>你丟進的：在場閒著的都開心一下（只有表情）</summary>
+        public static void UserScored(string gear)
+        {
+            Played(gear, null, true);
+            foreach (var b in Toss.Bodies) if (b.TossReady && !Play.IsPlaying(b)) b.TossJs("gearCheer()");
         }
     }
 }

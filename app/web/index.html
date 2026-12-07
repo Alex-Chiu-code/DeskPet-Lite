@@ -2900,7 +2900,9 @@ function gearCue(cue, dir) {
   if (cue === 'ready') show('surprised', true)
   if (cue === 'slide') { tossLean(14 * (dir || 1), 0.9); show('happy', true) }
   if (cue === 'crouch') { l.classList.add('crouch'); setTimeout(() => l.classList.remove('crouch'), 130) }
-  if (cue === 'jump') tossEnd()
+  if (cue === 'jump' || cue === 'shoot') tossEnd()
+  if (cue === 'kick') tossLean(10 * (dir || 1), 0.35)
+  if (cue === 'miss') show('surprised', true)
   if (cue === 'land') { tossEnd(); hop() }
   if (cue === 'cheer' || cue === 'swing') show('happy', true)
   if (cue === 'done' || cue === 'stop') { l.classList.remove('walking', 'crouch'); tossEnd() }
@@ -2919,6 +2921,10 @@ function gearTilt(deg) {
   f.style.transition = 'transform .06s linear'
   f.style.transform = deg ? `rotate(${deg}deg)` : ''
 }
+// 她丟進了（外殼發；球可能在她玩完以後才進）：開心一下
+function gearScored() { if (!aiActivity()) { show('happy', true); hop() } }
+// 你丟進了：閒著的開心一下（只有表情）
+function gearCheer() { if (wanderFree() && !wandering) { show('happy', true); hop() } }
 // 蹺蹺板上有人在等伴（外殼問閒著的同伴）：她閒著就去玩（外殼會讓她坐另一頭）
 function gearInvite() { if (!wandering && wanderFree()) startWander('play') }
 // 玩完一次（外殼發，只有主桌寵頁面收）：成就預留——發一個事件，現在沒有東西接，不碰小本子和好感度
