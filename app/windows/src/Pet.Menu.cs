@@ -92,6 +92,39 @@ namespace CrossPet
                 menu.Items.Add(outfit);
             }
 
+            // 同伴的「換角色」（DeskPet-Lite，使用者選的做法 A）：換掉被點的那隻，原地換。
+            // - 選主桌寵現在的角色：兩隻對調（叫出來的才行；主桌寵換成她，就地對調是原本就有的）
+            // - 別隻同伴正在演的：灰掉
+            // - AI 工作帶出來的：只能換成連著那家 AI 的秘書（換過去由她接著演這份工作）
+            if (who != null && Characters().Count > 1)
+            {
+                var switchHer = new Forms.ToolStripMenuItem("換角色");
+                var onScreen = new HashSet<string>(companions.Values.Where(c => c != who).Select(c => c.Character));
+                var gatheredOne = who.Via != "work";
+                var ai = who.Key != null && who.Key.Contains("@") ? who.Key.Substring(0, who.Key.IndexOf('@')) : who.Character;
+                var links = Links;
+                foreach (var (id, name) in Characters())
+                {
+                    var cid = id;
+                    Forms.ToolStripMenuItem item;
+                    if (id == who.Character) { item = Item(name, () => { }, true); item.Enabled = false; }
+                    else if (onScreen.Contains(id)) { item = Item(name, () => { }); item.Enabled = false; item.ToolTipText = "她已經在畫面上了"; }
+                    else if (id == current)
+                    {
+                        var mine = who.Character;
+                        item = Item(name, () => SwitchTo(mine, "manual", "menu"));
+                        if (!gatheredOne) { item.Enabled = false; item.ToolTipText = "她在演 AI 的工作，不能和主桌寵對調"; }
+                    }
+                    else
+                    {
+                        item = Item(name, () => Js($"recastCompanion({Q(who.Id)}, {Q(cid)})"));
+                        if (!gatheredOne && !Plays(links, id, ai)) { item.Enabled = false; item.ToolTipText = "她不是這家 AI 的秘書（設定 → 連線）"; }
+                    }
+                    switchHer.DropDownItems.Add(item);
+                }
+                menu.Items.Add(switchHer);
+            }
+            else
             // 右鍵直接換（用戶要回來的）：一項一套，有別的衣服（皮膚）的角色展開成幾項：「DeepSeek · 女僕裝」「DeepSeek · Claude 衛衣」。
             // 最下面「看圖選…」打開角色窗口（卡片牆）
             if (Characters().Count > 1)

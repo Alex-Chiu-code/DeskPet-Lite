@@ -23,7 +23,9 @@ namespace CrossPet
         public string Id { get; private set; }  // 窗口身份（頁面給的，集合來的收編客戶端後 key 變、id 不變）
         public string Character { get; private set; }   // 主桌寵換成她的角色時就地對調成主桌寵原來的角色（窗口、位置不變）
         public string Key { get; private set; }
-        public string Client { get; private set; }   // 集合來、還沒收編客戶端時是 null
+        public string Client { get; private set; }
+        /// <summary>"gather"（叫出來的）/ "work"（AI 工作帶出來的）；頁面給的</summary>
+        public string Via { get; private set; }   // 集合來、還沒收編客戶端時是 null
         public bool Quota { get; private set; }      // 同一個角色只有一隻顯示額度
         public string Label { get; private set; }    // 「桌面」「終端」小字（同一個角色站了兩隻時）
         public DirectHost Host { get; }
@@ -260,6 +262,7 @@ namespace CrossPet
                 if (dock != null) { Store.Settings[DockKey] = dock; Store.SaveSettings(); }
             }
             Client = newClient; Quota = newQuota; Label = newLabel;
+            Via = Str(info, "via") ?? Via;
             if (!ready) return;
             if (roleChanged) Js($"setRole('companion', {RoleInfoJson})");   // 頁面按新的 label 改小字
             if (characterChanged) Js($"setCharacter({Pet.Q(Character)})");   // 噗一下換成她、說登場招呼

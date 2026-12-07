@@ -2020,6 +2020,27 @@ function dismiss() {
     updateCompanions()
   }, i * GATHER_STEP)))
 }
+// 同伴右鍵「換角色」（DeskPet-Lite，做法 A）：把窗口 id 這隻原地換成 to。外殼選單已經擋掉不能選的，這裡再檢查一次。
+// 改上一輪的狀態再算一次：id 不變，外殼就地換人（噗一下、登場招呼）、位置不動。
+// 叫出來的：集合名單裡換掉；AI 工作帶出來的：只能換成連著那家 AI 的秘書，由她接著演這份工作
+function recastCompanion(id, to) {
+  if (role !== 'main' || !companionsState) return false
+  const c = manifest?.characters?.[to]
+  const i = companionsState.pets.findIndex(p => p.id === id)
+  if (i < 0 || !c || c.egg || to === mainCharacter() || companionsState.pets.some(p => p.character === to)) return false
+  const p = companionsState.pets[i], from = p.character
+  if (p.via === 'gather') {
+    // 她收編過的客戶端（那家 AI 的工作）放掉：換成的角色不一定演那家，在幹活的話那家會另外冒一隻
+    companionsState.pets[i] = { ...p, character: to, key: to + '@gather', client: null }
+    setGathered(gathered.map(ch => ch === from ? to : ch))
+  } else {
+    const ai = p.key.slice(0, p.key.indexOf('@'))
+    if (!playsOf(to).includes(ai)) return false
+    companionsState.pets[i] = { ...p, character: to }
+  }
+  updateCompanions()
+  return true
+}
 // 「讓她先回去」：外殼按窗口的 id 交來（給 key 也認）。集合來的同時從集合裡去掉
 function sendHome(k) {
   if (!companionsRunning() || !companionsState) return
@@ -2116,7 +2137,7 @@ function updateCompanions() {
   for (const key of r.leaving) toShell({ companionLeave: prevPets.find(x => x.key === key)?.id || key })
   // 集合點到已經站著的那隻：她不是新開的窗口，沒有登場招呼，叫她就地答到
   for (const key of r.answered || []) { const p = r.pets.find(x => x.key === key); if (p) toShell({ companionCall: { id: p.id, fn: 'answerRoll', args: [] } }) }
-  const list = r.pets.map(p => ({ id: p.id, key: p.key, character: p.character, client: p.client, quota: !!p.quota, label: companionLabel(p, r.pets, main) }))
+  const list = r.pets.map(p => ({ id: p.id, key: p.key, character: p.character, client: p.client, via: p.via, quota: !!p.quota, label: companionLabel(p, r.pets, main) }))
   const json = JSON.stringify(list), first = sentCompanions === null
   const gathering = gatheringNow()
   // expected：集合是一隻接一隻登場的，告訴外殼這一輪最後一共幾隻，第一隻就按總數排格子（不然前幾隻排成一排、後幾隻換排法就疊了）
