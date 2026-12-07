@@ -123,7 +123,7 @@ namespace CrossPet
             ["夥伴"] = '',          // People
             ["玩"] = '',            // Game
             ["換角色"] = '',        // Contact
-            ["換衣服"] = '',
+            ["換衣服"] = '\uE790',        // Color（調色盤）
             ["讓她先回去"] = '',    // Home
             ["模式"] = '',          // Brightness
             ["顯示"] = '',          // RedEye（看）
