@@ -99,16 +99,13 @@ namespace CrossPet
             }
 
             // 同伴的「換角色」（DeskPet-Lite，使用者選的做法 A）：換掉被點的那隻，原地換。
-            // - 選主桌寵現在的角色：兩隻對調（叫出來的才行；主桌寵換成她，就地對調是原本就有的）
+            // - 選主桌寵現在的角色：兩隻對調（主桌寵換成她，就地對調是原本就有的；AI 工作帶出來的先由頁面轉成叫出來的，見 prepareMainSwap）
             // - 別隻同伴正在演的：灰掉
-            // - AI 工作帶出來的：只能換成連著那家 AI 的秘書（換過去由她接著演這份工作）
+            // - 其他角色都能換（大家平等）：AI 工作帶出來的換成那家的秘書就接著演，換成別人就變成叫出來的（頁面 recastCompanion）
             if (who != null && Characters().Count > 1)
             {
                 var switchHer = new Forms.ToolStripMenuItem("換角色");
                 var onScreen = new HashSet<string>(companions.Values.Where(c => c != who).Select(c => c.Character));
-                var gatheredOne = who.Via != "work";
-                var ai = who.Key != null && who.Key.Contains("@") ? who.Key.Substring(0, who.Key.IndexOf('@')) : who.Character;
-                var links = Links;
                 foreach (var (id, name) in Characters())
                 {
                     var cid = id;
@@ -118,14 +115,10 @@ namespace CrossPet
                     else if (id == current)
                     {
                         var mine = who.Character;
-                        item = Item(name, () => SwitchTo(mine, "manual", "menu"));
-                        if (!gatheredOne) { item.Enabled = false; item.ToolTipText = "她在演 AI 的工作，不能和主桌寵對調"; }
+                        var wid = who.Id;
+                        item = Item(name, async () => { await Eval($"prepareMainSwap({Q(wid)})"); SwitchTo(mine, "manual", "menu"); });
                     }
-                    else
-                    {
-                        item = Item(name, () => Js($"recastCompanion({Q(who.Id)}, {Q(cid)})"));
-                        if (!gatheredOne && !Plays(links, id, ai)) { item.Enabled = false; item.ToolTipText = "她不是這家 AI 的秘書（設定 → 連線）"; }
-                    }
+                    else item = Item(name, () => Js($"recastCompanion({Q(who.Id)}, {Q(cid)})"));
                     switchHer.DropDownItems.Add(item);
                 }
                 menu.Items.Add(switchHer);

@@ -2020,9 +2020,10 @@ function dismiss() {
     updateCompanions()
   }, i * GATHER_STEP)))
 }
-// 同伴右鍵「換角色」（DeskPet-Lite，做法 A）：把窗口 id 這隻原地換成 to。外殼選單已經擋掉不能選的，這裡再檢查一次。
+// 同伴右鍵「換角色」（DeskPet-Lite，做法 A；大家平等，換誰都可以）：把窗口 id 這隻原地換成 to。
 // 改上一輪的狀態再算一次：id 不變，外殼就地換人（噗一下、登場招呼）、位置不動。
-// 叫出來的：集合名單裡換掉；AI 工作帶出來的：只能換成連著那家 AI 的秘書，由她接著演這份工作
+// 叫出來的：集合名單裡換掉。AI 工作帶出來的：換成那家 AI 的秘書就由她接著演；
+// 換成別人就變成叫出來的（只能右鍵送走），這一輪工作不再另外叫秘書出來（場上沒有秘書就算了），下一輪照常
 function recastCompanion(id, to) {
   if (role !== 'main' || !companionsState) return false
   const c = manifest?.characters?.[to]
@@ -2035,10 +2036,27 @@ function recastCompanion(id, to) {
     setGathered(gathered.map(ch => ch === from ? to : ch))
   } else {
     const ai = p.key.slice(0, p.key.indexOf('@'))
-    if (!playsOf(to).includes(ai)) return false
-    companionsState.pets[i] = { ...p, character: to }
+    if (playsOf(to).includes(ai)) companionsState.pets[i] = { ...p, character: to }
+    else {
+      companionsState = Companions.sendHome(companionsState, p.key, Date.now())
+      companionsState.pets[i] = { ...p, character: to, key: to + '@gather', client: null, via: 'gather' }
+      setGathered([...gathered.filter(ch => ch !== to), to])
+    }
   }
   updateCompanions()
+  return true
+}
+// 同伴右鍵換成主桌寵的角色（兩隻對調）之前，外殼先調這個：AI 工作帶出來的、主桌寵又沒佔著客戶端時，
+// swapMain 不對調（那隻會走）。手動換的大家平等：先把她變成叫出來的，對調後她留下來演主桌寵原來的角色。
+// 只在手動換時做：主桌寵跟著前臺自己換角色時照舊（不然每換一次就多留一隻）
+function prepareMainSwap(id) {
+  if (role !== 'main' || !companionsState || claim?.key) return false
+  const i = companionsState.pets.findIndex(p => p.id === id)
+  if (i < 0) return false
+  const p = companionsState.pets[i]
+  if (p.via === 'gather') return false
+  companionsState.pets[i] = { ...p, key: p.character + '@gather', client: null, via: 'gather' }
+  setGathered([...gathered.filter(ch => ch !== p.character), p.character])
   return true
 }
 // 「讓她先回去」：外殼按窗口的 id 交來（給 key 也認）。集合來的同時從集合裡去掉
