@@ -2,15 +2,16 @@
 
 Save as: 08-soccer-goal.png
 Image size: 1536x1024 (landscape)
-Attach (in this order): style-claude-idle.png, style-gemini-idle.png, style-kimi-idle.png, style-deepseek-idle.png, layout-08-soccer-goal.png, 01-slide (your approved result)
+Attach (in this order): style-theme.png, style-claude-idle.png, style-gemini-idle.png, style-kimi-idle.png, style-deepseek-idle.png, layout-08-soccer-goal.png, 01-slide (your approved result)
 Note: Important: SIDE view, the goal mouth faces the LEFT (the characters kick from the left).
 
 ---- copy everything below this line into the AI ----
 
 STYLE LOCK (same for every image in this set):
-- This is a prop for an existing desktop-pet app. The attached character images (style-*.png) are the style reference: chibi anime girls, about 2.5 heads tall.
-- Match their art style exactly: clean confident dark-brown lineart with a continuous closed outline around the whole object, soft cel shading (base colour + one soft shadow tone + small highlights), gentle gradients, warm and soft palette, slightly rounded, toy-like proportions. It must look like it was drawn by the same illustrator, at the same level of polish and detail. Not 3D, not a photo, not flat vector clip-art, not pixel art.
-- Materials: painted wood with visible but subtle grain, smooth rounded metal tubes, soft fabric or rope where relevant. Colours: cream, warm honey wood, soft coral orange, mint green and sky blue accents. Cute and well made, like a premium toy playground.
+- This is a prop for an existing desktop-pet app. The FIRST attached image (style-theme.png) shows exactly the look wanted for every prop in this set: an elegant "celestial princess" playground. The other attached images (style-*-idle.png) are the chibi characters who will play on it, for line weight and scale.
+- Match style-theme.png closely: clean dark-brown lineart with a continuous closed outline, soft cel shading (base colour + one soft shadow tone + small highlights), refined and ornate but still cute, the same illustrator and the same level of polish and detail. Not 3D, not a photo, not flat vector clip-art, not pixel art, not a chunky plastic toy.
+- Theme and materials (from style-theme.png): ivory / cream painted wood with gold trim, gold rims and small gold finials; deep navy and soft lavender panels with thin gold filigree, crescent moons and little stars; satin bows and flowing ribbons in lavender and soft peach; white lace edging; gold chains; small gold star ornaments. Colour palette: ivory, cream, gold, deep navy, lavender, a touch of peach.
+- Decorations must be attached to the prop itself (bows, ribbons, little stars, lace). Keep it to ONE prop: do not add the gazebo, flower pots, plants, loose stars on the ground or any other prop from style-theme.png.
 - Background: REAL transparent background (PNG with alpha). If transparent output is not possible, use one flat solid #FF00FF magenta background instead, with no gradient and no anti-aliased halo, and do not use magenta anywhere in the object.
 - Nothing else in the image: no characters, no ground, no grass, no cast shadow, no glow, no text, no logo, no frame, no sparkles.
 - The object is complete (nothing cut off by the image edge), with a small empty margin on all sides. Whatever stands on the ground touches the bottom margin line.
@@ -18,4 +19,4 @@ STYLE LOCK (same for every image in this set):
 - LAYOUT: the attached layout-*.png is a rough placeholder that the app's physics is built on. Keep its layout, viewpoint and proportions (where each part is, which side faces where, the overall width-to-height ratio) and redraw it properly in the style above. Do not copy its flat colours or thin lines.
 
 DRAW THIS:
-A small kid-size SOCCER GOAL seen exactly from the SIDE, like the layout picture: the front post stands straight up at the far LEFT (this is the open mouth, facing left); from the top of the post the roof of the net slopes gently down to the RIGHT, and at the back on the right a slanted back frame goes down to the ground. White rounded tubes and a soft white net. About 0.95 H tall and 1.6 H wide.
+A small kid-size SOCCER GOAL seen exactly from the SIDE, like the layout picture: the front post stands straight up at the far LEFT (this is the open mouth, facing left); from the top of the post the roof of the net slopes gently down to the RIGHT, and at the back on the right a slanted back frame goes down to the ground. Ivory tubes with gold caps and gold joints, a soft white net with a delicate lace-like pattern, a lavender ribbon bow with a gold star on the top of the front post. About 0.95 H tall and 1.6 H wide.

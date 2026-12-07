@@ -13,12 +13,13 @@ from PIL import Image
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 GEAR = os.path.join(ROOT, "app", "web", "gear")
 OUT = os.path.join(ROOT, "art", "equipment", "gemini-pack")
-STYLE_REFS = ["style-claude-idle.png", "style-gemini-idle.png", "style-kimi-idle.png", "style-deepseek-idle.png"]
+STYLE_REFS = ["style-theme.png", "style-claude-idle.png", "style-gemini-idle.png", "style-kimi-idle.png", "style-deepseek-idle.png"]
 
 STYLE = """STYLE LOCK (same for every image in this set):
-- This is a prop for an existing desktop-pet app. The attached character images (style-*.png) are the style reference: chibi anime girls, about 2.5 heads tall.
-- Match their art style exactly: clean confident dark-brown lineart with a continuous closed outline around the whole object, soft cel shading (base colour + one soft shadow tone + small highlights), gentle gradients, warm and soft palette, slightly rounded, toy-like proportions. It must look like it was drawn by the same illustrator, at the same level of polish and detail. Not 3D, not a photo, not flat vector clip-art, not pixel art.
-- Materials: painted wood with visible but subtle grain, smooth rounded metal tubes, soft fabric or rope where relevant. Colours: cream, warm honey wood, soft coral orange, mint green and sky blue accents. Cute and well made, like a premium toy playground.
+- This is a prop for an existing desktop-pet app. The FIRST attached image (style-theme.png) shows exactly the look wanted for every prop in this set: an elegant "celestial princess" playground. The other attached images (style-*-idle.png) are the chibi characters who will play on it, for line weight and scale.
+- Match style-theme.png closely: clean dark-brown lineart with a continuous closed outline, soft cel shading (base colour + one soft shadow tone + small highlights), refined and ornate but still cute, the same illustrator and the same level of polish and detail. Not 3D, not a photo, not flat vector clip-art, not pixel art, not a chunky plastic toy.
+- Theme and materials (from style-theme.png): ivory / cream painted wood with gold trim, gold rims and small gold finials; deep navy and soft lavender panels with thin gold filigree, crescent moons and little stars; satin bows and flowing ribbons in lavender and soft peach; white lace edging; gold chains; small gold star ornaments. Colour palette: ivory, cream, gold, deep navy, lavender, a touch of peach.
+- Decorations must be attached to the prop itself (bows, ribbons, little stars, lace). Keep it to ONE prop: do not add the gazebo, flower pots, plants, loose stars on the ground or any other prop from style-theme.png.
 - Background: REAL transparent background (PNG with alpha). If transparent output is not possible, use one flat solid #FF00FF magenta background instead, with no gradient and no anti-aliased halo, and do not use magenta anywhere in the object.
 - Nothing else in the image: no characters, no ground, no grass, no cast shadow, no glow, no text, no logo, no frame, no sparkles.
 - The object is complete (nothing cut off by the image edge), with a small empty margin on all sides. Whatever stands on the ground touches the bottom margin line.
@@ -30,41 +31,41 @@ ITEMS = [
     ("01", "slide", "slide.png", "1536x1024 (landscape)", [], "Draw this one FIRST: it becomes the style anchor for the rest of the set.",
      "A children's playground SLIDE seen from the side. On the LEFT a short ladder with 4 rungs goes straight up to a small platform with a low rail; "
      "from the platform a wide, smoothly curved slide chute runs down to the RIGHT and flattens out near the ground at the far right. "
-     "Platform height about 1.5 H, total width about 2.1 H. Wooden ladder and platform, smooth coral-orange chute with a cream rim."),
+     "Platform height about 1.5 H, total width about 2.1 H. Ivory wooden ladder and platform with gold-capped posts, a cream chute with deep-navy side panels decorated with gold stars and filigree, a lavender bow on the platform rail."),
     ("02", "swing-frame", "swing-frame.png", "1536x1024 (landscape)", ["01-slide"], "Must match 01-slide in style, line weight and colours.",
      "The FRAME of a single playground SWING: one horizontal top beam with two legs that splay outwards to the left and right down to the ground (a wide A shape), "
      "exactly like the layout picture. Height about 2.0 H, width about 2.5 H. NO seat and NO chains: only the frame, because the seat is a separate image. "
-     "One small metal hook under the exact middle of the top beam, where the chains attach."),
+     "One small gold hook under the exact middle of the top beam, where the chains attach. Decorate it like the swing in style-theme.png: ivory wood with gold trim, a peach satin ribbon draped along the top beam with a bow and a gold star in the middle, lavender bows with gold stars at the top of each leg, ribbon tails hanging down the legs."),
     ("03", "swing-seat", "swing-seat.png", "1024x1536 (portrait)", ["01-slide", "02-swing-frame"],
      "The app swings this part left and right around the top centre: keep it symmetric, with both chains meeting at the top centre of the image.",
      "Only the SEAT of the swing from 02-swing-frame with its two chains (or ropes), seen from the front: the two chains start together at the TOP-CENTRE of the image "
      "(the pivot the app rotates around) and spread down to the two ends of a small wooden plank seat at the bottom, forming a tall narrow triangle like the layout picture. "
-     "Seat about 0.7 H wide; chains about 1.3 H long. Nothing else."),
+     "Seat about 0.7 H wide; chains about 1.3 H long. The seat is a small cushioned bench like the one in style-theme.png: lavender cushion with gold piping and a little gold star, ivory-and-gold carved frame. Gold chains. Nothing else."),
     ("04", "seesaw-base", "seesaw-base.png", "1536x1024 (landscape)", ["01-slide"], "",
      "Only the BASE of a playground SEESAW seen from the side: a sturdy short triangular stand with a round pivot hub at the top, about 0.6 H tall and 0.5 H wide, "
-     "sitting in the middle of the image like the layout picture (the wide empty space on both sides is where the plank will be). NO plank: the plank is a separate image."),
+     "sitting in the middle of the image like the layout picture (the wide empty space on both sides is where the plank will be). NO plank: the plank is a separate image. Deep-navy panels with gold filigree and a small gold crescent moon emblem, ivory and gold trim."),
     ("05", "seesaw-plank", "seesaw-plank.png", "1536x1024 (landscape)", ["01-slide", "04-seesaw-base"],
      "The app tilts this plank around its centre, so it must be straight, perfectly level and symmetric.",
      "Only the PLANK of the seesaw from 04-seesaw-base, perfectly horizontal, seen from the side: one long, thin wooden board about 1.9 H long (very long and thin, "
-     "like the layout picture), with a small handle sticking up near each end and a small round hub mark in the exact centre. The plank's centre is the image centre."),
+     "like the layout picture), with a small handle sticking up near each end and a small round hub mark in the exact centre. Ivory wood with gold edges, a thin deep-navy inlay stripe with tiny gold stars along its length, gold handles with lavender ribbon bows. The plank's centre is the image centre."),
     ("06", "trampoline", "trampoline.png", "1536x1024 (landscape)", ["01-slide"], "The app squashes it a little when someone bounces.",
      "A small round TRAMPOLINE seen from the side and slightly from above, so the top of the mat is a flat wide ellipse. Diameter about 1.5 H, height about 0.5 H, "
-     "short straight legs, a soft padded coral/mint rim around a dark navy mat, small springs visible under the pad."),
+     "short ivory legs with gold feet, a soft padded lavender rim with a gold trim and a little lace edge, a deep-navy mat with faint gold stars, small gold springs visible under the pad."),
     ("07", "basketball-hoop", "hoop.png", "1024x1536 (portrait)", ["01-slide"],
      "Important: SIDE view, the hoop opens to the LEFT (the characters shoot from the left).",
      "A playground BASKETBALL HOOP seen exactly from the SIDE, like the layout picture: on the RIGHT a straight pole stands on a small flat base on the ground; "
      "an arm reaches from the top of the pole to the LEFT and holds a backboard, which from the side is a thin vertical board; the orange rim sticks out to the LEFT "
      "of the backboard (from the side the rim is a short flat ellipse) with a white rope net hanging under it. Total height about 2.2 H; rim height about 1.65 H; "
-     "rim width about 0.45 H. Nothing in front of the rim on the left side."),
+     "rim width about 0.45 H. Nothing in front of the rim on the left side. Style: ivory pole with gold bands and a gold star finial on top, a deep-navy backboard with gold filigree edges and a small gold crescent moon, a gold rim, a white net with a lace-like pattern and a small lavender bow, a navy-and-gold base."),
     ("08", "soccer-goal", "goal.png", "1536x1024 (landscape)", ["01-slide"],
      "Important: SIDE view, the goal mouth faces the LEFT (the characters kick from the left).",
      "A small kid-size SOCCER GOAL seen exactly from the SIDE, like the layout picture: the front post stands straight up at the far LEFT (this is the open mouth, "
      "facing left); from the top of the post the roof of the net slopes gently down to the RIGHT, and at the back on the right a slanted back frame goes down to the ground. "
-     "White rounded tubes and a soft white net. About 0.95 H tall and 1.6 H wide."),
+     "Ivory tubes with gold caps and gold joints, a soft white net with a delicate lace-like pattern, a lavender ribbon bow with a gold star on the top of the front post. About 0.95 H tall and 1.6 H wide."),
     ("09", "basketball", "basketball.png", "1024x1024 (square)", ["01-slide", "07-basketball-hoop"], "Draw it perfectly round: the app spins it.",
-     "Only one small BASKETBALL, perfectly round, filling about 80% of the image, seen straight on, cute toy look. Its real size in the app is about 0.18 H."),
+     "Only one small BASKETBALL, perfectly round, filling about 80% of the image, seen straight on: a warm peach-orange basketball with deep-navy seams and a few tiny gold stars, soft highlight. Its real size in the app is about 0.18 H."),
     ("10", "soccer-ball", "soccerball.png", "1024x1024 (square)", ["01-slide", "08-soccer-goal"], "Draw it perfectly round: the app spins it.",
-     "Only one small SOCCER BALL, perfectly round, filling about 80% of the image, seen straight on, cute toy look with soft coloured patches. "
+     "Only one small SOCCER BALL, perfectly round, filling about 80% of the image, seen straight on, an ivory soccer ball with deep-navy patches and one small gold star, soft highlight. "
      "Its real size in the app is about 0.19 H."),
 ]
 
