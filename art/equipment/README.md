@@ -1,6 +1,6 @@
 # 遊樂器材美術需求表
 
-給 Gemini 或 ChatGPT 生圖用。一共 10 張圖，每張的提示詞放在 `prompts/` 裡，一張一個檔案。
+給 Gemini 或 ChatGPT 生圖用。一共 10 張圖，全部放在 `gemini-pack/` 一個資料夾裡。
 
 ## 怎麼用
 
@@ -41,4 +41,4 @@ Lite 的角色只有站姿立繪，所以盪鞦韆、玩蹺蹺板時她們會站
 
 ## 授權
 
-`refs/` 的角色立繪是 CC BY-NC-SA 4.0，見 `characters/LICENSE.md`。拿它當風格參考畫出來的器材圖，也只用在非商業用途。
+`gemini-pack/style-*.png` 的角色立繪是 CC BY-NC-SA 4.0，見 `characters/LICENSE.md`。拿它當風格參考畫出來的器材圖，也只用在非商業用途。
