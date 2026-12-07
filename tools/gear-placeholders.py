@@ -1,10 +1,10 @@
 """遊樂器材的佔位圖（DeskPet-Lite 第 5 批）。使用者用 Gemini／ChatGPT 畫好正式圖之前先用這些。
-畫在 4 倍大再縮小（反鋸齒）。輸出到 app/web/gear/。執行：python tools/gear-placeholders.py
-座標是 0～1 的比例，和 app/web/gear/gear.json 裡的點對得上。"""
+畫在 4 倍大再縮小（反鋸齒）。輸出到 art/equipment/placeholder/（正式圖換上以後只留著當構圖草稿；正式圖是 tools/gear-art.py 做的）。執行：python tools/gear-placeholders.py
+座標是 0～1 的比例，當初和 app/web/gear/gear.json 裡的點對得上（換正式圖時重新對過）。"""
 from PIL import Image, ImageDraw
 import os, math
 
-OUT = os.path.join(os.path.dirname(__file__), '..', 'app', 'web', 'gear')
+OUT = os.path.join(os.path.dirname(__file__), '..', 'art', 'equipment', 'placeholder')
 SS = 4
 INK = (92, 64, 58, 255)       # 線條：深棕（和立繪的描線接近）
 

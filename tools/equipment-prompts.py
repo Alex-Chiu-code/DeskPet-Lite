@@ -3,7 +3,7 @@
     python tools/equipment-prompts.py
 
 - 每張圖一個 .txt（英文提示詞，上面幾行是給人看的：存檔名、要附哪些圖）。
-- layout-XX.png：用程式現在的佔位圖（app/web/gear/）放在白底上當構圖草稿。程式的物理（籃框、球門的牆、
+- layout-XX.png：用原本的佔位圖（art/equipment/placeholder/）放在白底上當構圖草稿。程式的物理（籃框、球門的牆、
   鞦韆的轉軸、溜滑梯的路線）是照佔位圖的比例寫在 gear.json 裡的，新圖照這個構圖畫，接進去才不用重調。
 - 改了 gear.json 的器材形狀，就要重跑一次。
 """
@@ -11,7 +11,7 @@ import os
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-GEAR = os.path.join(ROOT, "app", "web", "gear")
+GEAR = os.path.join(ROOT, "art", "equipment", "placeholder")
 OUT = os.path.join(ROOT, "art", "equipment", "gemini-pack")
 STYLE_REFS = ["style-theme.png", "style-claude-idle.png", "style-gemini-idle.png", "style-kimi-idle.png", "style-deepseek-idle.png"]
 

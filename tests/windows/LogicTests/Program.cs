@@ -757,10 +757,13 @@ static class Program
     static double ShotRate(bool hoop)
     {
         var rnd = new Random(7);
-        var json = (Dictionary<string, object>)Js(JsonDocument.Parse(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "../../../../../../app/web/gear/gear.json"))).RootElement);
+        var dir = Path.Combine(AppContext.BaseDirectory, "../../../../../../app/web/gear");
+        var json = (Dictionary<string, object>)Js(JsonDocument.Parse(File.ReadAllText(Path.Combine(dir, "gear.json"))).RootElement);
         var spec = (Dictionary<string, object>)json[hoop ? "hoop" : "goal"];
-        double H = Convert.ToDouble(spec["height"]), W = hoop ? H * 300 / 600 : H * 600 / 360, XL = 500, YT = 1030 - H;
+        // 寬度照圖的長寬比（PNG 檔頭的 IHDR：第 16～23 位元組是寬、高）
+        var png = File.ReadAllBytes(Path.Combine(dir, (string)spec["image"]));
+        int Be(int o) => png[o] << 24 | png[o + 1] << 16 | png[o + 2] << 8 | png[o + 3];
+        double H = Convert.ToDouble(spec["height"]), W = H * Be(16) / Be(20), XL = 500, YT = 1030 - H;
         (double x, double y) At(object[] p, int i = 0) => (XL + Convert.ToDouble(p[i]) * W, YT + Convert.ToDouble(p[i + 1]) * H);
         var f = new BallPhysics.Field { Floor = 1030, Left = 0, Right = 1920, Bounce = Convert.ToDouble(((Dictionary<string, object>)spec["ball"])["bounce"]) };
         foreach (object[] w in (object[])spec["walls"]) { var a = At(w); var b = At(w, 2); f.Walls.Add(new BallPhysics.Wall(a.x, a.y, b.x, b.y, Convert.ToDouble(w[4]))); }

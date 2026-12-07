@@ -9,7 +9,16 @@
 - `gemini-pack/`：每張圖的提示詞（`.txt`）、角色立繪（`style-*.png`，畫風參考）、構圖草稿（`layout-*.png`）。
 - 構圖草稿是程式現在用的佔位圖。籃框、球門的牆、鞦韆的轉軸、溜滑梯的路線都照它的比例寫在 `app/web/gear/gear.json`，新圖照這個構圖畫，接進去才不用重調。
 - 提示詞和構圖草稿是 `tools/equipment-prompts.py` 產生的；改了 gear.json 的器材形狀就重跑一次。
-- 畫好的圖放進 `output/`，我會去背、切好、對齊轉軸，接進程式裡。
+- 畫好的圖放進 `output/`（檔名照編號，例如 `08-soccer-goal.jpg`），然後跑 `python tools/gear-art.py`：去洋紅背景、裁切、縮成遊戲用的大小，寫到 `app/web/gear/`。形狀和原本不一樣的話，要再對一次 gear.json 的點和牆。
+- `placeholder/`：原本的佔位圖（`tools/gear-placeholders.py` 畫的），只留著當構圖草稿。
+
+## 現在用的版本（2026-12-08）
+
+10 張都是 Gemini 照「天體公主」風格生的（`output/00-theme-sample.jpg` 是風格範本）。和草稿不一樣的地方：
+
+- 溜滑梯多了屋頂，比較高（遊戲裡 420 高）。
+- 鞦韆座位是小沙發。
+- 足球門是直立的，比草稿高、窄；遊戲裡縮小成 140 高。
 
 ## 每張圖的用途
 
