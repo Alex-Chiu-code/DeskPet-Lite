@@ -474,9 +474,9 @@ namespace CrossPet
         {
             var ball = Balls.For(g);
             if (ball == null || !ball.Free || jobs.Values.Any(j => j.Ball == ball)) return false;
-            if (Math.Abs(ball.S.Y + ball.S.R - m.Bottom) > 14 * dpi) return false;
+            if (Math.Abs(ball.Y + ball.R - m.Bottom) > 14 * dpi) return false;
             var mine = Forms.Screen.FromPoint(new System.Drawing.Point((int)((m.Left + m.Right) / 2), (int)m.Bottom - 2));
-            return Forms.Screen.FromPoint(new System.Drawing.Point((int)ball.S.X, (int)ball.S.Y)).DeviceName == mine.DeviceName;
+            return Forms.Screen.FromPoint(new System.Drawing.Point((int)ball.X, (int)ball.Y)).DeviceName == mine.DeviceName;
         }
 
         /// <summary>這一次她丟／踢出去的有沒有進</summary>
@@ -542,7 +542,7 @@ namespace CrossPet
             var spotX = rim.x - (150 + rnd.NextDouble() * 200) * k;
             spotX = Math.Max(work.Left + o.Half * 2 + 10, spotX);
             var segs = new List<Seg>();
-            var bx = ball.S.X;
+            var bx = ball.X;
             var toBall = bx >= feet.x ? 1 : -1;
             segs.Add(Walk(feet, bx, speed, toBall));
             var at = (bx, floorY);
@@ -586,13 +586,13 @@ namespace CrossPet
             if (mouthP == null || g.ScoreLine() == null) return null;
             var mouth = g.At(mouthP);
             var floorY = feet.y;
-            var r = ball.S.R;
-            var ballY = ball.S.Y;
+            var r = ball.R;
+            var ballY = ball.Y;
             var off = o.Half + r;   // 腳到球心
             var spotX = mouth.x - (130 + rnd.NextDouble() * 230) * k;   // 從這裡踢（球的位置）
             spotX = Math.Max(work.Left + off * 2 + 10, spotX);
             var segs = new List<Seg>();
-            var bx = ball.S.X;
+            var bx = ball.X;
             var dir = spotX >= bx ? 1 : -1;   // 盤球往哪邊
             var behind = bx - dir * off;
             segs.Add(Walk(feet, behind, speed, behind >= feet.x ? 1 : -1));
@@ -612,8 +612,8 @@ namespace CrossPet
                 // 踢出去：瞄門裡面一點，高度隨機（太高會撞到橫桿、網子頂，就沒進）
                 j.Launched = true;
                 var (tx, ty) = BallPhysics.GoalTarget(mouth.x, g.PW, g.YT, g.PH, floorY, r, rnd.NextDouble());
-                var T = BallPhysics.GoalFlight(tx - ball.S.X, k);
-                var (vx, vy) = BallPhysics.Aim(ball.S.X, ball.S.Y, tx, ty, T, dpi);
+                var T = BallPhysics.GoalFlight(tx - ball.X, k);
+                var (vx, vy) = BallPhysics.Aim(ball.X, ball.Y, tx, ty, T, dpi);
                 ball.Launch(vx, vy, b);
             };
             segs.Add(kick);

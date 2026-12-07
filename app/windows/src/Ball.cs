@@ -23,6 +23,10 @@ namespace CrossPet
         readonly Image source;
         Bitmap scaled, frame; int scaledD;
         public BallPhysics.State S;
+        // 外面讀位置用這幾個（S 是 struct：從視窗類別外面直接碰它的欄位，編譯器會警告）
+        public double X => S.X;
+        public double Y => S.Y;
+        public double R { get => S.R; set => S.R = value; }
         public bool Moving { get; private set; }
         public bool Dragging { get; private set; }
         public ITossBody HeldBy { get; private set; }   // 桌寵拿著、腳下盤著
@@ -175,13 +179,13 @@ namespace CrossPet
                 try { img = Image.FromFile(Path.Combine(Gears.Dir, g.Spec.BallImage)); } catch (Exception e) { Store.Log("球的圖讀不到: " + e.Message); return; }
                 b = new BallWindow(g, img);
                 balls[g] = b;
-                b.S.R = r;
+                b.R = r;
                 b.Show();
                 Spawn(b, s);
                 return;
             }
             if (!b.Visible) { b.Show(); }
-            if (Math.Abs(b.S.R - r) > 0.5) { b.S.R = r; Spawn(b, s); } else b.Render();
+            if (Math.Abs(b.R - r) > 0.5) { b.R = r; Spawn(b, s); } else b.Render();
         }
 
         /// <summary>放回器材旁邊的地上</summary>
@@ -191,8 +195,8 @@ namespace CrossPet
             var p = g.Spec.P("ball") ?? new[] { -0.3, 1.0 };
             var x = g.At(p).x;
             var work = s.WorkingArea;
-            x = Math.Max(work.Left + b.S.R + 2, Math.Min(work.Right - b.S.R - 2, x));
-            b.Rest(x, GearWindow.FloorY(s) - b.S.R);
+            x = Math.Max(work.Left + b.R + 2, Math.Min(work.Right - b.R - 2, x));
+            b.Rest(x, GearWindow.FloorY(s) - b.R);
         }
 
         public static void Remove(GearWindow g)
@@ -205,7 +209,7 @@ namespace CrossPet
 
         public static void HideAll()
         {
-            foreach (var b in balls.Values) { Play.CancelBall(b); b.Rest(b.S.X, b.S.Y); b.Hide(); }
+            foreach (var b in balls.Values) { Play.CancelBall(b); b.Rest(b.X, b.Y); b.Hide(); }
             timer?.Stop();
         }
 
@@ -238,7 +242,7 @@ namespace CrossPet
         /// <summary>球所在那塊螢幕的場地：地面、左右邊、那塊螢幕上擺著的器材的牆和得分線</summary>
         static (BallPhysics.Field, IList<GearWindow>) FieldAt(BallWindow b)
         {
-            var s = Forms.Screen.FromPoint(new Point((int)b.S.X, (int)Math.Min(b.S.Y, int.MaxValue / 2)));
+            var s = Forms.Screen.FromPoint(new Point((int)b.X, (int)Math.Min(b.Y, int.MaxValue / 2)));
             var work = s.WorkingArea;
             var f = new BallPhysics.Field
             {
