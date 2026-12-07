@@ -98,7 +98,8 @@ namespace CrossPet
 
         // ---------------- 站在上面 ----------------
 
-        static readonly Dictionary<ITossBody, (IntPtr hwnd, Native.RECT frame)> rides = new Dictionary<ITossBody, (IntPtr, Native.RECT)>();
+        // 站在哪個視窗上、那個視窗上次的位置、她的視窗頂比那個視窗頂高多少（看得見的人物範圍每秒重量一次會差幾個像素，所以比視窗位置不比腳底）
+        static readonly Dictionary<ITossBody, (IntPtr hwnd, Native.RECT frame, double offY)> rides = new Dictionary<ITossBody, (IntPtr, Native.RECT, double)>();
         static readonly HashSet<ITossBody> unsaved = new HashSet<ITossBody>();   // 跟著視窗動過、還沒存位置的（視窗停了才存，不是每一格都寫設定檔）
         static DispatcherTimer timer;
 
@@ -115,7 +116,7 @@ namespace CrossPet
             if (i < 0) { rides.Remove(b); return false; }
             var h = plates[i].Hwnd;
             if (!Native.Frame(h, out var f)) { rides.Remove(b); return false; }
-            rides[b] = (h, f);
+            rides[b] = (h, f, m.Y - f.Top);
             if (timer == null)
             {
                 timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(20) };
@@ -129,21 +130,21 @@ namespace CrossPet
         {
             foreach (var b in rides.Keys.ToList())
             {
-                var (h, old) = rides[b];
+                var (h, old, offY) = rides[b];
                 if (!Modes.Gravity || !b.TossReady || Toss.IsMoving(b)) { rides.Remove(b); continue; }
                 // 視窗關掉、縮小、最大化、藏起來：掉下來
                 if (!Native.IsWindow(h) || !Native.IsWindowVisible(h) || Native.Minimized(h) || Native.Maximized(h) || Native.Cloaked(h)
                     || !Native.Frame(h, out var f)) { Drop(b); continue; }
                 if (!Toss.TryRead(b, out var m)) { rides.Remove(b); continue; }
                 // 她被別的東西挪走了（拖、回到右下角）：不算站在上面了，有重力的話 Settle 會讓她掉
-                if (Math.Abs(m.Bottom - old.Top) > 3) { rides.Remove(b); continue; }
+                if (Math.Abs(m.Y - old.Top - offY) > 3) { rides.Remove(b); continue; }
                 int dx = f.Left - old.Left, dy = f.Top - old.Top;
                 if (dx != 0 || dy != 0)
                 {
                     m.X += dx; m.Y += dy;
                     Native.MoveTo(b.TossHandle, (int)Math.Round(m.X), (int)Math.Round(m.Y));
                 }
-                rides[b] = (h, f);
+                rides[b] = (h, f, offY);
                 // 走出頂邊（中線離開視窗）：掉下來
                 var cx = (m.Left + m.Right) / 2;
                 if (cx < f.Left || cx > f.Right) { Drop(b); continue; }
