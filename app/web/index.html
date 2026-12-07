@@ -2216,7 +2216,10 @@ const friendWorking = {}         // 在場的角色上次看是不是在幹活
 const finishedAt = {}            // 角色 → 最近一次幹完一輪的時間
 let sentFriendship = null        // 上次發出去的 rows（JSON）
 const friendshipOn = () => companionsRunning()
-const presentCharacters = () => [...new Set([mainCharacter(), ...(companionsState?.pets || []).map(p => p.character)].filter(Boolean))]
+// 主桌寵回家了（mainAway，外殼調 setMainAway）不算在場：小本子、好感度、聊天都只看桌面上的（使用者定的）
+let mainAway = false
+function setMainAway(v) { mainAway = !!v }
+const presentCharacters = () => [...new Set([mainAway ? null : mainCharacter(), ...(companionsState?.pets || []).map(p => p.character)].filter(Boolean))]
 function pairsOf(list) {
   const out = []
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (Friendship.pairKey(list[i], list[j])) out.push([list[i], list[j]])
@@ -2520,7 +2523,7 @@ function friendEvent(actor, kind, exclude = []) {
 }
 // 她睡著了：主桌寵自己直接算；額外那隻告訴外殼，外殼轉給主桌寵頁面 friendEvent(她, 'sleep')
 function noteSlept() {
-  if (role === 'main') friendEvent(mainCharacter(), 'sleep')
+  if (role === 'main' && !mainAway) friendEvent(mainCharacter(), 'sleep')   // 在家睡著不算（不在場）
   else toShell({ slept: true })
 }
 // 「看數字說話」要的數：兩隻今天的輪數、摸頭次數，這一對一起在桌面上的分鐘和認識的天數（小本子記錄裡的）

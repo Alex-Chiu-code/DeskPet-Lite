@@ -35,6 +35,7 @@ namespace CrossPet
                 Js("comeBack()");
             }
             UpdatePageHidden();
+            Js($"setMainAway({(away ? "true" : "false")})");   // 在家不算在場（小本子、好感度）
         }
 
         /// <summary>右鍵「讓她先回去」（主桌寵／托盤）：先在頁面上道別，道別完頁面發 mainAway 再藏</summary>
