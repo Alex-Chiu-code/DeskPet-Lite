@@ -21,6 +21,17 @@ namespace CrossPet
 
         /// <summary>記一下現在在做什麼（卡住時一起寫進記錄）</summary>
         public static void Mark(string what) { note = what; noteAt = clock.ElapsedMilliseconds; }
+        /// <summary>最近 3 秒內在做什麼（沒有回「不知道」）</summary>
+        public static string Recent
+        {
+            get { var age = clock.ElapsedMilliseconds - noteAt; return age < 3000 ? $"{note}（{age / 1000.0:0.0} 秒前）" : "不知道"; }
+        }
+        /// <summary>器材動畫兩格之間隔太久（Play.Tick 量的；計時器排在普通工作後面，被塞住時這裡才量得到）</summary>
+        public static void Gap(string what, double ms)
+        {
+            if (ms < Threshold) return;
+            Store.Log($"{what}停了 {ms:0} 毫秒，最近在做：{Recent}");
+        }
         /// <summary>頁面自己卡了（網頁的 longtask，index.html 的 watchLongTasks）</summary>
         public static void Page(string who, Dictionary<string, object> m)
         {

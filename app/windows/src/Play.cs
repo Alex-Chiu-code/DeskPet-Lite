@@ -132,9 +132,12 @@ namespace CrossPet
             return job;
         }
 
+        static double lastTick;
         static void Tick()
         {
             var now = Toss.Now;
+            if (lastTick > 0 && jobs.Count > 0) Hitch.Gap("器材動畫", (now - lastTick) * 1000);   // 卡頓記錄（Hitch.cs）
+            lastTick = now;
             foreach (var b in jobs.Keys.ToList())
             {
                 if (!jobs.TryGetValue(b, out var j)) continue;   // 這一輪裡被別隻帶著停掉了（蹺蹺板）
@@ -155,7 +158,7 @@ namespace CrossPet
                 Feet(b, x, y);
                 if (t >= 1 && j.I == j.Segs.Count - 1) Done(b, j);
             }
-            if (jobs.Count == 0) timer.Stop();
+            if (jobs.Count == 0) { timer.Stop(); lastTick = 0; }
         }
 
         static void Cue(ITossBody b, Seg s)
