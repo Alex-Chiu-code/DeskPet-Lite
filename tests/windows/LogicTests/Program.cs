@@ -650,18 +650,19 @@ static class Program
         Check("Token：摸頭 2 秒產出、3 秒冷卻", a == 2 && b == 0 && c == 2);
         Check("Token：不認得的獎勵不給", Economy.Reward(s, "hug", 200, cool) == 0);
 
-        // 圖鑑加成：每張卡的份量 = 張數 / 稀有度機率；收齊兩倍
+        // 圖鑑加成：每張卡的份量 = 1 / 稀有度機率；收齊兩倍
         Economy.Card K(string id, Economy.Rarity r) => new Economy.Card { Id = id, Rarity = r };
         var deck = new List<Economy.Card>();
         for (int i = 0; i < 17; i++) deck.Add(K("n" + i, Economy.Rarity.N));
         for (int i = 0; i < 2; i++) deck.Add(K("sr" + i, Economy.Rarity.SR));
         deck.Add(K("ssr0", Economy.Rarity.SSR));
-        // N 每張 17/0.85=20、SR 每張 2/0.1=20、SSR 1/0.05=20：剛好一樣重
+        // N 每張 1/0.85、SR 10、SSR 20：總共 17/0.85 + 20 + 20 = 60
         Check("圖鑑加成：沒卡 0、收齊 1", Economy.CollectionOf(deck, new HashSet<string>()) == 0 && Math.Abs(Economy.CollectionOf(deck, new HashSet<string>(deck.Select(x => x.Id))) - 1) < 1e-9);
-        Check("圖鑑加成：照抽到的難度加權", Math.Abs(Economy.CollectionOf(deck, new HashSet<string> { "ssr0" }) - 0.05) < 1e-9);
-        deck.Add(K("ssr1", Economy.Rarity.SSR));   // 2 張 SSR：每張 40，比一張 N（20）重一倍
+        Check("圖鑑加成：一張 SSR 佔 1/3", Math.Abs(Economy.CollectionOf(deck, new HashSet<string> { "ssr0" }) - 20.0 / 60) < 1e-9);
+        deck.Add(K("ssr1", Economy.Rarity.SSR));   // 張數多少不影響每張的份量
         var ssr = Economy.CollectionOf(deck, new HashSet<string> { "ssr1" }); var n0 = Economy.CollectionOf(deck, new HashSet<string> { "n0" });
-        Check("圖鑑加成：一張 SSR 比一張 N 值得多", ssr > n0 && Math.Abs(ssr / n0 - 2) < 1e-9);
+        var sr = Economy.CollectionOf(deck, new HashSet<string> { "sr0" });
+        Check("圖鑑加成：SSR : SR : N = 17 : 8.5 : 1", Math.Abs(ssr / n0 - 17) < 1e-9 && Math.Abs(sr / n0 - 8.5) < 1e-9);
         var full = new Economy.State { Collection = 1 }; var half = new Economy.State { Collection = 0.5 };
         Check("圖鑑加成：收齊掛機兩倍、一半 1.5 倍", Math.Abs(Economy.Accrue(full, 1, null) - 2) < 1e-9 && Math.Abs(Economy.Accrue(half, 1, null) - 1.5) < 1e-9);
         Check("圖鑑加成：互動獎勵也吃", Economy.Reward(full, "play", 0, new Dictionary<string, double>()) == 10);

@@ -249,7 +249,7 @@ function setState(s) {
   if (!pulling) { $('pull1').disabled = $('pull10').disabled = !(s.free > 0) && s.tokens < s.pullCost }
   $('bookCount').textContent = `${s.owned}/${s.total}`
   const pct = Math.floor((s.collection || 0) * 100)
-  $('bookBonus').textContent = `收集度 ${pct}% → Token 獲取 +${pct}%（越稀有的卡佔越多，收齊 ×2）`
+  $('bookBonus').textContent = `收集度 ${pct}% → Token 獲取 +${pct}%（SSR 一張抵 17 張 N，收齊 ×2）`
   renderAch(s)
 }
 // 成就與統計（外殼 Economy.Achievements）：達成時外殼已經發好獎勵，這裡只顯示

@@ -245,18 +245,17 @@ namespace CrossPet
         }
 
         /// <summary>
-        /// 圖鑑收集度（0~1）：每張卡的份量 = 抽到它有多難（1 / 單張機率 = 這個稀有度的張數 / 這個稀有度的機率），
-        /// 所以一張 SSR 比一張 N 重得多；全部收齊 = 1（產出兩倍）
+        /// 圖鑑收集度（0~1）：每張卡的份量只看稀有度 = 1 / 稀有度機率（N : SR : SSR = 1 : 8.5 : 17），
+        /// 越稀有一定越值錢；全部收齊 = 1（產出兩倍）
         /// </summary>
         public static double CollectionOf(IList<Card> all, ICollection<string> owned)
         {
             if (all == null || all.Count == 0) return 0;
             double have = 0, total = 0;
-            foreach (var g in all.GroupBy(c => c.Rarity))
+            foreach (var c in all)
             {
-                var p = RarityOdds.First(x => x.r == g.Key).p;
-                var w = g.Count() / p;
-                foreach (var c in g) { total += w; if (owned.Contains(c.Id)) have += w; }
+                var w = 1 / RarityOdds.First(x => x.r == c.Rarity).p;
+                total += w; if (owned.Contains(c.Id)) have += w;
             }
             return total > 0 ? Math.Min(1, have / total) : 0;
         }
