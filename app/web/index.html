@@ -3287,6 +3287,8 @@ function setStack(r) {
     if (Math.random() < .6) { show('happy', true); if (Math.random() < .5) sayBrief(pick(linesOf('stackFree') || STACK_LINES.free)) }
   }
 }
+// 下面那隻被甩太大力：從頭上飛出去（外殼 Platforms.Topple）
+function toppled() { if (director || !charId) return; show('surprised', true); sayBrief(pick(linesOf('stackTopple') || ['哇啊——！', '掉下去了！', '太用力了啦！', '救命——'])) }
 function stackHopOff() {
   if (stackRole !== 'top') return
   if (wandering || aiActivity() || egg || tucked) { stackTimer = setTimeout(stackHopOff, 3000); return }

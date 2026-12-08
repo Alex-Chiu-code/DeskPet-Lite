@@ -141,6 +141,27 @@ namespace CrossPet
         /// <summary>她站在別隻頭上</summary>
         public static bool OnPet(ITossBody b) => rides.TryGetValue(b, out var r) && BodyOf(r.hwnd) != null;
         static readonly Dictionary<ITossBody, string> roles = new Dictionary<ITossBody, string>();
+        static readonly Dictionary<ITossBody, double> rideAt = new Dictionary<ITossBody, double>();   // 上一格的時間（算下面那隻移動多快）
+        const double ToppleSpeed = 1500;   // 下面那隻移動超過這麼快（DIP/秒）上面的就散掉；慢慢拖、走路、普通的跳都不會
+        static readonly Random rnd = new Random();
+        /// <summary>下面那隻這一格動了 (dx, dy)：太快就讓 b 照那個速度的一部分飛出去。回傳 true = 散掉了</summary>
+        static bool Topple(ITossBody b, ITossBody carrier, int dx, int dy)
+        {
+            var now = Toss.Now;
+            var had = rideAt.TryGetValue(b, out var t0);
+            rideAt[b] = now;
+            var dt = now - t0;
+            if (!had || dt <= 0.005 || dt > 0.2 || (dx == 0 && dy == 0)) return false;
+            var dpi = carrier.TossDpi;
+            double vx = dx / dt, vy = dy / dt;
+            if (Math.Sqrt(vx * vx + vy * vy) < ToppleSpeed * dpi) return false;
+            rides.Remove(b); rideAt.Remove(b); unsaved.Remove(b);
+            var fx = Math.Max(-1400 * dpi, Math.Min(1400 * dpi, vx * 0.7 + (rnd.NextDouble() * 2 - 1) * 200 * dpi));
+            var fy = Math.Min(-300 * dpi, vy * 0.5 - (240 + rnd.NextDouble() * 300) * dpi);
+            if (Toss.Nudge(b, fx, fy)) b.TossJs("toppled()");
+            else Toss.Settle(b);
+            return true;
+        }
         /// <summary>重新算每一隻在疊高高裡的位置，變了的告訴網頁：top 最上面／mid 中間被踩著／bottom 最底下被踩著／null 沒在疊</summary>
         static void SyncStacks()
         {
@@ -180,7 +201,7 @@ namespace CrossPet
             if (i < 0 || (!Modes.Gravity && !Balconies.Is(plates[i].Hwnd))) { rides.Remove(b); return false; }
             var h = plates[i].Hwnd;
             if (!Native.Frame(h, out var f)) { rides.Remove(b); return false; }
-            rides[b] = (h, f, m.Y - f.Top);
+            rides[b] = (h, f, m.Y - f.Top); rideAt.Remove(b);
             if (BodyOf(h) != null) { Native.PlaceBelow(h, b.TossHandle); SyncStacks(); }   // 疊上去了：站在上面的畫在前面（腳踩在頭前面）
             if (timer == null)
             {
@@ -207,6 +228,8 @@ namespace CrossPet
                 // 她被別的東西挪走了（拖、回到右下角）：不算站在上面了，有重力的話 Settle 會讓她掉
                 if (Math.Abs(m.Y - old.Top - offY) > 3) { rides.Remove(b); continue; }
                 int dx = f.Left - old.Left, dy = f.Top - old.Top;
+                // 疊高高：下面那隻被甩、被丟、被滾輪打飛得太快（使用者 2026-12-09：甩太大力會散掉）→ 從頭上飛出去
+                if (carrier != null && Topple(b, carrier, dx, dy)) continue;
                 if (dx != 0 || dy != 0)
                 {
                     // 跟著動會跑出螢幕（視窗拖到頂、拖出邊）：不跟了，她留在原地，之後照重力掉下來（使用者 2026-12-08）
