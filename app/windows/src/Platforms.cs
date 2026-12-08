@@ -25,7 +25,7 @@ namespace CrossPet
         static List<TossPhysics.Ledge> ledges = new List<TossPhysics.Ledge>();
         static double scannedAt = -1;
 
-        /// <summary>現在能站的頂邊（實體像素）。不是活潑＋重力時是空的</summary>
+        /// <summary>現在能站的頂邊（實體像素）：有重力時是視窗頂邊＋陽台；沒重力時只有陽台</summary>
         public static IList<TossPhysics.Ledge> Ledges { get { Scan(); return ledges; } }
 
         /// <summary>重新找一次能站的視窗（0.25 秒內找過就用上次的；force 不管）</summary>
@@ -39,6 +39,7 @@ namespace CrossPet
             {
                 try { found = Find(Native.FullscreenBounds()); } catch (Exception e) { Store.Log("找視窗失敗: " + e.Message); }
             }
+            foreach (var (h, l) in Balconies.Plates()) found.Add(new Plate { Hwnd = h, Ledge = l });   // 陽台（Balcony.cs）：自己的視窗，但能站
             plates = found;
             ledges = found.Select(p => p.Ledge).ToList();
         }
@@ -104,16 +105,37 @@ namespace CrossPet
         static DispatcherTimer timer;
 
         public static bool IsRiding(ITossBody b) => rides.ContainsKey(b);
+        /// <summary>站在陽台上（不亂走、不去玩）</summary>
+        public static bool OnBalcony(ITossBody b) => rides.TryGetValue(b, out var r) && Balconies.Is(r.hwnd);
+        /// <summary>站在哪個視窗上（沒有 = Zero）</summary>
+        public static IntPtr RidingOn(ITossBody b) => rides.TryGetValue(b, out var r) ? r.hwnd : IntPtr.Zero;
+        /// <summary>自己跳上去用的頂邊：不含陽台（陽台要你放她上去，她自己上去就下不來了）</summary>
+        public static IList<TossPhysics.Ledge> ClimbLedges { get { Scan(); return plates.Where(p => !Balconies.Is(p.Hwnd)).Select(p => p.Ledge).ToList(); } }
         /// <summary>被抓起來、被丟、被推、跳起來：先下來（落地時物理會再判一次站在哪）</summary>
         public static void Leave(ITossBody b) => rides.Remove(b);
 
         /// <summary>停下來了：腳下是哪個視窗的頂邊就站上去，之後跟著它動。回傳 true = 站在視窗上</summary>
         public static bool TryRide(ITossBody b)
         {
-            if (!Modes.Gravity || !Toss.TryRead(b, out var m)) { rides.Remove(b); return false; }
+            if (!Toss.TryRead(b, out var m)) { rides.Remove(b); return false; }
             Scan(true);
             var i = TossPhysics.OnLedge(m, ledges);
-            if (i < 0) { rides.Remove(b); return false; }
+            if (i < 0 && !Modes.Gravity)
+            {
+                // 沒重力：放在陽台附近（腳在站的線上下一點、身體中線在陽台上）就站上去
+                var cx = (m.Left + m.Right) / 2;
+                var dpi = b.TossDpi;
+                for (int j = 0; j < plates.Count && i < 0; j++)
+                {
+                    var l = plates[j].Ledge;
+                    if (cx >= l.L && cx <= l.R && m.Bottom > l.Y - 40 * dpi && m.Bottom < l.Y + 30 * dpi)
+                    {
+                        Native.MoveTo(b.TossHandle, (int)Math.Round(m.X), (int)Math.Round(m.Y + l.Y - m.Bottom));
+                        if (Toss.TryRead(b, out m)) i = j;
+                    }
+                }
+            }
+            if (i < 0 || (!Modes.Gravity && !Balconies.Is(plates[i].Hwnd))) { rides.Remove(b); return false; }
             var h = plates[i].Hwnd;
             if (!Native.Frame(h, out var f)) { rides.Remove(b); return false; }
             rides[b] = (h, f, m.Y - f.Top);
@@ -131,7 +153,7 @@ namespace CrossPet
             foreach (var b in rides.Keys.ToList())
             {
                 var (h, old, offY) = rides[b];
-                if (!Modes.Gravity || !b.TossReady || Toss.IsMoving(b)) { rides.Remove(b); continue; }
+                if ((!Modes.Gravity && !Balconies.Is(h)) || !b.TossReady || Toss.IsMoving(b)) { rides.Remove(b); continue; }
                 // 視窗關掉、縮小、最大化、藏起來：掉下來
                 if (!Native.IsWindow(h) || !Native.IsWindowVisible(h) || Native.Minimized(h) || Native.Maximized(h) || Native.Cloaked(h)
                     || !Native.Frame(h, out var f)) { Drop(b); continue; }

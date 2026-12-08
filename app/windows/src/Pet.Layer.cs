@@ -73,6 +73,7 @@ namespace CrossPet
             ApplyMainLayer();
             SyncCompanionWindows();
             Gears.Restack();   // 遊樂器材跟著桌寵的層級、站在她們後面
+            Balconies.Restack();   // 陽台也在她們後面
         }
 
         void ApplyMainLayer()

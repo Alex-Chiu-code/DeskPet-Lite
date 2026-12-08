@@ -146,7 +146,12 @@ namespace CrossPet
             var dpi = b.TossDpi;
             var speed = Math.Sqrt(vx * vx + vy * vy);
             // 有重力：沒丟（太慢或關了丟出去）就是放手掉下來；本來就站在地上才照原本放手處理。放在器材上方：玩起來（Play.DropOn）
-            if (!Enabled || speed / dpi < TossPhysics.MinThrow) return Play.DropOn(b) || Settle(b);
+            if (!Enabled || speed / dpi < TossPhysics.MinThrow)
+            {
+                if (Play.DropOn(b)) return true;
+                if (!Gravity) { Platforms.TryRide(b); return false; }   // 沒重力：放在陽台上就站上去（Balcony.cs）
+                return Settle(b);
+            }
             if (!Read(b, out var m)) return false;
             m.Vx = vx; m.Vy = vy;
             RefreshScreens();
@@ -279,7 +284,7 @@ namespace CrossPet
                 if (!moving.Remove(b)) continue;
                 overlapping.RemoveWhere(p => p.Item1 == b || p.Item2 == b);
                 b.TossJs("tossEnd()");
-                if (Gravity) Platforms.TryRide(b);   // 落在視窗頂上：之後跟著它動
+                Platforms.TryRide(b);   // 落在視窗頂上、陽台上：之後跟著它動（沒重力時只看陽台）
                 b.TossStopped();
                 if (side != null) b.TossDock(side);
             }

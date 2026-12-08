@@ -54,7 +54,7 @@ namespace CrossPet
                 else Finish(b, "stop");
                 return;
             }
-            if (!Modes.IsLively || !b.TossReady || held.Contains(b) || Games.Busy(b) || Toss.IsMoving(b) || walks.ContainsKey(b) || Play.IsPlaying(b) || !Toss.TryRead(b, out var me)) { b.TossJs("wanderDone('busy')"); return; }
+            if (!Modes.IsLively || !b.TossReady || held.Contains(b) || Platforms.OnBalcony(b) || Games.Busy(b) || Toss.IsMoving(b) || walks.ContainsKey(b) || Play.IsPlaying(b) || !Toss.TryRead(b, out var me)) { b.TossJs("wanderDone('busy')"); return; }
             if (kind == "play") { if (!Play.Start(b, m.ContainsKey("ball"))) b.TossJs("wanderDone('none')"); return; }   // 玩器材（Play.cs）；ball：被散球叫去的，先踢球
             var dpi = b.TossDpi;
             var speed = SpeedOf(m.TryGetValue("speed", out var sp) ? sp as string : null) * dpi;
@@ -70,7 +70,7 @@ namespace CrossPet
             {
                 // 自己跳上附近的視窗（設計第 6 項）：找不到夠得到的就算了
                 Platforms.Scan(true);
-                if (!Modes.Gravity || !TossPhysics.Climb(me, Platforms.Ledges, dpi, out var cvx, out var cvy) || !Toss.Nudge(b, cvx, cvy)) { b.TossJs("wanderDone('none')"); return; }
+                if (!Modes.Gravity || !TossPhysics.Climb(me, Platforms.ClimbLedges, dpi, out var cvx, out var cvy) || !Toss.Nudge(b, cvx, cvy)) { b.TossJs("wanderDone('none')"); return; }
                 b.TossJs($"wanderDone('jumped')");
                 return;
             }

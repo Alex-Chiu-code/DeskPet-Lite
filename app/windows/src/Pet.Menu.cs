@@ -127,7 +127,18 @@ namespace CrossPet
                 var gameWho = who != null ? (ITossBody)who : this;
                 foreach (var (gid, gname) in Games.List)
                     if (gid != "race" || Modes.IsLively) games.DropDownItems.Add(Item(gname, () => Games.Start(gameWho, gid)));
-                menu.Items.Add(Group("玩", gear, ball, ballAway, (gear != null || ball != null) ? new Forms.ToolStripSeparator() : null, games, study));
+                // 陽台（Balcony.cs）：不分模式
+                var balcony = new Forms.ToolStripMenuItem("陽台");
+                if (Balconies.Count < Balconies.Max) balcony.DropDownItems.Add(Item("擺一個陽台", Balconies.Add));
+                if (Balconies.Count > 0)
+                {
+                    var putWho = who != null ? (ITossBody)who : this;
+                    if (Platforms.OnBalcony(putWho)) balcony.DropDownItems.Add(Item("從陽台下來", () => { Platforms.Leave(putWho); Toss.Settle(putWho); }));
+                    else balcony.DropDownItems.Add(Item("站到陽台上", () => Balconies.PutOn(putWho)));
+                    balcony.DropDownItems.Add(new Forms.ToolStripSeparator());
+                    balcony.DropDownItems.Add(Item("全部收起", Balconies.RemoveAll));
+                }
+                menu.Items.Add(Group("玩", gear, ball, ballAway, (gear != null || ball != null) ? new Forms.ToolStripSeparator() : null, games, study, balcony));
             }
 
             // 換衣服：點的那隻的角色有別的衣服（皮膚）時列出來，原版排第一。衣服按角色記，同一個角色的幾隻一起換（Wear）

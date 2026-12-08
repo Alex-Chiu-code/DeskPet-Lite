@@ -544,6 +544,7 @@ namespace CrossPet
         public static void Sync()
         {
             if (pet == null) return;
+            Balconies.Sync(pet);   // 陽台（Balcony.cs）：不分模式，跟著主桌寵藏
             Load();
             var want = Modes.IsLively && !pet.Concealed;
             if (!want)

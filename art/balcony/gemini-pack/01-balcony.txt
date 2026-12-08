@@ -1,0 +1,27 @@
+# 01-balcony
+
+Save as: 01-balcony.png
+Image size: 1536x1024 (landscape)
+Attach (in this order): style-theme.png, style-claude-idle.png, style-gemini-idle.png, layout-balcony.png
+Note: 正面看、左右對稱。中間的欄杆柱要一模一樣、等距（程式會把中段切下來重複鋪，陽台才能拉寬拉窄）。
+
+---- copy everything below this line into the AI ----
+
+STYLE LOCK:
+- This is a prop for an existing desktop-pet app. The FIRST attached image (style-theme.png) shows the exact look wanted: an elegant "celestial princess" style. The other attached images (style-*-idle.png) are the chibi characters who will stand on this balcony, for line weight and scale.
+- Match style-theme.png closely: clean dark-brown lineart with a continuous closed outline, soft cel shading (base colour + one soft shadow tone + small highlights), refined and ornate but still cute, the same illustrator and the same level of polish. Not 3D, not a photo, not flat vector clip-art, not pixel art.
+- Background: REAL transparent background (PNG with alpha). If transparent output is not possible, use one flat solid #FF00FF magenta background instead, with no gradient and no anti-aliased halo, and do not use magenta anywhere in the object.
+- Nothing else in the image: no characters, no building wall, no door, no window, no sky, no plants or flower pots, no cast shadow, no glow, no text, no logo, no frame, no loose sparkles.
+- The object is complete (nothing cut off by the image edge), with a small empty margin on all sides.
+- SCALE: H = the standing height of one chibi character. The handrail is about 0.3 H above the floor of the balcony.
+- LAYOUT: the attached layout-balcony.png is a rough placeholder that the app is built on. Keep its layout, viewpoint and proportions (long and low, about 4 times wider than tall; balustrade on top, stone floor slab in the middle, small brackets underneath) and redraw it properly in the style above. Do not copy its flat colours or thin lines.
+
+DRAW THIS:
+A long, elegant CARVED STONE BALCONY seen straight from the FRONT at eye level, perfectly left-right symmetric, like a small free-floating castle balcony.
+- Material: polished ivory / cream marble-like stone with soft warm shading, fine gold trim lines and small gold finials. Accents of deep navy and soft lavender in small inlaid panels, with tiny gold crescent moons and little stars carved into the stone. A refined, graceful, princess-like look, not heavy or gothic.
+- Top: a straight, perfectly horizontal stone HANDRAIL running the whole width.
+- Under the handrail: a row of IDENTICAL vase-shaped stone balusters, evenly spaced, all exactly the same shape and size and spacing (this middle part must be repeatable: it will be cut and tiled to make the balcony longer or shorter).
+- Both ends: a square stone end-post, a bit taller than the handrail, with a small gold orb or star finial on top and a small navy inlaid panel with a gold crescent moon on its front. The two ends are mirror images of each other.
+- Floor: a thick stone SLAB under the balustrade. Seen slightly from above, so a thin strip of the slab's flat TOP surface is visible in front of the balusters (that strip is where the characters stand). The top surface edge must be one perfectly straight horizontal line across the whole width. The front face of the slab has a thin gold trim line and a simple carved moulding.
+- Underneath: a few small decorative stone brackets (corbels) hanging under the slab, evenly spaced, also identical.
+- Optional, small and attached to the stone only: a lavender satin ribbon tied around each end-post. Do not put ribbons or decorations on the middle balusters (they must stay identical).
