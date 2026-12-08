@@ -225,6 +225,9 @@ namespace CrossPet
             protected override void OnRenderItemText(Forms.ToolStripItemTextRenderEventArgs e)
             {
                 e.TextColor = e.Item.Enabled ? p.Ink : Color.FromArgb(150, p.Muted);
+                // 右邊的開關狀態（例如秘書模式「開著／關著」）：開著用主題色、關著淡一點
+                if (e.Item is Forms.ToolStripMenuItem mi && !string.IsNullOrEmpty(mi.ShortcutKeyDisplayString) && e.Text == mi.ShortcutKeyDisplayString)
+                    e.TextColor = e.Text == "開著" || e.Text == "开着" ? p.Accent : p.Muted;
                 base.OnRenderItemText(e);
             }
 

@@ -7,14 +7,16 @@
   音樂台（DeskPet-Lite，右鍵「工具 ▸ 音樂台…」）。外觀照 AIChanDesk「誰來播音樂」（MIT License，Copyright (c) 2026 jyunnnnnn）：
   播放器整套顏色從 DJ 的代表色算出來、黑膠唱片中間貼她的頭（播放時只有頭像那塊在轉）、唱臂播放時放上去、
   圓圓的按鈕、漸層時間條、立體的歌單卡片、小型／正常兩種大小、沒有 Windows 標題列。
-  外殼（Music.cs）交 setState({ dj, folder, songs, shuffle, repeat, volume, compact })；這裡發 { cmd: get / save / playing / song / openFolder / pickFolder / rescan / drag / min / close / height }。
+  外殼（Music.cs）交 setState({ dj, folder, songs, shuffle, repeat, volume, pinned })；這裡發 { cmd: get / save / playing / song / openFolder / pickFolder / rescan / drag / min / close / height }。
 -->
 <style>
 :root { --acc: #e8763a; }
 * { box-sizing: border-box; }
 html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; user-select: none; }
 body { font: 13px/1.4 -apple-system, "Microsoft JhengHei UI", "PingFang TC", "Segoe UI", sans-serif; color: var(--text); background: var(--bg);
-  border: 1px solid var(--sel-edge); display: flex; flex-direction: column; }
+  border: 1px solid var(--sel-edge); }
+/* 整個播放器畫在 400px 寬的 #app 裡，視窗拉大拉小時用 zoom 一起縮放 */
+#app { width: 400px; display: flex; flex-direction: column; }
 #top { position: relative; width: 400px; height: 464px; flex: none; background: linear-gradient(var(--bg-top), var(--bg) 260px); overflow: hidden; }
 #dots { position: absolute; inset: 0; pointer-events: none; }
 #head { position: absolute; left: 12px; top: 8px; display: flex; align-items: center; gap: 6px; color: var(--acc-d); font-weight: 700; font-size: 13px; opacity: .92; }
@@ -81,10 +83,15 @@ body { font: 13px/1.4 -apple-system, "Microsoft JhengHei UI", "PingFang TC", "Se
 #msg { position: absolute; left: 0; right: 0; top: 448px; text-align: center; font-size: 11px; color: var(--acc-d); opacity: 0; transition: opacity .3s; }
 #msg.show { opacity: 1; }
 /* 歌單（正常版才有） */
-#listHead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 2px 18px 4px; min-width: 0; }
+#listHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 34px; padding: 0 18px; min-width: 0; cursor: pointer; flex: none; }
+#listHead:hover b { text-decoration: underline; }
+#listHead .pin { font-size: 11px; color: var(--acc); margin-left: 6px; display: none; }
+body.pinned #listHead .pin { display: inline; }
 #listHead b { color: var(--acc); font-size: 13px; }
 #listHead small { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 #listHead b { white-space: nowrap; }
+#drawer { height: 0; overflow: hidden; display: flex; flex-direction: column; transition: height .18s ease-out; }
+body.open #drawer { height: 330px; }
 #list { flex: 1; min-width: 0; overflow-x: hidden; overflow-y: auto; padding: 4px 10px 8px; position: relative;
   -webkit-mask: linear-gradient(transparent, #000 14px, #000 calc(100% - 14px), transparent); scrollbar-width: none; }
 #list::-webkit-scrollbar { display: none; }
@@ -115,15 +122,14 @@ body { font: 13px/1.4 -apple-system, "Microsoft JhengHei UI", "PingFang TC", "Se
 #foot button { border: none; border-radius: 8px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; background: var(--tint); color: var(--text); }
 #foot button:hover { background: var(--tint2); }
 #foot button.main { background: var(--acc); color: #fff; }
-body.compact #listHead, body.compact #list, body.compact #foot { display: none; }
 </style>
 </head>
 <body>
+<div id="app">
 <div id="top">
   <svg id="dots"></svg>
   <div id="drag"></div>
   <div id="head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="2.5" y="14" width="5" height="7" rx="2" fill="currentColor"/><rect x="16.5" y="14" width="5" height="7" rx="2" fill="currentColor"/></svg><span id="djname">DJ</span></div>
-  <div class="winbtn" id="w-size" style="left:311px" title="小型／正常"></div>
   <div class="winbtn" id="w-min" style="left:339px" title="縮到工作列（音樂繼續播）"><svg viewBox="0 0 10 10"><path d="M2 5h6"/></svg></div>
   <div class="winbtn close" id="w-close" style="left:367px" title="關掉（音樂就停）"><svg viewBox="0 0 10 10"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5"/></svg></div>
   <div id="rec"><div class="shadow"></div><div class="disc"></div><div class="label" id="label"></div><div class="hole"></div><div class="gloss"></div></div>
@@ -141,15 +147,18 @@ body.compact #listHead, body.compact #list, body.compact #foot { display: none; 
   <div class="btn" id="b-repeat" title="單曲重複"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="6.5" width="18" height="11" rx="5.5" fill="none"/><path d="M12 4l3 2.5-3 2.5" fill="none" stroke-linejoin="round"/><text x="12" y="15.3" font-size="8" font-weight="800" text-anchor="middle" stroke="none" font-family="Segoe UI">1</text></svg></div>
   <div id="msg"></div>
 </div>
-<div id="listHead"><b>🎶 歌單</b><small>滾輪捲動・點兩下播放・拖右邊小點點換順序</small></div>
+<div id="listHead" title="滑鼠靠近就展開；點一下釘住不收"><span><b>🎶 歌單</b><span class="pin">📌 釘住了</span></span><small id="listHint">滑鼠靠近展開・點兩下播放・拖右邊小點點換順序</small></div>
+<div id="drawer">
 <div id="list"></div>
 <div id="foot"><span id="dir"></span><button class="main" id="f-open">📂 打開資料夾</button><button id="f-pick">換資料夾</button><button id="f-scan">重新整理</button></div>
+</div>
+</div>
 <audio id="audio" preload="auto"></audio>
 <script>
 const $ = id => document.getElementById(id)
 const post = m => window.chrome?.webview?.postMessage(m)
 const audio = $('audio')
-let S = { dj: null, songs: [], shuffle: false, repeat: false, volume: 70, compact: false, folder: '' }
+let S = { dj: null, songs: [], shuffle: false, repeat: false, volume: 70, folder: '' }
 let orig = []          // 你排的順序（rel）
 let order = []         // 現在歌單的順序（打開隨機時是打亂的）
 let cur = null         // 正在播的 rel
@@ -188,9 +197,8 @@ function setState(s) {
   theme(s.dj?.accent)
   $('djname').textContent = 'DJ ' + (s.dj?.name || '')
   if (djChanged) $('label').style.backgroundImage = s.dj?.avatar ? `url("${s.dj.avatar}")` : ''
-  document.body.classList.toggle('compact', !!s.compact)
-  sizeBtn()
   setVolume(s.volume ?? 70, false)
+  if (first && s.pinned) { document.body.classList.add('pinned'); setOpen(true) }
   const rels = s.songs.map(x => x.rel)
   orig = rels.slice()
   if (s.shuffle && order.length && rels.every(r => order.includes(r)) && order.length === rels.length) { /* 保留這一輪的打亂順序 */ }
@@ -206,7 +214,7 @@ function setState(s) {
 }
 function folderChanged() { stop(); cur = null; order = []; sel = null }
 const byRel = rel => S.songs.find(x => x.rel === rel)
-function save(extra) { post({ cmd: 'save', shuffle: S.shuffle, repeat: S.repeat, volume: Math.round(S.volume), compact: S.compact, order: orig, ...extra }) }
+function save(extra) { post({ cmd: 'save', shuffle: S.shuffle, repeat: S.repeat, volume: Math.round(S.volume), order: orig, ...extra }) }
 
 // ---- 播放 ----
 function play(rel) {
@@ -287,9 +295,6 @@ function playBtn() {
     ? '<svg viewBox="0 0 24 24" stroke="none"><rect x="6" y="4.5" width="4.2" height="15" rx="1.3"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.3"/></svg>'
     : '<svg viewBox="0 0 24 24" stroke="none"><path d="M7.5 4.5v15L19.5 12z"/></svg>'
 }
-function sizeBtn() {
-  $('w-size').innerHTML = S.compact ? '<svg viewBox="0 0 10 10"><path d="M2 3h6M2 5h6M2 7h6"/></svg>' : '<svg viewBox="0 0 10 10"><rect x="1.8" y="3" width="6.4" height="4" rx="1.2"/></svg>'
-}
 function speaker() {
   const v = muted ? 0 : S.volume
   $('spk').innerHTML = `<svg viewBox="0 0 18 16"><path d="M2 5.5h3l4-3.5v12l-4-3.5H2z" stroke="none"/>` +
@@ -368,7 +373,7 @@ function scrollToCur() {
 function startGrab(e, row) {
   e.preventDefault()
   const L = $('list'), rows = () => [...L.querySelectorAll('.row')]
-  row.classList.add('grab'); row.setPointerCapture(e.pointerId)
+  row.classList.add('grab'); row.setPointerCapture(e.pointerId); grabbing = true
   const move = ev => {
     const others = rows().filter(r => r !== row)
     const after = others.find(r => ev.clientY < r.getBoundingClientRect().top + r.offsetHeight / 2)
@@ -378,7 +383,7 @@ function startGrab(e, row) {
     else if (ev.clientY > lr.bottom - 30) L.scrollTop += 8
   }
   const up = () => {
-    row.classList.remove('grab')
+    row.classList.remove('grab'); grabbing = false
     row.removeEventListener('pointermove', move); row.removeEventListener('pointerup', up)
     order = rows().map(r => r.dataset.rel)
     if (!S.shuffle) { orig = order.slice(); save() }
@@ -388,7 +393,7 @@ function startGrab(e, row) {
 }
 
 // ---- 拖時間條、音量 ----
-let seeking = false
+let seeking = false, grabbing = false
 function dragTrack(el, onFrac, done) {
   el.onpointerdown = e => {
     el.setPointerCapture(e.pointerId)
@@ -412,13 +417,38 @@ $('b-shuffle').onclick = toggleShuffle
 $('b-repeat').onclick = toggleRepeat
 $('w-min').onclick = () => post({ cmd: 'min' })
 $('w-close').onclick = () => post({ cmd: 'close' })
-$('w-size').onclick = () => {
-  S.compact = !S.compact
-  document.body.classList.toggle('compact', S.compact)
-  sizeBtn(); save()
-  post(S.compact ? { cmd: 'height', h: 464, min: 464 } : { cmd: 'height', h: 790, min: 600 })
-  if (!S.compact) setTimeout(scrollToCur, 120)
+// ---- 大小：視窗拉寬拉窄，整個播放器一起縮放（高度跟著寬度算，外殼照 height 調）。
+// 平常只有播放器＋「歌單」那條；滑鼠靠近「歌單」就往下展開歌單和資料夾那排，滑鼠離開視窗就收回去（點一下「歌單」釘住不收）----
+const BASE_H = 464 + 34, DRAWER_H = 330
+let zoomNow = 1, openTimer = 0, closeTimer = 0
+function fit() {
+  zoomNow = Math.max(.6, window.innerWidth / 400)
+  $('app').style.zoom = zoomNow
+  const open = document.body.classList.contains('open')
+  post({ cmd: 'height', h: Math.round((BASE_H + (open ? DRAWER_H : 0)) * zoomNow + 2), min: Math.round(BASE_H * zoomNow + 2) })
 }
+function setOpen(on) {
+  if (document.body.classList.contains('open') === on) return
+  document.body.classList.toggle('open', on)
+  fit()
+  if (on) setTimeout(scrollToCur, 220)
+}
+let resizeTimer = 0
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(fit, 40) })
+$('listHead').addEventListener('mouseenter', () => { clearTimeout(closeTimer); openTimer = setTimeout(() => setOpen(true), 120) })
+$('listHead').addEventListener('mouseleave', () => clearTimeout(openTimer))
+$('listHead').addEventListener('click', () => {
+  const pinned = !document.body.classList.contains('pinned')
+  document.body.classList.toggle('pinned', pinned)
+  if (pinned) setOpen(true)
+  post({ cmd: 'save', pinned })
+})
+document.documentElement.addEventListener('mouseleave', () => {
+  clearTimeout(openTimer)
+  if (document.body.classList.contains('pinned') || grabbing) return
+  closeTimer = setTimeout(() => setOpen(false), 700)
+})
+document.documentElement.addEventListener('mouseenter', () => clearTimeout(closeTimer))
 $('drag').onpointerdown = e => { if (e.button === 0) post({ cmd: 'drag' }) }
 $('head').onpointerdown = e => { if (e.button === 0) post({ cmd: 'drag' }) }
 $('f-open').onclick = () => post({ cmd: 'openFolder' })
@@ -430,7 +460,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft' && e.ctrlKey) prev()
 })
 
-theme('#e8763a'); playBtn(); sizeBtn(); speaker()
+theme('#e8763a'); playBtn(); speaker(); fit()
 post({ cmd: 'get' })
 </script>
 </body>

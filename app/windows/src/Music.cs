@@ -10,9 +10,10 @@ namespace CrossPet
 {
     /// <summary>
     /// 音樂台（右鍵「工具 ▸ 音樂台…」，使用者 2026-12-09）：請一隻當 DJ，播你資料夾裡的音樂。
-    /// 外觀照 AIChanDesk（MIT，jyunnnnnn）的「誰來播音樂」：播放器是 DJ 的顏色、黑膠唱片中間是她的頭、唱臂、立體歌單卡片、小型／正常。
+    /// 外觀照 AIChanDesk（MIT，jyunnnnnn）的「誰來播音樂」：播放器是 DJ 的顏色、黑膠唱片中間是她的頭、唱臂、立體歌單卡片。
+    /// 平常只露播放器，滑鼠靠近「歌單」才往下展開歌單和資料夾（使用者 2026-12-09）；視窗可以拉大小。
     /// 分工：
-    ///   這裡：資料夾、掃歌、記設定（順序、隨機、單曲重複、音量、小型）、開資料夾、換資料夾；DJ 是誰。
+    ///   這裡：資料夾、掃歌、記設定（順序、隨機、單曲重複、音量、歌單釘住）、開資料夾、換資料夾；DJ 是誰。
     ///   music.html：真正播放（&lt;audio&gt;，檔案走 https://music.deskpet-lite/ 虛擬域名）、畫面、歌單操作。
     ///   Pet.Music.cs：播放／換歌時告訴桌寵（DJ 報歌名、大家跟著跳）。
     /// 關掉視窗就停；縮到工作列照樣播。不連網、不上傳任何東西。
@@ -48,9 +49,9 @@ namespace CrossPet
             if (window == null)
             {
                 try { if (Folder == DefaultFolder) Directory.CreateDirectory(DefaultFolder); } catch { }
-                var compact = Store.Flag("musicCompact");
-                window = new ToolWindow(env, "music", "music.html", "DeskPet-Lite 音樂台", 400, compact ? 464 : 790, compact ? 464 : 600, Handle,
-                    onReady: Push, onCore: core => MapFolder(core));
+                // 平常只有播放器＋「歌單」那條（500）；滑鼠靠近歌單往下展開，頁面自己用 height 調。寬度可以拉（整個播放器一起縮放）
+                window = new ToolWindow(env, "music", "music.html", "DeskPet-Lite 音樂台", 400, 500, 500, Handle,
+                    onReady: Push, onCore: core => MapFolder(core), minWidth: 300, maxWidth: 760);
                 window.Closed += () => { window = null; SetPlaying(false); };
                 window.Topmost = true;   // 不會被別的程式蓋住；桌寵之後 Raise 回到它上面
             }
@@ -75,7 +76,7 @@ namespace CrossPet
             {
                 case "get": case "rescan": Push(); return;
                 case "save":
-                    foreach (var k in new[] { "shuffle", "repeat", "volume", "compact" })
+                    foreach (var k in new[] { "shuffle", "repeat", "volume", "pinned" })
                         if (m.TryGetValue(k, out var v)) Store.Settings["music" + char.ToUpper(k[0]) + k.Substring(1)] = v;
                     if (m.TryGetValue("order", out var o) && o is object[] arr) Store.Settings["musicOrder"] = arr.OfType<string>().ToArray();
                     Store.SaveSettings();
@@ -119,7 +120,7 @@ namespace CrossPet
                 ["shuffle"] = Store.Flag("musicShuffle"),
                 ["repeat"] = Store.Flag("musicRepeat"),
                 ["volume"] = Store.Settings.TryGetValue("musicVolume", out var v) ? Convert.ToDouble(v) : 70,
-                ["compact"] = Store.Flag("musicCompact"),
+                ["pinned"] = Store.Flag("musicPinned"),
             };
             window.Run($"setState({Store.Json.Serialize(state)})");
         }

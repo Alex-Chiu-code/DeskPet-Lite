@@ -66,7 +66,13 @@ namespace CrossPet
             }));
             AddIf(Group("工具", MenuTools(who, Item)));
             // 秘書模式（設定 →「連線」頁的同一個開關）：開著才演她連著的 AI 的工作
-            if (who != null) menu.Items.Add(Item("秘書模式（演 AI 工作）", () => ToggleSecretary(target), IsSecretary(target)));
+            // 開關狀態寫在右邊（「開著／關著」）：最上層有圖示，打勾會蓋掉圖示、畫成一個藍方塊（使用者 2026-12-09 嫌難看）
+            if (who != null)
+            {
+                var sec = Item("秘書模式（演 AI 工作）", () => ToggleSecretary(target));
+                sec.ShortcutKeyDisplayString = IsSecretary(target) ? "開著" : "關著";
+                menu.Items.Add(sec);
+            }
             Sep();
 
             AddIf(Group("互動", new[] {
