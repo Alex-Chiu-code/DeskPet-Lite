@@ -15,3 +15,8 @@ art/任务/*/成品/
 art/任务/*/对比.html
 art/任务/*/缩略图/
 art/原图/
+
+# Claude ↔ Antigravity 的信箱（agent-bridge/README.md）：任務和回報不進 git
+agent-bridge/tasks/
+agent-bridge/results/
+agent-bridge/out/
