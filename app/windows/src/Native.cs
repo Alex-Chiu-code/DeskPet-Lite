@@ -49,6 +49,15 @@ namespace CrossPet
             SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
 
         /// <summary>重新放到最頂層（不搶焦點、不挪位置）。別的置頂窗口激活後會蓋過來，每次前臺切換都調一次</summary>
+        [DllImport("imm32.dll")] static extern IntPtr ImmGetDefaultIMEWnd(IntPtr hWnd);
+        /// <summary>這條執行緒的輸入法視窗掛在她名下（最後互動的那隻）時，先把它放到最上層。
+        /// 全屏前後她有時怎麼置頂都上不去，當時正壓在她上面的就是這個不置頂的輸入法視窗（2026-12-08）</summary>
+        public static void RaiseOwnedIme(IntPtr hwnd)
+        {
+            var ime = ImmGetDefaultIMEWnd(hwnd);
+            if (ime != IntPtr.Zero && GetWindow(ime, 4) == hwnd && !IsTopmost(ime))   // GW_OWNER
+                SetWindowPos(ime, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
         public static void BringToTop(IntPtr hwnd)
         {
             SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
