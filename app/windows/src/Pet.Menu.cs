@@ -118,7 +118,12 @@ namespace CrossPet
                     s.DropDownItems.Add(Item("50 分鐘", () => StartStudy(50)));
                     study = s;
                 }
-                menu.Items.Add(Group("玩", gear, ball, ballAway, (gear != null || ball != null) ? new Forms.ToolStripSeparator() : null, study));
+                // 小遊戲（Games.cs、games.js）：賽跑會移動大家的視窗，只在活潑模式
+                var games = new Forms.ToolStripMenuItem("小遊戲");
+                var gameWho = who != null ? (ITossBody)who : this;
+                foreach (var (gid, gname) in Games.List)
+                    if (gid != "race" || Modes.IsLively) games.DropDownItems.Add(Item(gname, () => Games.Start(gameWho, gid)));
+                menu.Items.Add(Group("玩", gear, ball, ballAway, (gear != null || ball != null) ? new Forms.ToolStripSeparator() : null, games, study));
             }
 
             // 換衣服：點的那隻的角色有別的衣服（皮膚）時列出來，原版排第一。衣服按角色記，同一個角色的幾隻一起換（Wear）

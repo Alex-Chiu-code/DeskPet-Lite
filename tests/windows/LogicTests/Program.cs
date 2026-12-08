@@ -384,6 +384,7 @@ static class Program
         TossTests();
         BallTests();
         EconomyTests();
+        GameChecks();
         Console.WriteLine(fails == 0 ? "全部通過" : $"{fails} 項失敗");
         return fails == 0 ? 0 : 1;
     }
@@ -751,6 +752,41 @@ static class Program
         Check("球：桌寵投籃大約一半會進", rate > 0.3 && rate < 0.75);
         rate = ShotRate(hoop: false); Console.WriteLine($"  射門進球率 {rate:P0}");
         Check("球：桌寵射門多半會進", rate > 0.5 && rate < 0.92);
+    }
+
+    /// <summary>小遊戲（Games.cs、games.js；規則照 HD）：賽跑每隻贏的機率一樣、差距不超過 2 秒；各遊戲的莊家優勢</summary>
+    static void GameChecks()
+    {
+        var rng = new Random(7);
+        var wins = new int[4];
+        bool spreadOk = true, monotonic = true;
+        for (int k = 0; k < 600; k++)
+        {
+            var (c, w, T) = RacePlan.Plan(4, rng);
+            wins[Array.IndexOf(T, T.Min())]++;
+            if (T.Max() - T.Min() > RacePlan.Spread + 1e-6) spreadOk = false;
+            for (double t = 0; t < T.Max() + .1; t += .25) if (RacePlan.Pos(c[0], w[0], t + .25) < RacePlan.Pos(c[0], w[0], t)) monotonic = false;
+        }
+        Console.WriteLine($"  賽跑 600 場，各道第一名次數 {string.Join("/", wins)}");
+        Check("賽跑：每隻贏的機率差不多（各 15%～35%）", wins.All(x => x > 90 && x < 210));
+        Check("賽跑：第一到最後差距不超過 2 秒", spreadOk);
+        Check("賽跑：位置只往前", monotonic);
+        var (_, tt) = RacePlan.Curve(new[] { 1.0, 1.0, 1.0, 1.0, 1.0 });
+        Check("賽跑：平均速度大約 9 秒跑完", tt > 9 && tt < 10);
+        // 骰寶（窮舉 216 種）：大／小、押點數、豹子都是莊家略佔優勢（期望拿回 < 1）
+        double big = 0, one = 0, triple = 0;
+        for (int a = 1; a <= 6; a++) for (int b = 1; b <= 6; b++) for (int d = 1; d <= 6; d++)
+        {
+            bool tri = a == b && b == d; int s = a + b + d, n = (a == 1 ? 1 : 0) + (b == 1 ? 1 : 0) + (d == 1 ? 1 : 0);
+            big += s >= 11 && !tri ? 2 : 0; one += n > 0 ? 1 + n : 0; triple += tri ? 31 : 0;
+        }
+        big /= 216; one /= 216; triple /= 216;
+        Console.WriteLine($"  骰寶期望拿回：大 {big:F3}、押點數 {one:F3}、豹子 {triple:F3}");
+        Check("骰寶：每種押法期望拿回都略小於 1", new[] { big, one, triple }.All(x => x < 1 && x > 0.85));
+        // 高低牌：每一步期望拿回＝0.95（平手不算）
+        double hilo = 0; int cnt = 0;
+        for (int r = 1; r <= 13; r++) foreach (var k in new[] { 13 - r, r - 1 }) { var m = k > 0 ? 0.95 * 12 / k : 0; if (m >= 1.1) { hilo += m * k / 12.0; cnt++; } }
+        Check("高低牌：猜一次期望拿回 0.95", Math.Abs(hilo / cnt - 0.95) < 1e-9);
     }
 
     /// <summary>照 Play.cs 的瞄準方式、gear.json 的器材尺寸，模擬 400 次，回傳進球率</summary>

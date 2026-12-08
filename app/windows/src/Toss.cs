@@ -58,6 +58,7 @@ namespace CrossPet
         public static void Unregister(ITossBody b)
         {
             bodies.Remove(b); moving.Remove(b); bumpedAt.Remove(b);
+            Games.Forget(b);
             overlapping.RemoveWhere(p => p.Item1 == b || p.Item2 == b);
         }
         public static bool IsMoving(ITossBody b) => moving.ContainsKey(b);
