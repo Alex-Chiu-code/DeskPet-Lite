@@ -76,7 +76,7 @@ namespace CrossPet
         /// 每 0.25 秒問一次，兩種模式都管；在動、在走、在拖、貼邊、藏起來的不管。底下接著別的螢幕時不算陷下去</summary>
         public static void KeepAboveFloor(ITossBody b)
         {
-            if (!b.TossReady || moving.ContainsKey(b) || Wander.IsWalking(b) || Play.IsPlaying(b) || RaceTrack.Runs(b) || !Read(b, out var m)) return;
+            if (!b.TossReady || moving.ContainsKey(b) || Wander.IsWalking(b) || Play.IsPlaying(b) || RaceTrack.Runs(b) || Lineup.IsMoving(b) || !Read(b, out var m)) return;
             if (Gravity && b.TossInsets == null) return;   // 活潑模式：剛出來還沒量到人物範圍，照預設範圍拉會一下跳到地上（使用者 2026-12-08）；陪伴模式照舊
             RefreshScreensSoon();
             var floor = TossPhysics.Nearest(screens, (m.Left + m.Right) / 2, (m.Top + m.Bottom) / 2).Work;
@@ -100,7 +100,7 @@ namespace CrossPet
         public static bool Reground(ITossBody b)
         {
             if (b.TossInsets == null) return false;
-            if (!b.TossReady || moving.ContainsKey(b) || Wander.IsWalking(b) || !Read(b, out var m)) return false;
+            if (!b.TossReady || moving.ContainsKey(b) || Wander.IsWalking(b) || Lineup.IsMoving(b) || !Read(b, out var m)) return false;
             var floor = FloorOf(m);
             var dy = floor.B - m.Bottom;
             if (Gravity && dy > 0) return true;   // 活潑模式：在地面上方的不瞬移，讓 Settle 自由落體掉下去（使用者 2026-12-08）；陷到地下的照樣拉上來
@@ -160,7 +160,7 @@ namespace CrossPet
         /// 已經在動、在拖、在滑回螢幕的不管。回傳 true = 開始掉了</summary>
         public static bool Settle(ITossBody b)
         {
-            if (!Gravity || !b.TossReady || moving.ContainsKey(b) || Platforms.IsRiding(b) || Play.IsPlaying(b) || RaceTrack.Runs(b) || !Read(b, out var m)) return false;   // 賽跑中：跑道錯開懸在半空，不掉
+            if (!Gravity || !b.TossReady || moving.ContainsKey(b) || Platforms.IsRiding(b) || Play.IsPlaying(b) || RaceTrack.Runs(b) || Lineup.IsMoving(b) || !Read(b, out var m)) return false;   // 賽跑中：跑道錯開懸在半空，不掉
             if (b.TossInsets == null) return false;   // 剛出來還沒量到人物範圍：先別掉（照預設範圍算會掉錯高度，量好後又一下跳到地上）
             RefreshScreensSoon();
             if (TossPhysics.Grounded(m, screens)) return false;

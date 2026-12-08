@@ -209,6 +209,20 @@ namespace CrossPet
             if (all.Count > RecommendedCompanions) gatherAll.ToolTipText = $"會叫出 {all.Count} 隻，超過建議的 {RecommendedCompanions} 隻（打遊戲時較吃資源）";
             yield return gatherAll;
             if (pageGathering) yield return Item("解散", () => { EggUserLineup(); DismissCompanions(); });
+            // 排排站・開派對・一起睡（Pet.Together.cs）：畫面上有人才有；賽跑、彩蛋演著時灰掉
+            if (companions.Values.Any(c => c.IsReady))
+            {
+                var fun = new Forms.ToolStripMenuItem("排排站・開派對・一起睡");
+                var line = Item("排排站", () => LineUpAll(who));
+                if (companions.Values.Count(c => c.IsReady) < 2) { line.Enabled = false; line.ToolTipText = "要兩隻以上"; }
+                fun.DropDownItems.Add(line);
+                fun.DropDownItems.Add(Item("開派對", PartyAll));
+                fun.DropDownItems.Add(new Forms.ToolStripSeparator());
+                fun.DropDownItems.Add(Item("一起睡", SleepAll));
+                fun.DropDownItems.Add(Item("叫醒大家", WakeAll));
+                if (EggRunning || RaceTrack.Running || RaceTrack.Gathering) fun.Enabled = false;
+                yield return fun;
+            }
             // 彩蛋（Pet.Egg.cs）：主角隨機挑，大家先冒煙藏起來，演完再回來。正在演、賽跑中時灰掉
             var egg = Item("召喚彩蛋", () => StartEgg("menu"));
             if (EggRunning || RaceTrack.Running || RaceTrack.Gathering) egg.Enabled = false;

@@ -403,6 +403,7 @@ function setSpeaker(v) { speaker = !!v && role === 'companion' }
 function setDirector(v, seed) { director = !!v; directorSeed = typeof seed === 'string' ? seed : null; applyFxRate() }
 // 活潑模式的狀態（DeskPet-Lite）：放在最前面，setPose 一開始就會讀 wandering
 let lively = false, livelyGravity = true, livelySpeed = 'mid', livelyFreq = 'some', wandering = null, nextWander = 0
+let sleepNoNote = false   // 「一起睡」叫她睡的：不算進小本子、友誼的睡著（見 sleepNow）
 let stackRole = null   // 疊高高（外殼 Platforms.cs 的 setStack）：'top' 最上面／'mid' 中間被踩著／'bottom' 最底下被踩著／null
 function characterTimeout(fn, ms, owner = charId, generation = characterGeneration) {
   return setTimeout(() => { if (owner === charId && generation === characterGeneration) fn() }, ms)
@@ -492,7 +493,7 @@ function setPose(p, instant) {
   pose = p; poseSince = Date.now()
   // 玩器材時只有 AI 開始工作才停（閒著的小動作、玩的表情不算）；走路時要演別的（被摸、AI 開始工作…）就停下來演。賽跑由外殼管，不停
   if (wandering === 'play' ? aiActivity() && !gearBreak : wandering && wandering !== 'jump' && wandering !== 'race' && p !== 'idle' && p !== 'tired') toShell({ wander: 'stop' })
-  if (p === 'sleeping') noteSlept()
+  if (p === 'sleeping' && !sleepNoNote) noteSlept()
   const frames = framesFor(p)
   showImage(instant ? frames[0] : pick(frames), instant)
   $('body').className = MOTION[p] || 'm-bob'
@@ -3267,6 +3268,46 @@ function teased(dir) {
   else if (!wandering) hop()
   show(Math.random() < .7 ? 'happy' : 'surprised', true)
   if (Math.random() < .35) sayBrief(pick(linesOf('tease') || TEASE_LINES))
+}
+// ---- 大家一起（外殼 Pet.Together.cs）：排排站、開派對、一起睡／叫醒大家。不記小本子、不動好感度 ----
+// 排排站（Lineup.cs 帶她走）：走路的樣子、面向要去的那邊；到齊了一隻一隻答「到！」
+function lineupGo(dir) {
+  if (director) return
+  stopDance(); wandering = 'line'
+  wanderDir(dir); $('lean').classList.add('walking')
+}
+function lineupDone(cancel) { if (wandering === 'line') wandering = null; $('lean').classList.remove('walking'); wanderDir(1) }   // 停下來轉回原本的方向
+function lineupCall() {
+  if (director || !charId || egg || tucked) return
+  lastActive = Date.now()
+  if (!aiActivity()) show(hasPose('roll_call') ? 'roll_call' : 'proud', true)
+  sayBrief(pick(linesOf('lineupCall') || ['到！', '有！', '在這裡！', '到～']))
+}
+// 開派對：輪流哼歌、開心五拍（每拍 2.2 秒，第 i 隻晚 0.3 秒起跳），冒音符、彩帶；活潑模式還會蹦。在幫 AI 工作的不參加
+function party(i) {
+  if (director || !charId || egg || tucked || farewellLine !== null || updatingNow || aiActivity()) return
+  lastActive = Date.now()
+  const beats = ['hum', 'happy', 'hum', 'happy', 'hum']
+  beats.forEach((p, k) => setTimeout(() => {
+    if (egg || tucked || aiActivity() || farewellLine !== null) return
+    lastActive = Date.now()
+    playFace(hasPose(p) ? p : 'happy', 2200, 'celebrate', k === 0 ? pick(linesOf('party') || ['開派對囉！🎉', '耶～', '一起嗨！', '派對時間！']) : '')
+    musicNote()
+    if (lively && !wandering) hop()
+  }, k * 2200 + i * 300))
+}
+// 一起睡：閒著的就睡（設定「不睡覺」開著時照設定不睡）；叫醒大家：睡著的打個哈欠醒來
+function sleepNow() {
+  if (director || !charId || egg || tucked || farewellLine !== null || aiActivity() || pose === 'sleeping') return
+  clearTimeout(pending); clearTimeout(revertTimer)
+  sleepNoNote = true; setPose('sleeping'); sleepNoNote = false
+  if (pose === 'sleeping') say(pick(linesOf('sleeping') || ['zZz']))
+}
+function wakeNow() {
+  if (director || !charId || pose !== 'sleeping') return
+  lastActive = Date.now()
+  show('yawn', true)
+  sayBrief(pick(linesOf('wakeUp') || ['唔……早安', '我醒了～', '嗯……？', '還想睡……']))
 }
 // 疊高高（外殼 Platforms.cs）：把她丟到別隻頭上就疊起來。最上面的開心、說一句，8～16 秒後自己往旁邊跳下來；
 // 被踩著的苦著臉（restPose 換成累／嘟嘴）、先不說話，只有最底下的會慢慢走；上面的人走了，鬆一口氣。不記小本子、不動好感度
