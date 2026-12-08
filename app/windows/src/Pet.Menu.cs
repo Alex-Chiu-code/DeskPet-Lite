@@ -151,51 +151,39 @@ namespace CrossPet
                 menu.Items.Add(outfit);
             }
 
-            // 同伴的「換角色」（DeskPet-Lite，使用者選的做法 A）：換掉被點的那隻，原地換。
-            // - 選主桌寵現在的角色：兩隻對調（主桌寵換成她，就地對調是原本就有的；AI 工作帶出來的先由頁面轉成叫出來的，見 prepareMainSwap）
-            // - 別隻同伴正在演的：灰掉
-            // - 其他角色都能換（大家平等）：AI 工作帶出來的換成那家的秘書就接著演，換成別人就變成叫出來的（頁面 recastCompanion）
-            if (who != null && Characters().Count > 1)
-            {
-                var switchHer = new Forms.ToolStripMenuItem("換角色");
-                var onScreen = new HashSet<string>(companions.Values.Where(c => c != who).Select(c => c.Character));
-                foreach (var (id, name) in Characters())
-                {
-                    var cid = id;
-                    Forms.ToolStripMenuItem item;
-                    if (id == who.Character) { item = Item(name, () => { }, true); item.Enabled = false; }
-                    else if (onScreen.Contains(id)) { item = Item(name, () => { }); item.Enabled = false; item.ToolTipText = "她已經在畫面上了"; }
-                    else if (id == current)
-                    {
-                        var mine = who.Character;
-                        var wid = who.Id;
-                        item = Item(name, async () => { await Eval($"prepareMainSwap({Q(wid)})"); SwitchTo(mine, "manual", "menu"); });
-                    }
-                    else item = Item(name, () => Js($"recastCompanion({Q(who.Id)}, {Q(cid)})"));
-                    switchHer.DropDownItems.Add(item);
-                }
-                menu.Items.Add(switchHer);
-            }
-            else
-            // 右鍵直接換（用戶要回來的）：一項一套，有別的衣服（皮膚）的角色展開成幾項：「DeepSeek · 女僕裝」「DeepSeek · Claude 衛衣」。
-            // 最下面「看圖選…」打開角色窗口（卡片牆）
+            // 換角色（使用者 2026-12-08：不分主次）：每一隻都一樣，換掉被點的那隻、原地換。
+            // 畫面上已經有的角色（主桌寵、夥伴都算）灰掉；有別的衣服的展開成「角色 · 衣服」。主桌寵在家時她的角色不算在畫面上
             if (Characters().Count > 1)
             {
+                var me = target;
+                var onScreen = new HashSet<string>(companions.Values.Where(c => c != who).Select(c => c.Character));
+                if (who != null && !mainAway) onScreen.Add(current);
+                var whoId = who?.Id;
+                Action<string> become = cid => { if (whoId != null) Js($"recastCompanion({Q(whoId)}, {Q(cid)})"); else SwitchTo(cid, "manual", "menu"); };
                 var switchTo = new Forms.ToolStripMenuItem("換角色");
                 foreach (var (id, name) in Characters())
                 {
                     var cid = id;
-                    if (Store.SkinChoices.TryGetValue(id, out var skins) && skins.Count > 0)
+                    var taken = cid != me && onScreen.Contains(cid);
+                    var worn = Store.Skins != null && Store.Skins.TryGetValue(cid, out var w) ? w as string ?? "" : "";
+                    var looks = new List<(string skin, string label)>();
+                    if (Store.SkinChoices.TryGetValue(cid, out var skins) && skins.Count > 0)
                     {
-                        var worn = Store.Skins != null && Store.Skins.TryGetValue(id, out var w) ? w as string ?? "" : "";
-                        var baseName = Store.BaseOutfit.TryGetValue(id, out var bo) && bo != null ? bo : "原版";
-                        switchTo.DropDownItems.Add(Item($"{name} · {baseName}", () => { Wear(cid, ""); SwitchTo(cid, "skin", ""); }, cid == current && worn == ""));
-                        foreach (var (sid, sname) in skins) { var k = sid; switchTo.DropDownItems.Add(Item($"{name} · {sname}", () => { Wear(cid, k); SwitchTo(cid, "skin", k); }, cid == current && worn == k)); }
+                        looks.Add(("", $"{name} · {(Store.BaseOutfit.TryGetValue(cid, out var bo) && bo != null ? bo : "原版")}"));
+                        looks.AddRange(skins.Select(s => (s.id, $"{name} · {s.name}")));
                     }
-                    else switchTo.DropDownItems.Add(Item(name, () => SwitchTo(cid, "manual", "menu"), cid == current));
+                    else looks.Add((null, name));   // 沒有別的衣服：不動衣服
+                    foreach (var (skin, label) in looks)
+                    {
+                        var k = skin;
+                        var mine = cid == me && (k == null || worn == k);
+                        var item = Item(label, () => { if (k != null) Wear(cid, k); if (cid != me) become(cid); }, mine);
+                        if (mine) item.Enabled = false;
+                        if (taken) { item.Enabled = false; item.ToolTipText = "她已經在畫面上了"; }
+                        switchTo.DropDownItems.Add(item);
+                    }
                 }
-                switchTo.DropDownItems.Add(new Forms.ToolStripSeparator());
-                switchTo.DropDownItems.Add(Item("看圖選…", OpenCharacterWindow));
+                if (who == null) { switchTo.DropDownItems.Add(new Forms.ToolStripSeparator()); switchTo.DropDownItems.Add(Item("看圖選…", OpenCharacterWindow)); }
                 menu.Items.Add(switchTo);
             }
             // 讓她先回去（同伴才有，放最上層好找）：交給主桌寵頁面判（她這個客戶端開始新的一輪活之前不再出現），頁面再發 companionLeave 讓她走
