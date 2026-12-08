@@ -24,6 +24,7 @@ namespace CrossPet
         public List<double[]> Path = new List<double[]>();                                 // 溜滑梯的滑道（圖的比例，從上到下）
         public List<GearPart> Parts = new List<GearPart>();                                // 會轉的零件（鞦韆的座位、蹺蹺板的板子）
         public List<double[]> Walls = new List<double[]>();                                // 球會撞到的牆 [x1, y1, x2, y2, 彈性]（籃板、籃框、網子）
+        public double[] Front;                                                             // 蓋在球前面的那一塊 [x1, y1, x2, y2]（圖的比例）：籃框＋網子、整個球門（使用者 2026-12-08）
         public double[] Score;                                                             // 得分線 [x1, y1, x2, y2, dx, dy]：球往 (dx, dy) 穿過就算進
         public string BallImage; public double BallRadius, BallBounce = 0.7;               // 附的球（籃框、足球門）；半徑是人物大小 100% 時的 DIP
         public double[] P(string key) => Points.TryGetValue(key, out var v) ? v : null;
@@ -38,6 +39,7 @@ namespace CrossPet
             var m = new GearSpec
             {
                 Id = Id, Name = Name, Image = Image, Height = Height, BallImage = BallImage, BallRadius = BallRadius, BallBounce = BallBounce,
+                Front = Front == null ? null : new[] { 1 - Front[2], Front[1], 1 - Front[0], Front[3] },
                 Mirror = -Mirror,
                 Score = Score == null ? null : new[] { 1 - Score[0], Score[1], 1 - Score[2], Score[3], -Score[4], Score[5] },
             };
@@ -321,6 +323,7 @@ namespace CrossPet
             XL = (int)Math.Round(sx - px); YT = (int)Math.Round(sy - py);   // 未轉時的框（別的地方看位置用）
             Compose(w, h);
             var r = Math.Sqrt(Math.Max(px * px, (w - px) * (w - px)) + Math.Max(py * py, (h - py) * (h - py)));
+            front?.Hide();   // 轉著的時候不蓋（落地站好再蓋回去）
             var d = (int)Math.Ceiling(r * 2) + 4;
             if (rotated == null || rotatedD != d) { rotated?.Dispose(); rotated = new Bitmap(d, d, PixelFormat.Format32bppPArgb); rotatedD = d; }
             using (var g = Graphics.FromImage(rotated))
@@ -340,6 +343,58 @@ namespace CrossPet
             XL = x; YT = y;
             Compose(w, h);
             Layered.Update(this, scaled, x, y);
+            UpdateFront();
+        }
+
+        // ---------------- 蓋在球前面的那一塊（籃框＋網子、整個球門） ----------------
+        // 器材本身在桌寵後面、球在桌寵前面；這一塊另外開一個點得穿的透明視窗，放在球的上面，球才會「進網子裡」
+        FrontWindow front; Bitmap frontBmp;
+        public IntPtr FrontHandle => front != null && front.Visible ? front.Handle : IntPtr.Zero;
+
+        void UpdateFront()
+        {
+            var f = Spec.Front;
+            if (f == null || !Visible || flyPhase != 0 || scaled == null) { front?.Hide(); return; }
+            int x0 = (int)Math.Floor(f[0] * PW), y0 = (int)Math.Floor(f[1] * PH), x1 = (int)Math.Ceiling(f[2] * PW), y1 = (int)Math.Ceiling(f[3] * PH);
+            x0 = Math.Max(0, x0); y0 = Math.Max(0, y0); x1 = Math.Min(PW, x1); y1 = Math.Min(PH, y1);
+            if (x1 <= x0 || y1 <= y0) { front?.Hide(); return; }
+            if (frontBmp == null || frontBmp.Width != x1 - x0 || frontBmp.Height != y1 - y0) { frontBmp?.Dispose(); frontBmp = new Bitmap(x1 - x0, y1 - y0, PixelFormat.Format32bppPArgb); }
+            using (var g = Graphics.FromImage(frontBmp))
+            {
+                g.Clear(Color.Transparent);
+                g.CompositingMode = CompositingMode.SourceCopy;
+                g.DrawImage(scaled, new Rectangle(0, 0, x1 - x0, y1 - y0), new Rectangle(x0, y0, x1 - x0, y1 - y0), GraphicsUnit.Pixel);
+            }
+            if (front == null) front = new FrontWindow(Spec.Name);
+            var was = front.Visible;
+            if (!was) front.Show();
+            Layered.Update(front, frontBmp, XL + x0, YT + y0);
+            if (!was) Gears.Restack();
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            if (!Visible) front?.Hide();
+        }
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) { front?.Dispose(); frontBmp?.Dispose(); }
+            base.Dispose(disposing);
+        }
+
+        sealed class FrontWindow : Forms.Form
+        {
+            public FrontWindow(string name)
+            {
+                FormBorderStyle = Forms.FormBorderStyle.None; ShowInTaskbar = false;
+                StartPosition = Forms.FormStartPosition.Manual; TopMost = true; Text = name;
+            }
+            protected override Forms.CreateParams CreateParams
+            {
+                get { var cp = base.CreateParams; cp.ExStyle |= 0x80000 | 0x80 | 0x08000000 | 0x20; return cp; }   // LAYERED、TOOLWINDOW、NOACTIVATE、TRANSPARENT（點得穿：點到的是下面的器材、桌寵）
+            }
+            protected override bool ShowWithoutActivation => true;
         }
 
         /// <summary>把底圖和零件畫進 scaled（w×h）</summary>
@@ -467,6 +522,7 @@ namespace CrossPet
                     if (d.TryGetValue("walls", out var wl) && wl is object[] walls)
                         foreach (var w in walls) if (w is object[] a && a.Length >= 4) s.Walls.Add(a.Select(Convert.ToDouble).ToArray());
                     if (d.TryGetValue("score", out var sc) && sc is object[] sa && sa.Length >= 6) s.Score = sa.Select(Convert.ToDouble).ToArray();
+                    if (d.TryGetValue("front", out var fr) && fr is object[] fa && fa.Length == 4) s.Front = fa.Select(Convert.ToDouble).ToArray();
                     if (d.TryGetValue("ball", out var bl) && bl is Dictionary<string, object> bd)
                     {
                         s.BallImage = bd["image"] as string;
@@ -596,6 +652,8 @@ namespace CrossPet
             var high = Native.Highest(pets);
             foreach (var f in Foods.All) if (f.Visible) { Native.PlaceAbove(f.Handle, high); high = f.Handle; }
             foreach (var b in Balls.All) if (b.Visible) { Native.PlaceAbove(b.Handle, high); high = b.Handle; }
+            // 籃框＋網子、球門：蓋在球前面（使用者 2026-12-08）
+            foreach (var g in placed.Values) { var fh = g.FrontHandle; if (fh != IntPtr.Zero) { Native.PlaceAbove(fh, high); high = fh; } }
             // 器材在最下面那隻桌寵的後面
             foreach (var g in placed.Values) if (g.Visible) { Native.PlaceBelow(g.Handle, low); low = g.Handle; }
         }

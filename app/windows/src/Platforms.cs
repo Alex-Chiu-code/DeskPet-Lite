@@ -163,6 +163,9 @@ namespace CrossPet
                 int dx = f.Left - old.Left, dy = f.Top - old.Top;
                 if (dx != 0 || dy != 0)
                 {
+                    // 跟著動會跑出螢幕（視窗拖到頂、拖出邊）：不跟了，她留在原地，之後照重力掉下來（使用者 2026-12-08）
+                    var moved = m; moved.X += dx; moved.Y += dy;
+                    if (!OnScreen(moved)) { rides.Remove(b); unsaved.Remove(b); continue; }
                     m.X += dx; m.Y += dy;
                     Native.MoveTo(b.TossHandle, (int)Math.Round(m.X), (int)Math.Round(m.Y));
                 }
@@ -176,6 +179,10 @@ namespace CrossPet
             foreach (var b in unsaved.Where(x => !rides.ContainsKey(x)).ToList()) unsaved.Remove(b);
             if (rides.Count == 0) timer.Stop();
         }
+
+        /// <summary>看得見的人物整隻在某一塊螢幕的工作區裡</summary>
+        static bool OnScreen(TossPhysics.Mover m) =>
+            Forms.Screen.AllScreens.Any(sc => { var w = sc.WorkingArea; return m.Left >= w.Left - 1 && m.Right <= w.Right + 1 && m.Top >= w.Top - 1 && m.Bottom <= w.Bottom + 1; });
 
         static void Drop(ITossBody b)
         {
