@@ -57,7 +57,7 @@ namespace CrossPet
         public static void Register(ITossBody b) { if (!bodies.Contains(b)) bodies.Add(b); }
         public static void Unregister(ITossBody b)
         {
-            bodies.Remove(b); moving.Remove(b); bumpedAt.Remove(b);
+            bodies.Remove(b); moving.Remove(b); bumpedAt.Remove(b); wheelFly.Remove(b); slamming.Remove(b);
             Games.Forget(b);
             overlapping.RemoveWhere(p => p.Item1 == b || p.Item2 == b);
         }
@@ -120,6 +120,37 @@ namespace CrossPet
             Start();
             return true;
         }
+        // ---- 滾輪運球（使用者 2026-12-09 選的 AIC 功能 3）：在她身上滾滾輪 ----
+        // 往上滾：直直往上飛；在空中再往上滾，再推一把（越滾越高，有上限）。在空中往下滾：直直被壓下去，落地摔得頭暈。
+        // 上下滾來滾去就像拍籃球。只在活潑模式、有重力時；陪伴模式什麼都不做。不動好感度、不記小本子
+        const double WheelLaunch = 1250, WheelBoost = 450, WheelMaxUp = 2400, WheelSlam = 1800;   // DIP/秒（重力 3000：起飛約 260 DIP 高）
+        static readonly HashSet<ITossBody> wheelFly = new HashSet<ITossBody>(), slamming = new HashSet<ITossBody>();
+        /// <summary>dir：+1 往上滾、-1 往下滾。回傳她怎麼了：fly 起飛／boost 再推一把／slam 被壓下去／null 沒反應</summary>
+        public static string Wheel(ITossBody b, int dir)
+        {
+            if (!Gravity || !Modes.IsLively || !b.TossReady || RaceTrack.Runs(b)) return null;
+            var dpi = b.TossDpi;
+            if (moving.TryGetValue(b, out var m))
+            {
+                if (dir > 0)
+                {
+                    if (!wheelFly.Contains(b) || slamming.Contains(b)) return null;   // 被丟出去、被撞飛的不算；壓下去的路上不能再拉起來
+                    m.Vy = Math.Max(-WheelMaxUp * dpi, Math.Min(m.Vy, 0) - WheelBoost * dpi);
+                    moving[b] = m;
+                    return "boost";
+                }
+                if (slamming.Contains(b)) return null;
+                m.Vx = 0; m.Vy = Math.Max(m.Vy, 0) + WheelSlam * dpi;
+                moving[b] = m;
+                wheelFly.Remove(b); slamming.Add(b);
+                return "slam";
+            }
+            if (dir < 0 || !Motion.Free(b, ridingOk: true) || Platforms.OnBalcony(b)) return null;
+            if (!Nudge(b, 0, -WheelLaunch * dpi)) return null;
+            wheelFly.Add(b);
+            return "fly";
+        }
+
         /// <summary>現在的模式有重力（活潑模式預設有，Modes.cs）</summary>
         static bool Gravity => Modes.Gravity;
         static double G(ITossBody b) => Gravity ? TossPhysics.Gravity * b.TossDpi : 0;
@@ -282,6 +313,8 @@ namespace CrossPet
                 if (!moving.Remove(b)) continue;
                 overlapping.RemoveWhere(p => p.Item1 == b || p.Item2 == b);
                 b.TossJs("tossEnd()");
+                wheelFly.Remove(b);
+                if (slamming.Remove(b)) b.TossJs("slammed()");   // 被滾輪壓下去、落地了：頭暈
                 Platforms.TryRide(b);   // 落在視窗頂上、陽台上：之後跟著它動（沒重力時只看陽台）
                 b.TossStopped();
                 if (side != null) b.TossDock(side);

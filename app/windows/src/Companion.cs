@@ -241,6 +241,7 @@ namespace CrossPet
         void HandleMessage(Dictionary<string, object> m)
         {
             if (m.ContainsKey("wander")) { Wander.Handle(this, m); return; }   // 活潑模式走動（Wander.cs）
+            if (m.TryGetValue("wheel", out var wh)) { var r = Toss.Wheel(this, Convert.ToInt32(wh) > 0 ? 1 : -1); if (r != null) Js($"wheeled('{r}')"); return; }   // 滾輪運球（Toss.cs）
             if (m.ContainsKey("longTask")) { Hitch.Page("夥伴 " + Character, m); return; }   // 卡頓記錄（Hitch.cs）
             if (m.ContainsKey("game")) { Games.Handle(this, m); return; }   // 小遊戲（Games.cs）
             if (m.ContainsKey("beingPet")) { Mood.Petted(this); Wallet.Reward("pat"); return; }   // 被摸了：別隻可能吃醋（Mood.cs）、一點 Token

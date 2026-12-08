@@ -3263,6 +3263,25 @@ function teased(dir) {
   show(Math.random() < .7 ? 'happy' : 'surprised', true)
   if (Math.random() < .35) sayBrief(pick(linesOf('tease') || TEASE_LINES))
 }
+// 滾輪運球（外殼 Toss.Wheel）：在她身上滾滾輪。往上滾起飛、空中再滾飛更高；空中往下滾被壓下去，落地頭暈（slammed）。
+// 只在活潑模式有重力時外殼才會動她；忙著（AI 在跑、彩蛋、貼邊、小遊戲）不送。觸控板一次來很多下：80 毫秒算一下
+const WHEEL_LINES = { fly: ['飛起來啦～', '哇——', '好高！', '咻～'], slam: ['哇啊！', '等等等等——'], dizzy: ['頭好暈…', '眼冒金星…', '你在拍球嗎！'] }
+let wheelAt = 0, wheelTalk = 0
+document.addEventListener('wheel', e => {
+  if (director || role !== 'companion' || !lively || !livelyGravity || !charId || egg || tucked || gameOn() || aiActivity() || farewellLine !== null) return
+  const now = Date.now(); if (now - wheelAt < 80) return; wheelAt = now
+  toShell({ wheel: e.deltaY < 0 ? 1 : -1 })
+}, { passive: true })
+function wheeled(kind) {
+  lastActive = Date.now()
+  const talk = Date.now() > wheelTalk && Math.random() < .5
+  if (kind === 'fly') { show('happy', true); if (talk) { wheelTalk = Date.now() + 4000; sayBrief(pick(linesOf('wheelFly') || WHEEL_LINES.fly)) } }
+  if (kind === 'slam') { show('surprised', true); if (talk) { wheelTalk = Date.now() + 4000; sayBrief(pick(linesOf('wheelSlam') || WHEEL_LINES.slam)) } }
+}
+function slammed() {
+  show('dizzy', true)
+  if (Date.now() > wheelTalk) { wheelTalk = Date.now() + 4000; sayBrief(pick(linesOf('wheelDizzy') || WHEEL_LINES.dizzy)) }
+}
 // 朋友走過來了、走路撞到她：她也跳一下回應
 function greeted() { if (wanderFree() && !wandering) hop() }
 // 滑鼠在她左右時往那邊歪一點（v：-1～1）。走路、沒在活潑模式時擺正
