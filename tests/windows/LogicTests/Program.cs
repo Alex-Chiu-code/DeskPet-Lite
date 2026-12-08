@@ -750,6 +750,8 @@ static class Program
             }
         var rate = ShotRate(hoop: true); Console.WriteLine($"  投籃進球率 {rate:P0}");
         Check("球：桌寵投籃大約一半會進", rate > 0.3 && rate < 0.75);
+        var drop = HoopDropRate(); Console.WriteLine($"  球從上面掉在籃板和柱子之間：落地 {drop:P0}");
+        Check("球：掉在籃板和柱子之間不會卡住（都滾到地上）", drop > 0.99);
         rate = ShotRate(hoop: false); Console.WriteLine($"  射門進球率 {rate:P0}");
         Check("球：桌寵射門多半會進", rate > 0.5 && rate < 0.92);
     }
@@ -803,6 +805,30 @@ static class Program
     }
 
     /// <summary>照 Play.cs 的瞄準方式、gear.json 的器材尺寸，模擬 400 次，回傳進球率</summary>
+    /// <summary>籃框：球從上面掉在籃板和柱子之間（使用者 2026-12-08 回報卡在那裡），要滾到地上。回傳落地的比例</summary>
+    static double HoopDropRate()
+    {
+        var rnd = new Random(11);
+        var dir = Path.Combine(AppContext.BaseDirectory, "../../../../../../app/web/gear");
+        var json = (Dictionary<string, object>)Js(JsonDocument.Parse(File.ReadAllText(Path.Combine(dir, "gear.json"))).RootElement);
+        var spec = (Dictionary<string, object>)json["hoop"];
+        var png = File.ReadAllBytes(Path.Combine(dir, (string)spec["image"]));
+        int Be(int o) => png[o] << 24 | png[o + 1] << 16 | png[o + 2] << 8 | png[o + 3];
+        double H = Convert.ToDouble(spec["height"]), W = H * Be(16) / Be(20), XL = 500, YT = 1030 - H;
+        (double x, double y) At(object[] p, int i = 0) => (XL + Convert.ToDouble(p[i]) * W, YT + Convert.ToDouble(p[i + 1]) * H);
+        var f = new BallPhysics.Field { Floor = 1030, Left = 0, Right = 1920, Bounce = Convert.ToDouble(((Dictionary<string, object>)spec["ball"])["bounce"]) };
+        foreach (object[] w in (object[])spec["walls"]) { var a = At(w); var b = At(w, 2); f.Walls.Add(new BallPhysics.Wall(a.x, a.y, b.x, b.y, Convert.ToDouble(w[4]))); }
+        var r = Convert.ToDouble(((Dictionary<string, object>)spec["ball"])["radius"]);
+        int ok = 0, n = 200;
+        for (int i = 0; i < n; i++)
+        {
+            var s = new BallPhysics.State { X = XL + (0.42 + rnd.NextDouble() * 0.36) * W, Y = YT - 40 - rnd.NextDouble() * 200, Vx = (rnd.NextDouble() - 0.5) * 300, R = r };
+            Run(ref s, f, 12);
+            if (Math.Abs(s.Y + r - 1030) < 4) ok++;
+        }
+        return ok / (double)n;
+    }
+
     static double ShotRate(bool hoop)
     {
         var rnd = new Random(7);

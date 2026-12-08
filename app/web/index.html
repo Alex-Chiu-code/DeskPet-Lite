@@ -460,9 +460,8 @@ function setPose(p, instant) {
   if (tucked) p = `edge_${tucked}${tuckedPeek ? '_peek' : ''}`   // 縮在邊上：一直扒著，別的動作等她出來再演
   if (p === pose) return
   pose = p; poseSince = Date.now()
-  // 玩器材時只有 AI 開始工作才停（閒著的小動作、玩的表情不算）
-  // 走路中：只有 AI 開始工作、睡著才停（摸頭、戳、餵食這些互動只換表情，邊做邊繼續走；使用者 2026-12-08）。賽跑由外殼管，不停
-  if (wandering === 'play' ? aiActivity() && !gearBreak : wandering && wandering !== 'jump' && wandering !== 'race' && (aiActivity() || p === 'sleeping')) toShell({ wander: 'stop' })
+  // 玩器材時只有 AI 開始工作才停（閒著的小動作、玩的表情不算）；走路時要演別的（被摸、AI 開始工作…）就停下來演。賽跑由外殼管，不停
+  if (wandering === 'play' ? aiActivity() && !gearBreak : wandering && wandering !== 'jump' && wandering !== 'race' && p !== 'idle' && p !== 'tired') toShell({ wander: 'stop' })
   if (p === 'sleeping') noteSlept()
   const frames = framesFor(p)
   showImage(instant ? frames[0] : pick(frames), instant)

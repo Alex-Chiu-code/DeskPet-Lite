@@ -435,9 +435,11 @@ namespace CrossPet
             var watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
             watch.Tick += (_, ___) => { if (Forms.Control.MouseButtons != Forms.MouseButtons.None && !MenuCovers(menu, Forms.Cursor.Position)) menu.Close(); };
             menu.Opened += (_, ___) => watch.Start();
+            Wander.Hold(this, true);   // 選單開著：她待在原地
             menu.Closed += (_, ___) =>
             {
                 watch.Stop();
+                Wander.Hold(this, false);
                 if (openMenu == menu) openMenu = null;
                 ui.BeginInvoke(new Action(menu.Dispose));
             };

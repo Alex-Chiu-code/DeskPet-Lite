@@ -54,7 +54,7 @@ namespace CrossPet
                 else Finish(b, "stop");
                 return;
             }
-            if (!Modes.IsLively || !b.TossReady || Games.Busy(b) || Toss.IsMoving(b) || walks.ContainsKey(b) || Play.IsPlaying(b) || !Toss.TryRead(b, out var me)) { b.TossJs("wanderDone('busy')"); return; }
+            if (!Modes.IsLively || !b.TossReady || held.Contains(b) || Games.Busy(b) || Toss.IsMoving(b) || walks.ContainsKey(b) || Play.IsPlaying(b) || !Toss.TryRead(b, out var me)) { b.TossJs("wanderDone('busy')"); return; }
             if (kind == "play") { if (!Play.Start(b, m.ContainsKey("ball"))) b.TossJs("wanderDone('none')"); return; }   // 玩器材（Play.cs）；ball：被散球叫去的，先踢球
             var dpi = b.TossDpi;
             var speed = SpeedOf(m.TryGetValue("speed", out var sp) ? sp as string : null) * dpi;
@@ -144,6 +144,19 @@ namespace CrossPet
 
         /// <summary>被抓起來、被丟出去：不演完，直接停（網頁收到 wanderDone('cancel')）</summary>
         public static void Cancel(ITossBody b) { if (walks.Remove(b)) b.TossJs("wanderDone('cancel')"); }
+
+        // 右鍵選單開著（使用者 2026-12-08）：她待在原地——正在走、正在玩器材的先停下，選單關掉前不接「去走走、去玩、去撿球、去吃」。
+        // 賽跑中的不管（Games.cs 在帶）。選單裡選了動作（餵食…）時選單已經關了，照常會去
+        static readonly HashSet<ITossBody> held = new HashSet<ITossBody>();
+        public static bool IsHeld(ITossBody b) => held.Contains(b);
+        public static void Hold(ITossBody b, bool on)
+        {
+            if (!on) { held.Remove(b); return; }
+            if (RaceTrack.Runs(b)) return;
+            held.Add(b);
+            Finish(b, "stop");
+            if (Play.IsPlaying(b)) Play.Cancel(b, "stop");
+        }
 
         /// <summary>點心被拿走、被吃掉、收起來：正走過去的那隻停下</summary>
         public static void FoodGone(FoodWindow f)
