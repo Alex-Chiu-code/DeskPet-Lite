@@ -7,7 +7,7 @@
   音樂台（DeskPet-Lite，右鍵「工具 ▸ 音樂台…」）。外觀照 AIChanDesk「誰來播音樂」（MIT License，Copyright (c) 2026 jyunnnnnn）：
   播放器整套顏色從 DJ 的代表色算出來、黑膠唱片中間貼她的頭（播放時只有頭像那塊在轉）、唱臂播放時放上去、
   圓圓的按鈕、漸層時間條、立體的歌單卡片、小型／正常兩種大小、沒有 Windows 標題列。
-  外殼（Music.cs）交 setState({ dj, folder, songs, shuffle, repeat, volume, pinned })；這裡發 { cmd: get / save / playing / song / openFolder / pickFolder / rescan / drag / min / close / height }。
+  外殼（Music.cs）交 setState({ dj, folder, songs, shuffle, repeat, volume, pinned, source })、setExternal(外部播放器的現況)；這裡發 { cmd: get / save / playing / song / openFolder / pickFolder / rescan / drag / min / close / height }。
 -->
 <style>
 :root { --acc: #e8763a; }
@@ -27,6 +27,16 @@ body { font: 13px/1.4 -apple-system, "Microsoft JhengHei UI", "PingFang TC", "Se
 #dots { position: absolute; inset: 0; pointer-events: none; }
 #head { position: absolute; left: 12px; top: 8px; display: flex; align-items: center; gap: 6px; color: var(--acc-d); font-weight: 700; font-size: 13px; opacity: .92; }
 #head svg { width: 17px; height: 17px; }
+/* 來源：本機資料夾／正在播放（Spotify、YouTube……，外殼 Smtc.cs） */
+#src { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 5; display: flex; padding: 2px; border-radius: 999px;
+  background: rgba(255,255,255,.75); border: 1px solid var(--line); }
+#src button { border: none; background: none; font: inherit; font-size: 11.5px; padding: 2px 10px; border-radius: 999px; color: var(--muted); cursor: pointer; }
+#src button.on { background: var(--acc); color: #fff; font-weight: 700; }
+body.ext #b-shuffle, body.ext #b-repeat, body.ext #vol, body.ext #spk { visibility: hidden; }
+body.ext #listHead { cursor: default; }
+body.ext #listHead:hover b { text-decoration: none; }
+#sub img { width: 16px; height: 16px; border-radius: 4px; vertical-align: -3px; margin-right: 5px; object-fit: cover; }
+.btn.off { opacity: .4; pointer-events: none; }
 #drag { position: absolute; left: 0; right: 96px; top: 0; height: 40px; cursor: default; }
 .winbtn { position: absolute; top: 7px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,.9);
   display: flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -136,6 +146,7 @@ body.open #drawer { height: 330px; }
   <svg id="dots"></svg>
   <div id="drag"></div>
   <div id="head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="2.5" y="14" width="5" height="7" rx="2" fill="currentColor"/><rect x="16.5" y="14" width="5" height="7" rx="2" fill="currentColor"/></svg><span id="djname">DJ</span></div>
+  <div id="src"><button data-v="local">本機音樂</button><button data-v="external" title="跟 Spotify、YouTube 等正在播放的連動">正在播放</button></div>
   <div class="winbtn" id="w-min" style="left:339px" title="縮到工作列（音樂繼續播）"><svg viewBox="0 0 10 10"><path d="M2 5h6"/></svg></div>
   <div class="winbtn close" id="w-close" style="left:367px" title="關掉（音樂就停）"><svg viewBox="0 0 10 10"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5"/></svg></div>
   <div id="rec"><div class="shadow"></div><div class="disc"></div><div class="label" id="label"></div><div class="hole"></div><div class="gloss"></div></div>
@@ -172,6 +183,7 @@ let order = []         // 現在歌單的順序（打開隨機時是打亂的）
 let cur = null         // 正在播的 rel
 let sel = null
 let playing = false, fails = 0, muted = false, lastVol = 70, first = true
+let source = 'local', ext = null, extKey = ''
 
 // ---- 配色：全部從 DJ 的代表色算（照 AIC 的 music_theme） ----
 function rgb(hex) { const n = parseInt(hex.replace('#', ''), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255] }
@@ -206,7 +218,8 @@ function setState(s) {
   $('djname').textContent = 'DJ ' + (s.dj?.name || '')
   if (djChanged) $('label').style.backgroundImage = s.dj?.avatar ? `url("${s.dj.avatar}")` : ''
   setVolume(s.volume ?? 70, false)
-  if (first && s.pinned) { document.body.classList.add('pinned'); setOpen(true) }
+  if (first) setSource(s.source === 'external' ? 'external' : 'local', false)
+  if (first && s.pinned && source === 'local') { document.body.classList.add('pinned'); setOpen(true) }
   const rels = s.songs.map(x => x.rel)
   orig = rels.slice()
   if (s.shuffle && order.length && rels.every(r => order.includes(r)) && order.length === rels.length) { /* 保留這一輪的打亂順序 */ }
@@ -242,17 +255,20 @@ function failed(song) {
 }
 function stop() { audio.pause(); audio.removeAttribute('src'); audio.load(); setPlaying(false) }
 function toggle() {
+  if (source === 'external') { post({ cmd: 'extToggle' }); return }
   if (!cur) { const first = sel || order[0]; if (first) play(first); else flash('歌單是空的：把音樂放進資料夾，再按「重新整理」'); return }
   if (audio.paused) audio.play().catch(() => failed(byRel(cur)))
   else audio.pause()
 }
 function next(auto) {
+  if (source === 'external') { if (!auto) post({ cmd: 'extNext' }); return }
   if (!order.length) return
   if (auto && S.repeat && cur) { audio.currentTime = 0; audio.play(); return }
   const i = order.indexOf(cur)
   play(order[(i + 1) % order.length])
 }
 function prev() {
+  if (source === 'external') { post({ cmd: 'extPrev' }); return }
   if (!order.length) return
   if (audio.currentTime > 3) { audio.currentTime = 0; return }
   const i = order.indexOf(cur)
@@ -293,7 +309,7 @@ function toggleRepeat() { S.repeat = !S.repeat; $('b-repeat').classList.toggle('
 const mmss = s => !isFinite(s) ? '00:00' : `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 function bar() {
   if (seeking) return
-  const d = audio.duration, t = audio.currentTime
+  const d = source === 'external' ? ext?.Duration || 0 : audio.duration, t = source === 'external' ? ext?.Position || 0 : audio.currentTime
   setTrack($('seek'), d ? t / d : 0)
   $('cur').textContent = mmss(t); $('len').textContent = mmss(d)
 }
@@ -326,9 +342,17 @@ function flash(t) { $('msg').textContent = t; $('msg').classList.add('show'); cl
 let marq = 0, marqX = 0, marqW = 0
 function showTitle() {
   const song = cur && byRel(cur)
-  const t = song ? song.name : (S.songs.length ? '按播放開始' : '還沒有歌')
+  let t
+  if (source === 'external') {
+    t = ext?.Title || '沒有在播放的音樂'
+    const sub = $('sub'); sub.textContent = ''
+    if (ext?.Cover) { const im = document.createElement('img'); im.src = ext.Cover; sub.appendChild(im) }
+    sub.appendChild(document.createTextNode(ext ? [ext.App, ext.Artist].filter(Boolean).join('・') : '在 Spotify、YouTube 這些 App 放歌，這裡就會跟著顯示'))
+  } else {
+    t = song ? song.name : (S.songs.length ? '按播放開始' : '還沒有歌')
+    $('sub').textContent = song ? (song.sub ? '📁 ' + song.sub : `${order.indexOf(cur) + 1} / ${order.length}`) : (S.songs.length ? `共 ${S.songs.length} 首` : '把音樂放進下面的資料夾')
+  }
   $('t1').textContent = t; $('t2').textContent = t
-  $('sub').textContent = song ? (song.sub ? '📁 ' + song.sub : `${order.indexOf(cur) + 1} / ${order.length}`) : (S.songs.length ? `共 ${S.songs.length} 首` : '把音樂放進下面的資料夾')
   cancelAnimationFrame(marq)
   const box = $('title').clientWidth
   marqW = $('t1').scrollWidth
@@ -411,8 +435,13 @@ function dragTrack(el, onFrac, done) {
     el.onpointerup = ev => { el.onpointermove = el.onpointerup = null; done?.(f(ev)) }
   }
 }
-dragTrack($('seek'), f => { if (!audio.duration) return; seeking = true; setTrack($('seek'), f); $('cur').textContent = mmss(f * audio.duration) },
-  f => { seeking = false; if (audio.duration) audio.currentTime = Math.max(0, Math.min(1, f)) * audio.duration })
+dragTrack($('seek'), f => { const dur = source === 'external' ? ext?.Duration : audio.duration; if (!dur) return; seeking = true; setTrack($('seek'), f); $('cur').textContent = mmss(f * dur) },
+  f => {
+    seeking = false
+    f = Math.max(0, Math.min(1, f))
+    if (source === 'external') { if (ext?.CanSeek && ext.Duration) post({ cmd: 'extSeek', s: f * ext.Duration }); else bar(); return }
+    if (audio.duration) audio.currentTime = f * audio.duration
+  })
 dragTrack($('vol'), f => setVolume(Math.round(f * 100)))
 $('top').addEventListener('wheel', e => { e.preventDefault(); setVolume(S.volume + (e.deltaY < 0 ? 5 : -5)) }, { passive: false })
 $('spk').onclick = () => { if (muted || S.volume === 0) { muted = false; setVolume(S.volume || lastVol || 70) } else { lastVol = S.volume; muted = true; audio.volume = 0; speaker() } }
@@ -436,6 +465,7 @@ function fit() {
   post({ cmd: 'height', h: Math.round((BASE_H + (open ? DRAWER_H : 0)) * zoomNow + 2), min: Math.round(BASE_H * zoomNow + 2) })
 }
 function setOpen(on) {
+  if (on && source === 'external') return   // 外部播放器的歌單在那個 App 裡
   if (document.body.classList.contains('open') === on) return
   document.body.classList.toggle('open', on)
   fit()
@@ -470,6 +500,34 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowRight' && e.ctrlKey) next(false)
   else if (e.key === 'ArrowLeft' && e.ctrlKey) prev()
 })
+
+// ---- 來源切換：本機音樂 ⇄ 正在播放（外部播放器只遙控：播放／暫停、上下首、拉時間；聲音和歌單在那個 App 裡）----
+function setSource(v, persist) {
+  source = v
+  document.body.classList.toggle('ext', v === 'external')
+  document.querySelectorAll('#src button').forEach(x => x.classList.toggle('on', x.dataset.v === v))
+  $('listHint').textContent = v === 'external' ? '歌單請在 Spotify、YouTube 那邊選' : '滑鼠靠近展開・點兩下播放・拖右邊小點點換順序'
+  if (v === 'external') { if (!audio.paused) audio.pause(); setOpen(false); ext = null; extKey = '' }
+  else { ext = null; setPlaying(!audio.paused) }
+  if (persist) post({ cmd: 'source', v })
+  showTitle(); bar(); extButtons()
+}
+document.querySelectorAll('#src button').forEach(x => x.onclick = () => { if (x.dataset.v !== source) setSource(x.dataset.v, true) })
+// 外殼每秒、換歌、播放／暫停時交來（沒有在播 = null）
+function setExternal(i) {
+  if (source !== 'external') return
+  ext = i
+  const key = i ? [i.App, i.Title, i.Artist, !!i.Cover].join('|') : ''
+  if (key !== extKey) { extKey = key; showTitle() }
+  setPlaying(!!i?.Playing)
+  bar(); extButtons()
+}
+function extButtons() {
+  const on = source === 'external'
+  $('b-prev').classList.toggle('off', on && !ext?.CanPrev)
+  $('b-next').classList.toggle('off', on && !ext?.CanNext)
+  $('b-play').classList.toggle('off', on && !ext)
+}
 
 theme('#e8763a'); playBtn(); speaker(); fit()
 post({ cmd: 'get' })

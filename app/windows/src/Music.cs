@@ -11,6 +11,7 @@ namespace CrossPet
     /// <summary>
     /// 音樂台（右鍵「工具 ▸ 音樂台…」，使用者 2026-12-09）：請一隻當 DJ，播你資料夾裡的音樂。
     /// 外觀照 AIChanDesk（MIT，jyunnnnnn）的「誰來播音樂」：播放器是 DJ 的顏色、黑膠唱片中間是她的頭、唱臂、立體歌單卡片。
+    /// 兩種來源：本機資料夾，或 Windows「正在播放」的外部播放器（Smtc.cs：Spotify、YouTube……，只遙控、不抓音檔）。
     /// 平常只露播放器，滑鼠靠近「歌單」才往下展開歌單和資料夾（使用者 2026-12-09）；視窗可以拉大小。
     /// 分工：
     ///   這裡：資料夾、掃歌、記設定（順序、隨機、單曲重複、音量、歌單釘住）、開資料夾、換資料夾；DJ 是誰。
@@ -52,10 +53,11 @@ namespace CrossPet
                 // 平常只有播放器＋「歌單」那條（500）；滑鼠靠近歌單往下展開，頁面自己用 height 調。寬度可以拉（整個播放器一起縮放）
                 window = new ToolWindow(env, "music", "music.html", "DeskPet-Lite 音樂台", 400, 500, 500, Handle,
                     onReady: Push, onCore: core => MapFolder(core), minWidth: 300, maxWidth: 760);
-                window.Closed += () => { window = null; SetPlaying(false); };
+                window.Closed += () => { window = null; Smtc.Stop(); SetPlaying(false); };
                 window.Topmost = true;   // 不會被別的程式蓋住；桌寵之後 Raise 回到它上面
             }
             else Push();
+            if (External && !Smtc.Running) Smtc.Start(OnExternal);
             window.Show();
             pet.RaisePets();
         }
@@ -94,8 +96,37 @@ namespace CrossPet
                             Push();
                         }
                     return;
-                case "playing": SetPlaying(m.TryGetValue("on", out var on) && on is bool b && b); return;
+                case "playing": if (!External) SetPlaying(m.TryGetValue("on", out var on) && on is bool b && b); return;
+                // 來源：本機資料夾（local）／外部播放器（external：Spotify、YouTube……，Smtc.cs）
+                case "source":
+                    var ext = m.TryGetValue("v", out var sv) && sv as string == "external";
+                    Store.Settings["musicSource"] = ext ? "external" : "local"; Store.SaveSettings();
+                    SetPlaying(false); extKey = null;
+                    if (ext) Smtc.Start(OnExternal); else Smtc.Stop();
+                    return;
+                case "extToggle": Smtc.Toggle(); return;
+                case "extNext": Smtc.Next(); return;
+                case "extPrev": Smtc.Prev(); return;
+                case "extSeek": if (m.TryGetValue("s", out var sec)) Smtc.Seek(Convert.ToDouble(sec)); return;
                 case "song": if (m.TryGetValue("title", out var t) && t is string title) pet?.MusicSong(Dj, title); return;
+            }
+        }
+
+        static bool External => Store.Settings.TryGetValue("musicSource", out var v) && v as string == "external";
+
+        /// <summary>外部播放器有變化：交給頁面；換歌時 DJ 報歌名，在播時大家跟著跳（和本機音樂一樣）</summary>
+        static string extKey;
+        static void OnExternal(Smtc.Info i)
+        {
+            if (window == null) return;
+            window.Run($"setExternal({(i == null ? "null" : Store.Json.Serialize(i))})");
+            SetPlaying(i != null && i.Playing);
+            var key = i == null ? null : i.App + "|" + i.Title;
+            if (key != extKey)
+            {
+                var announce = extKey != null && i != null && i.Playing && !string.IsNullOrEmpty(i.Title);   // 剛切過來那首不報
+                extKey = key;
+                if (announce) pet?.MusicSong(Dj, string.IsNullOrEmpty(i.Artist) ? i.Title : $"{i.Title} - {i.Artist}");
             }
         }
 
@@ -121,6 +152,7 @@ namespace CrossPet
                 ["repeat"] = Store.Flag("musicRepeat"),
                 ["volume"] = Store.Settings.TryGetValue("musicVolume", out var v) ? Convert.ToDouble(v) : 70,
                 ["pinned"] = Store.Flag("musicPinned"),
+                ["source"] = External ? "external" : "local",
             };
             window.Run($"setState({Store.Json.Serialize(state)})");
         }
