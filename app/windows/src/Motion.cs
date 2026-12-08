@@ -9,11 +9,14 @@ namespace CrossPet
     /// </summary>
     static class Motion
     {
-        public enum By { None, Toss, Play, Walk, Race, Line }   // Line：排排站（Lineup.cs）
+        public enum By { None, Toss, Play, Walk, Race, Line, Tag }   // Line：排排站（Lineup.cs）；Tag：鬼抓人（TagGame.cs）
 
         /// <summary>現在是誰在帶她</summary>
         public static By Of(ITossBody b) =>
-            RaceTrack.Runs(b) ? By.Race : Lineup.IsMoving(b) ? By.Line : Toss.IsMoving(b) ? By.Toss : Play.IsPlaying(b) ? By.Play : Wander.IsWalking(b) ? By.Walk : By.None;
+            RaceTrack.Runs(b) ? By.Race : Lineup.IsMoving(b) ? By.Line : TagGame.Plays(b) ? By.Tag : Toss.IsMoving(b) ? By.Toss : Play.IsPlaying(b) ? By.Play : Wander.IsWalking(b) ? By.Walk : By.None;
+
+        /// <summary>排排站、鬼抓人這種照劇本直接挪視窗的：重力、拉回地面、站到視窗上都先別管她</summary>
+        public static bool Scripted(ITossBody b) => Lineup.IsMoving(b) || TagGame.Plays(b);
 
         /// <summary>有空：在場、沒人在帶她、沒在玩小遊戲或賽跑、右鍵選單沒開著。ridingOk：站在視窗頂、陽台上也算有空</summary>
         public static bool Free(ITossBody b, bool ridingOk = false) =>
@@ -24,6 +27,7 @@ namespace CrossPet
         public static void Take(ITossBody b, By by, string why = "cancel")
         {
             if (by != By.Line) Lineup.Cancel(b);
+            if (by != By.Tag) TagGame.Cancel(b);
             if (by != By.Walk) Wander.Cancel(b);
             if (by != By.Play) Play.Cancel(b, why);
             if (by != By.Toss) Toss.Halt(b);

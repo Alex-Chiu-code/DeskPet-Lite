@@ -222,6 +222,15 @@ namespace CrossPet
                 fun.DropDownItems.Add(Item("叫醒大家", WakeAll));
                 if (EggRunning || RaceTrack.Running || RaceTrack.Gathering) fun.Enabled = false;
                 yield return fun;
+                // 鬼抓人（TagGame.cs）：只在活潑模式，右邊寫「活潑」提醒；玩著時變成「結束鬼抓人」
+                if (TagGame.Running) yield return Item("結束鬼抓人", TagGame.Stop);
+                else
+                {
+                    var tag = Item("鬼抓人", () => TagGame.Start(OnScreen().Cast<ITossBody>().ToList(), who));
+                    tag.ShortcutKeyDisplayString = "活潑";
+                    if (!Modes.IsLively || companions.Values.Count(c => c.IsReady) < 2 || EggRunning || RaceTrack.Running || RaceTrack.Gathering) tag.Enabled = false;
+                    yield return tag;
+                }
             }
             // 彩蛋（Pet.Egg.cs）：主角隨機挑，大家先冒煙藏起來，演完再回來。正在演、賽跑中時灰掉
             var egg = Item("召喚彩蛋", () => StartEgg("menu"));

@@ -3309,6 +3309,28 @@ function wakeNow() {
   show('yawn', true)
   sayBrief(pick(linesOf('wakeUp') || ['唔……早安', '我醒了～', '嗯……？', '還想睡……']))
 }
+// 鬼抓人（外殼 TagGame.cs 帶著跑）：跑的樣子、面向由外殼給；抓到、被抓、結束時的表情和台詞。不記小本子、不動好感度
+const TAG_LINES = {
+  start: ['我當鬼！', '來抓人囉～', '鬼抓人開始！', '被我抓到就換你當鬼！'],
+  caught: ['抓到了！換你當鬼！', '抓到你了！', '換你當鬼囉～', '抓～到～了！'],
+  got: ['啊！被抓到了…', '可惡！', '等著瞧！', '換我當鬼了！'],
+  end: ['好累喔～', '呼…好好玩', '再玩一次嘛', '跑不動了…'],
+}
+let tagTalk = 0
+function tagLine(k, p) { if (Date.now() < tagTalk && k !== 'start' && k !== 'end') return; if (Math.random() > p) return; tagTalk = Date.now() + 2500; sayBrief(pick(linesOf('tag_' + k) || TAG_LINES[k])) }
+function tagGo(dir) { if (director) return; stopDance(); wandering = 'tag'; wanderDir(dir); $('lean').classList.add('walking'); lastActive = Date.now(); show('happy', true) }
+function tagStart() { if (director) return; tagLine('start', 1) }
+function tagCaught() { if (director) return; lastActive = Date.now(); show('happy', true); tagLine('caught', .7) }
+function tagGot() { if (director) return; lastActive = Date.now(); show('surprised', true); tagLine('got', .6) }
+function tagEnd(played) {
+  if (director) return
+  if (wandering === 'tag') wandering = null
+  $('lean').classList.remove('walking'); wanderDir(1)
+  if (!played || aiActivity()) return
+  playFace(hasPose('tired') && Math.random() < .6 ? 'tired' : 'happy', 2500)
+  if (Math.random() < .6) tagLine('end', 1)
+}
+function tagAlone() { if (!director) sayBrief('要兩隻以上才能玩喔～') }
 // 疊高高（外殼 Platforms.cs）：把她丟到別隻頭上就疊起來。最上面的開心、說一句，8～16 秒後自己往旁邊跳下來；
 // 被踩著的苦著臉（restPose 換成累／嘟嘴）、先不說話，只有最底下的會慢慢走；上面的人走了，鬆一口氣。不記小本子、不動好感度
 const STACK_LINES = { top: ['我最高！', '風景真好～', '疊高高！', '看我站多高～'], free: ['呼……終於下來了', '輕鬆多了～', '好重喔……'] }
