@@ -148,6 +148,7 @@ namespace CrossPet
                 ["gptQuota"] = Store.Flag("gptQuota"), ["agyQuota"] = Store.Flag("agyQuota"), ["agyQuotaMode"] = AgyQuotaMode, ["gptQuotaNote"] = codexNote,
                 ["login"] = LoginEnabled, ["edgeDock"] = EdgeDockEnabled, ["dsQuota"] = DsQuotaEnabled, ["quotaAggregate"] = QuotaAggregate, ["codexResets"] = CodexResets, ["peakStyle"] = PeakStyle, ["quotaStyle"] = QuotaStyle, ["lang"] = Lang.Code, ["toss"] = Toss.Enabled, ["tossFloor"] = Toss.Floor, ["tossEdge"] = Toss.Edge, ["tossSpin"] = Toss.Spin, ["mode"] = Modes.Current, ["modes"] = Modes.State(), ["bubbleStyle"] = BubbleStyle, ["uiTheme"] = UiTheme.Code, ["dockReach"] = DockReach, ["links"] = Links, ["peakSkins"] = PeakSkins, ["appVersion"] = Store.Version, ["whatsNewSeen"] = Store.Settings.TryGetValue("whatsNewSeen", out var wns) && wns is string ws ? ws : Store.Version, ["powerSave"] = PowerSave, ["noSleep"] = NoSleep, ["treats"] = Foods.TreatsOn,
                 ["sitRemind"] = Store.Flag("sitRemind"), ["sitEvery"] = BreakEvery("sitEvery", 45), ["waterRemind"] = Store.Flag("waterRemind"), ["waterEvery"] = BreakEvery("waterEvery", 60),
+                ["mealRemind"] = Store.Flag("mealRemind"), ["sleepRemind"] = Store.Flag("sleepRemind"), ["sleepAt"] = SleepAt,
                 ["hideHotkey"] = HideHotkey, ["hotkeyFailed"] = hotkeyFailed,
                 // 多桌寵（設置頁「角色」頁）：開關、她們什麼時候去休息、固定主桌寵、友誼（主桌寵頁面最後一次發來的）
                 ["multiPets"] = MultiPetsOn, ["petsRest"] = PetsRest, ["friendship"] = friendshipRows ?? new object[0],
@@ -230,7 +231,10 @@ namespace CrossPet
                             break;
                         case "powerSave": Store.Settings["powerSave"] = on; Store.SaveSettings(); Js($"setPowerSave({(on ? "true" : "false")})"); break;
                         case "noSleep": Store.Settings["noSleep"] = on; Store.SaveSettings(); Js($"setNeverSleep({(on ? "true" : "false")})"); break;
-                        case "sitRemind": case "waterRemind": Store.Settings[key] = on; Store.SaveSettings(); Js(BreakRemindersJs); CompanionsJs(BreakRemindersJs); break;
+                        case "sitRemind": case "waterRemind": case "mealRemind": case "sleepRemind": Store.Settings[key] = on; Store.SaveSettings(); Js(BreakRemindersJs); CompanionsJs(BreakRemindersJs); break;
+                        case "sleepAt":
+                            if (value is string sa && Array.IndexOf(SleepChoices, sa) >= 0) { Store.Settings["sleepAt"] = sa; Store.SaveSettings(); Js(BreakRemindersJs); CompanionsJs(BreakRemindersJs); }
+                            break;
                         case "sitEvery": case "waterEvery":
                             if (BreakMinutes(value) is int every) { Store.Settings[key] = every; Store.SaveSettings(); Js(BreakRemindersJs); CompanionsJs(BreakRemindersJs); }
                             break;

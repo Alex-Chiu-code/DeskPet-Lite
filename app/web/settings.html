@@ -288,6 +288,10 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
     <div class="ctl"><select id="sitEvery" aria-label="久坐提醒間隔"><option value="30">每 30 分鐘</option><option value="45">每 45 分鐘</option><option value="60">每 60 分鐘</option><option value="90">每 90 分鐘</option><option value="120">每 120 分鐘</option></select><label class="switch"><input type="checkbox" data-key="sitRemind"><span></span></label></div></div>
   <div class="item"><div class="label">喝水提醒<small>隔一陣提醒你喝口水；夜裡 11 點到早上 7 點不提醒</small></div>
     <div class="ctl"><select id="waterEvery" aria-label="喝水提醒間隔"><option value="30">每 30 分鐘</option><option value="45">每 45 分鐘</option><option value="60">每 60 分鐘</option><option value="90">每 90 分鐘</option><option value="120">每 120 分鐘</option></select><label class="switch"><input type="checkbox" data-key="waterRemind"><span></span></label></div></div>
+  <div class="item"><div class="label">吃飯提醒<small>中午 12 點、傍晚 6 點提醒你吃飯；她在忙就晚一點說</small></div>
+    <div class="ctl"><label class="switch"><input type="checkbox" data-key="mealRemind"><span></span></label></div></div>
+  <div class="item"><div class="label">深夜催睡<small>到了這個時間還開著電腦，她催你去睡；之後每半小時再催一次，一晚最多三次</small></div>
+    <div class="ctl"><select id="sleepAt" aria-label="幾點開始催睡"><option value="23:00">晚上 11:00</option><option value="23:30">晚上 11:30</option><option value="00:00">半夜 12:00</option><option value="00:30">凌晨 12:30</option><option value="01:00">凌晨 1:00</option></select><label class="switch"><input type="checkbox" data-key="sleepRemind"><span></span></label></div></div>
 </div>
 
 <div class="card" data-tab="general">
@@ -388,7 +392,7 @@ function setState(s) {
   for (const b of $('aura').children) b.classList.toggle('on', b.dataset.v === s.aura)
   for (const b of $('peakStyle').children) b.classList.toggle('on', b.dataset.v === s.peakStyle)
   // 久坐、喝水提醒的間隔（外殼沒給就是默認的 45 / 60 分鐘）；正在選的時候不改
-  for (const [id, def] of [['sitEvery', 45], ['waterEvery', 60]]) if (document.activeElement !== $(id)) $(id).value = String(s[id] || def)
+  for (const [id, def] of [['sitEvery', 45], ['waterEvery', 60], ['sleepAt', '23:30']]) if (document.activeElement !== $(id)) $(id).value = String(s[id] || def)
   for (const b of $('quotaStyle').children) b.classList.toggle('on', b.dataset.v === (s.quotaStyle || 'text'))
   for (const b of $('lang').children) b.classList.toggle('on', b.dataset.v === (s.lang || 'zh-Hant'))
   // 陪伴／活潑模式（DeskPet-Lite）：每個模式各自的重力，外殼給的已含預設值（陪伴關、活潑開）
@@ -642,6 +646,7 @@ $('textLink').onclick = () => state?.textLinked === false
 // 還原：人物、文字都回 100%，並鎖上
 document.querySelector('[data-reset-size]').onclick = () => { post({ cmd: 'set', key: 'size', value: 1 }); post({ cmd: 'set', key: 'textLinked', value: true }) }
 for (const id of ['sitEvery', 'waterEvery']) $(id).onchange = () => post({ cmd: 'set', key: id, value: Number($(id).value) })
+$('sleepAt').onchange = () => post({ cmd: 'set', key: 'sleepAt', value: $('sleepAt').value })
 $('hideHotkey').onchange = () => post({ cmd: 'set', key: 'hideHotkey', value: $('hideHotkey').value })
 
 // 標籤頁：記住上次看的是哪一頁（每個人自己的小習慣，存不下也沒關係）

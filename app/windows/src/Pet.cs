@@ -104,6 +104,7 @@ namespace CrossPet
             var trayMenu = new Forms.ContextMenuStrip();
             trayMenu.Opening += (_, e) => { FillMenu(trayMenu, false, FocusPet); e.Cancel = false; };   // 大家平級：托盤選單 = 最近互動的那隻的選單；一隻都沒有時只有共用的項目
             tray.ContextMenuStrip = trayMenu;
+            Todo.Start(this);   // 待辦：視窗關著也照樣到點提醒
             tray.DoubleClick += (_, __) => Recenter();
             tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) CallMainBack(); };   // 畫面上一隻都沒有時：點托盤圖示叫最後互動的那隻回來
 

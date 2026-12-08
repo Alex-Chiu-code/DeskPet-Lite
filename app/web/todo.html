@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>待辦</title>
+<!--
+  待辦（DeskPet-Lite，右鍵「工具 ▸ 待辦…」，使用者 2026-12-09）。
+  上面寫要做的事、挑由誰提醒，按下輸入框才展開「星盤」挑時間（先點時、自動跳到分；上午／下午、今天／明天／挑日子、重複），
+  也可以用「10 分鐘後」這種快捷，或「不提醒」只記著。下面的清單分「今天」「之後・重複」「記著」「完成了」。
+  外殼（Todo.cs）交 setState({ owner, chars, items })；這裡發 { cmd: get / add / done / undo / del / clearDone / drag / min / close / height }。
+  時間規則（重複的下一次、到點）都在外殼 TodoRule.cs，這裡只負責挑時間、顯示。
+-->
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; user-select: none; }
+body { font: 13px/1.4 -apple-system, "Microsoft JhengHei UI", "PingFang TC", "Segoe UI", sans-serif; color: #f1e7df;
+  background: #241e1b; border: 1px solid #4a3d36; display: flex; flex-direction: column; --acc: #e8763a; --gold: #f2c46b; --navy: #1e2247; }
+button { font: inherit; }
+#bar { display: flex; align-items: center; gap: 8px; padding: 10px 10px 8px 12px; background: linear-gradient(var(--acc-t), transparent); flex: none; }
+#bar img { width: 28px; height: 28px; border-radius: 50%; background: var(--acc-t); object-fit: cover; }
+#bar b { font-size: 15px; }
+#bar .note { color: #a8998e; font-size: 12px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: #a8998e; cursor: pointer; }
+.wb:hover { background: #3a302b; color: #fff; }
+.wb svg { width: 10px; height: 10px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; }
+
+#add { margin: 0 10px; padding: 10px; border-radius: 12px; background: #2f2724; border: 1px solid #40352f; flex: none; }
+.row { display: flex; align-items: center; gap: 6px; }
+#text { flex: 1; min-width: 0; height: 34px; border-radius: 8px; border: 1px solid #4a3d36; background: #241e1b; color: inherit; padding: 0 10px; font: inherit; outline: none; user-select: text; }
+#text:focus { border-color: var(--acc); }
+#who { height: 34px; display: flex; align-items: center; gap: 5px; padding: 0 8px; border-radius: 8px; border: 1px solid #4a3d36; cursor: pointer; white-space: nowrap; max-width: 120px; }
+#who img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; flex: none; }
+#who span { overflow: hidden; text-overflow: ellipsis; }
+#who:hover { background: #3a302b; }
+#go { height: 34px; padding: 0 14px; border: none; border-radius: 8px; background: var(--acc); color: #fff; font-weight: 700; cursor: pointer; }
+#go:disabled { opacity: .45; cursor: default; }
+#whoList { position: absolute; z-index: 20; background: #2f2724; border: 1px solid #4a3d36; border-radius: 10px; padding: 4px; box-shadow: 0 6px 20px #0008; max-height: 260px; overflow: auto; display: none; }
+#whoList div { display: flex; align-items: center; gap: 7px; padding: 5px 10px 5px 6px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+#whoList div:hover, #whoList div.on { background: #40352f; }
+#whoList img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+
+/* 星盤：按下輸入框才展開 */
+#picker { display: none; margin-top: 10px; gap: 12px; }
+body.picking #picker { display: flex; }
+#picker.off #dial, #picker.off .side > :not(.always) { opacity: .3; pointer-events: none; }
+#dial { position: relative; width: 168px; height: 168px; border-radius: 50%; flex: none; cursor: pointer; touch-action: none;
+  background: radial-gradient(circle at 50% 45%, #2c3268 0, var(--navy) 60%, #141733 100%); box-shadow: 0 0 0 3px #6b5a3a, 0 0 0 5px #2a2320, 0 0 18px #f2c46b33 inset; }
+#dial .n { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; text-align: center; line-height: 26px; font-size: 12px; color: #cfd3f5; border-radius: 50%; pointer-events: none; }
+#dial .n.sel { background: var(--gold); color: #2a1f08; font-weight: 700; box-shadow: 0 0 10px var(--gold); }
+#dial .hand { position: absolute; left: 50%; top: 50%; width: 2px; background: var(--gold); transform-origin: 50% 100%; margin-left: -1px; pointer-events: none; transition: transform .15s; }
+#dial .hub { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: var(--gold); pointer-events: none; }
+#dial .star { position: absolute; width: 2px; height: 2px; background: #fff; border-radius: 50%; pointer-events: none; }
+#dial .mode { position: absolute; left: 0; right: 0; top: 56%; text-align: center; font-size: 10px; color: #8d93c9; pointer-events: none; }
+.side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+#big { font-size: 30px; font-weight: 700; color: var(--gold); line-height: 1.1; }
+#big span { cursor: pointer; border-radius: 6px; padding: 0 2px; }
+#big span.on { background: #f2c46b22; }
+#big small { font-size: 12px; color: #a8998e; font-weight: 400; margin-left: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { padding: 2px 9px; border-radius: 999px; border: 1px solid #4a3d36; color: #cbbdb2; cursor: pointer; font-size: 12px; white-space: nowrap; }
+.chip:hover { border-color: #7a6656; }
+.chip.on { border-color: var(--acc); color: #fff; background: var(--acc-t); }
+#quick { margin-top: 8px; }
+#quick .note { color: #8f8177; font-size: 12px; }
+#date { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+#msg { color: var(--gold); font-size: 12px; min-height: 0; margin-top: 4px; display: none; }
+#msg.show { display: block; }
+
+#list { flex: 1; overflow: auto; padding: 4px 10px 10px; min-height: 0; }
+#list::-webkit-scrollbar { width: 8px; } #list::-webkit-scrollbar-thumb { background: #4a3d36; border-radius: 4px; }
+.grp { display: flex; align-items: center; gap: 6px; margin: 10px 2px 5px; font-size: 12px; color: var(--acc-l); font-weight: 700; }
+.grp::before { content: ''; width: 3px; height: 12px; border-radius: 2px; background: var(--acc); }
+.grp button { margin-left: auto; border: none; background: none; color: #8f8177; cursor: pointer; font-size: 11px; }
+.grp button:hover { color: #fff; }
+.it { position: relative; display: flex; align-items: center; gap: 9px; padding: 8px 10px; margin-bottom: 6px; border-radius: 10px; background: #2f2724; border: 1px solid #40352f; }
+.it:hover { border-color: #5a4a40; }
+.it .ck { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--acc); flex: none; cursor: pointer; display: grid; place-items: center; }
+.it .ck:hover { background: var(--acc-t); }
+.it.done .ck { background: var(--acc); }
+.it.done .ck::after { content: ''; width: 8px; height: 4px; border: solid #fff; border-width: 0 0 2px 2px; transform: rotate(-45deg) translate(1px, -1px); }
+.it .tx { flex: 1; min-width: 0; }
+.it .tx div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.it.done .tx div { text-decoration: line-through; color: #8f8177; }
+.it .prog { height: 3px; border-radius: 2px; background: #40352f; margin-top: 5px; overflow: hidden; }
+.it .prog i { display: block; height: 100%; background: var(--acc); }
+.it .when { font-size: 12px; color: #a8998e; white-space: nowrap; }
+.it .when.soon { color: var(--acc-l); font-weight: 700; }
+.it .when.due { color: var(--gold); font-weight: 700; }
+.it img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; flex: none; }
+.it .del { position: absolute; right: -6px; top: -6px; width: 18px; height: 18px; border-radius: 50%; background: #5a4a40; color: #fff; font-size: 11px; line-height: 18px; text-align: center; cursor: pointer; display: none; }
+.it:hover .del { display: block; }
+.it .del:hover { background: #c0533a; }
+#empty { text-align: center; color: #8f8177; padding: 26px 10px; line-height: 1.8; }
+</style>
+</head>
+<body>
+<div id="bar"><img id="ava" alt=""><b>待辦</b><span class="note" id="note"></span>
+  <div class="wb" id="w-min" title="縮到工作列"><svg viewBox="0 0 10 10"><path d="M2 5h6"/></svg></div>
+  <div class="wb" id="w-close" title="關掉（到點照樣提醒）"><svg viewBox="0 0 10 10"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5"/></svg></div></div>
+<div id="add">
+  <div class="row"><input id="text" maxlength="200" placeholder="要做什麼？（按下這裡挑時間）" autocomplete="off">
+    <div id="who" title="由誰提醒你"><img alt=""><span></span></div><button id="go" disabled>新增</button></div>
+  <div id="picker">
+    <div id="dial"><div class="hand"></div><div class="hub"></div><div class="mode"></div></div>
+    <div class="side">
+      <div id="big"><span id="bh"></span>:<span id="bm"></span><small id="bsub"></small></div>
+      <div class="chips" id="ampm"><span class="chip" data-v="am">☀ 上午</span><span class="chip" data-v="pm">☾ 下午</span></div>
+      <div class="chips" id="day"><span class="chip" data-v="0">今天</span><span class="chip" data-v="1">明天</span><span class="chip" data-v="pick">📅 挑日子</span></div>
+      <div class="chips" id="rep"><span class="chip" data-v="none">不重複</span><span class="chip" data-v="daily">每天</span><span class="chip" data-v="weekdays">平日</span><span class="chip" data-v="weekly">每週</span></div>
+    </div>
+  </div>
+  <div class="row chips" id="quick" style="display:none"><span class="note">或者：</span><span class="chip" data-m="10">10 分鐘後</span><span class="chip" data-m="30">30 分鐘後</span><span class="chip" data-m="60">1 小時後</span><span class="chip" data-m="0" id="noTime">不提醒</span></div>
+  <div id="msg"></div>
+  <input type="date" id="date">
+</div>
+<div id="list"><div id="inner"></div></div>
+<div id="whoList"></div>
+<script>
+const $ = id => document.getElementById(id)
+const post = m => window.chrome?.webview?.postMessage(m)
+let S = { owner: null, chars: [], items: [] }
+let who = null            // 這次新增由誰提醒（角色 id）
+// 挑的時間：hour 0–23、minute 0–55（5 分一格）、day = 那天 0 點、repeat；noTime = 不提醒只記著
+const P = { hour: 9, minute: 0, day: null, repeat: 'none', noTime: false, mode: 'h' }
+
+// ---- 配色：深色底，強調色跟打開它的那隻 ----
+function rgb(hex) { const n = parseInt((hex || '#e8763a').replace('#', ''), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255] }
+function theme(accent) {
+  const a = rgb(accent), r = document.body.style, mix = (t, c) => a.map((v, i) => Math.round(v + (c[i] - v) * t))
+  r.setProperty('--acc', `rgb(${a})`); r.setProperty('--acc-l', `rgb(${mix(.35, [255, 255, 255])})`); r.setProperty('--acc-t', `rgba(${a},.22)`)
+}
+
+// ---- 外殼交來的 ----
+function setState(s) {
+  const first = !S.owner
+  S = s
+  if (s.owner) {
+    theme(s.owner.accent); $('ava').src = s.owner.avatar; $('note').textContent = `${s.owner.name} 幫你記著`
+    if (first || !s.chars.some(c => c.id === who)) who = s.owner.id
+  }
+  whoShow(); render(); fit()
+}
+const charOf = id => S.chars.find(c => c.id === id) || (S.owner?.id === id ? S.owner : null)
+
+// ---- 由誰提醒 ----
+function whoShow() { const c = charOf(who); $('who').querySelector('img').src = c?.avatar || ''; $('who').querySelector('span').textContent = c?.name || '—' }
+$('who').onclick = e => {
+  const L = $('whoList')
+  if (L.style.display === 'block') { L.style.display = 'none'; return }
+  L.innerHTML = ''
+  for (const c of S.chars) {
+    const d = document.createElement('div'); d.className = c.id === who ? 'on' : ''
+    d.innerHTML = `<img src="${c.avatar}" alt="">`; d.appendChild(document.createTextNode(c.name))
+    d.onclick = () => { who = c.id; whoShow(); L.style.display = 'none' }
+    L.appendChild(d)
+  }
+  const r = $('who').getBoundingClientRect()
+  L.style.display = 'block'; L.style.top = r.bottom + 4 + 'px'; L.style.left = Math.max(6, r.right - L.offsetWidth) + 'px'
+  e.stopPropagation()
+}
+document.addEventListener('click', e => { if (!$('whoList').contains(e.target)) $('whoList').style.display = 'none' })
+
+// ---- 星盤 ----
+const dayStart = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x }
+const today = () => dayStart(new Date())
+function resetPicker() {
+  const t = new Date(Date.now() + 60 * 60000)          // 預設：一小時後（取整到 5 分）
+  P.hour = t.getHours(); P.minute = Math.ceil(t.getMinutes() / 5) * 5
+  if (P.minute === 60) { P.minute = 0; P.hour = (P.hour + 1) % 24 }
+  P.day = P.hour < new Date().getHours() ? dayStart(Date.now() + 864e5) : today()
+  P.repeat = 'none'; P.noTime = false; P.mode = 'h'
+  drawPicker()
+}
+function stars() {
+  let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280
+  for (let i = 0; i < 22; i++) {
+    const s = document.createElement('div'); s.className = 'star'
+    const a = rnd() * Math.PI * 2, r = 18 + rnd() * 50
+    s.style.left = 84 + Math.cos(a) * r + 'px'; s.style.top = 84 + Math.sin(a) * r + 'px'; s.style.opacity = .3 + rnd() * .6
+    $('dial').appendChild(s)
+  }
+}
+function drawPicker() {
+  const D = $('dial')
+  D.querySelectorAll('.n').forEach(n => n.remove())
+  const h12 = P.hour % 12 || 12
+  for (let i = 1; i <= 12; i++) {
+    const v = P.mode === 'h' ? i : (i % 12) * 5, a = i / 12 * Math.PI * 2
+    const n = document.createElement('div'); n.className = 'n'
+    n.textContent = P.mode === 'h' ? v : String(v).padStart(2, '0')
+    if (P.mode === 'h' ? v === h12 : v === P.minute) n.classList.add('sel')
+    n.style.left = 84 + Math.sin(a) * 66 + 'px'; n.style.top = 84 - Math.cos(a) * 66 + 'px'
+    D.appendChild(n)
+  }
+  const hand = D.querySelector('.hand'), len = P.mode === 'h' ? 52 : 60
+  hand.style.height = len + 'px'; hand.style.marginTop = -len + 'px'
+  hand.style.transform = `rotate(${P.mode === 'h' ? h12 * 30 : P.minute * 6}deg)`
+  D.querySelector('.mode').textContent = P.mode === 'h' ? '點選幾點' : '點選幾分'
+  $('bh').textContent = h12; $('bm').textContent = String(P.minute).padStart(2, '0')
+  $('bh').classList.toggle('on', P.mode === 'h'); $('bm').classList.toggle('on', P.mode === 'm')
+  $('bsub').textContent = `${P.hour < 12 ? '上午' : '下午'}・${dayName(P.day)}`
+  for (const c of $('ampm').children) c.classList.toggle('on', (P.hour < 12) === (c.dataset.v === 'am'))
+  const d = (P.day - today()) / 864e5
+  for (const c of $('day').children) c.classList.toggle('on', c.dataset.v === 'pick' ? d > 1 : Number(c.dataset.v) === d)
+  for (const c of $('rep').children) c.classList.toggle('on', c.dataset.v === P.repeat)
+  $('picker').classList.toggle('off', P.noTime); $('noTime').classList.toggle('on', P.noTime)
+}
+const WEEK = '日一二三四五六'
+function dayName(d) {
+  const n = Math.round((dayStart(d) - today()) / 864e5)
+  if (n === 0) return '今天'; if (n === 1) return '明天'; if (n === 2) return '後天'
+  return `${d.getMonth() + 1}/${d.getDate()}（${WEEK[d.getDay()]}）`
+}
+// 在星盤上點／拖：看角度挑最近的那格；點完「時」自動跳到「分」
+function dialPick(e, release) {
+  const r = $('dial').getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2
+  let a = Math.atan2(x, -y) / (Math.PI * 2); if (a < 0) a += 1
+  if (P.mode === 'h') { const h = Math.round(a * 12) % 12; P.hour = (P.hour >= 12 ? 12 : 0) + h }
+  else P.minute = (Math.round(a * 12) % 12) * 5
+  P.noTime = false
+  if (release && P.mode === 'h') P.mode = 'm'
+  drawPicker()
+}
+let dragging = false
+$('dial').addEventListener('pointerdown', e => { dragging = true; $('dial').setPointerCapture(e.pointerId); dialPick(e) })
+$('dial').addEventListener('pointermove', e => { if (dragging) dialPick(e) })
+$('dial').addEventListener('pointerup', e => { if (dragging) { dragging = false; dialPick(e, true) } })
+$('dial').addEventListener('wheel', e => {
+  e.preventDefault(); const k = e.deltaY < 0 ? 1 : -1
+  if (P.mode === 'h') P.hour = (P.hour + k + 24) % 24; else P.minute = (P.minute + k * 5 + 60) % 60
+  P.noTime = false; drawPicker()
+}, { passive: false })
+$('bh').onclick = () => { P.mode = 'h'; drawPicker() }
+$('bm').onclick = () => { P.mode = 'm'; drawPicker() }
+for (const c of $('ampm').children) c.onclick = () => { const pm = c.dataset.v === 'pm'; if ((P.hour >= 12) !== pm) P.hour = (P.hour + 12) % 24; P.noTime = false; drawPicker() }
+for (const c of $('day').children) c.onclick = () => {
+  if (c.dataset.v === 'pick') { const el = $('date'); el.min = isoDay(today()); el.value = isoDay(P.day); try { el.showPicker() } catch { el.click() } return }
+  P.day = dayStart(Date.now() + Number(c.dataset.v) * 864e5); P.noTime = false; drawPicker()
+}
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+$('date').onchange = () => { const [y, m, d] = $('date').value.split('-').map(Number); if (y) { P.day = new Date(y, m - 1, d); P.noTime = false; drawPicker() } }
+for (const c of $('rep').children) c.onclick = () => { P.repeat = c.dataset.v; P.noTime = false; drawPicker() }
+// 快捷：10 分鐘後……直接新增（有寫字的話）；「不提醒」只記著
+for (const c of $('quick').querySelectorAll('.chip')) c.onclick = () => {
+  const m = Number(c.dataset.m)
+  if (!m) { P.noTime = !P.noTime; drawPicker(); return }
+  const t = new Date(Date.now() + m * 60000)
+  P.day = dayStart(t); P.hour = t.getHours(); P.minute = t.getMinutes(); P.repeat = 'none'; P.noTime = false
+  drawPicker(); add(t.getTime())
+}
+
+// ---- 新增 ----
+function openPicker(on) {
+  if (document.body.classList.contains('picking') === on) return
+  document.body.classList.toggle('picking', on); $('quick').style.display = on ? 'flex' : 'none'
+  if (on) resetPicker()
+  fit()
+}
+$('text').addEventListener('focus', () => openPicker(true))
+$('text').addEventListener('input', () => { $('go').disabled = !$('text').value.trim() })
+$('text').addEventListener('keydown', e => { if (e.key === 'Enter') add(); else if (e.key === 'Escape') { $('text').value = ''; $('go').disabled = true; openPicker(false); $('text').blur() } })
+$('go').onclick = () => add()
+function add(exact) {
+  const text = $('text').value.trim()
+  if (!text) { $('text').focus(); return flash('先寫要做什麼') }
+  let at = 0
+  if (!P.noTime) {
+    if (exact) at = exact
+    else {
+      const t = new Date(P.day); t.setHours(P.hour, P.minute, 0, 0); at = t.getTime()
+      if (at <= Date.now() && P.repeat === 'none') { t.setDate(t.getDate() + 1); at = t.getTime(); flash('那個時間已經過了，排到明天') }
+    }
+  }
+  post({ cmd: 'add', text, who, at, repeat: P.noTime ? 'none' : P.repeat })
+  $('text').value = ''; $('go').disabled = true
+  openPicker(false); $('text').blur()
+}
+let msgTimer = 0
+function flash(t) { $('msg').textContent = t; $('msg').classList.add('show'); clearTimeout(msgTimer); msgTimer = setTimeout(() => { $('msg').classList.remove('show'); fit() }, 2800); fit() }
+// 點到別處收起星盤（還沒寫字的話）
+document.addEventListener('pointerdown', e => {
+  if (document.body.classList.contains('picking') && !$('add').contains(e.target) && !$('whoList').contains(e.target) && !$('text').value.trim()) openPicker(false)
+})
+
+// ---- 清單 ----
+function when(i) {
+  const t = new Date(i.at), hh = t.getHours(), hm = `${hh % 12 || 12}:${String(t.getMinutes()).padStart(2, '0')}`
+  const part = hh < 6 ? '凌晨' : hh < 12 ? '上午' : hh < 18 ? '下午' : '晚上'
+  if (i.repeat === 'daily') return `每天 ${part} ${hm}`
+  if (i.repeat === 'weekdays') return `平日 ${part} ${hm}`
+  if (i.repeat === 'weekly') return `每週${WEEK[t.getDay()]} ${part} ${hm}`
+  const n = Math.round((dayStart(t) - today()) / 864e5)
+  return `${n === 0 ? '' : dayName(t) + ' '}${part} ${hm}`
+}
+function render() {
+  const L = $('inner'), now = Date.now(), end = today().getTime() + 864e5
+  const todo = S.items.filter(i => !i.done)
+  const groups = [
+    ['今天', todo.filter(i => i.at && (i.fired || i.at < end)).sort((a, b) => a.at - b.at)],
+    ['之後・重複', todo.filter(i => i.at && !i.fired && i.at >= end).sort((a, b) => a.at - b.at)],
+    ['記著', todo.filter(i => !i.at)],
+    ['完成了', S.items.filter(i => i.done).sort((a, b) => b.doneAt - a.doneAt)],
+  ]
+  L.innerHTML = ''
+  if (!S.items.length) { L.innerHTML = '<div id="empty">還沒有待辦<br>在上面寫下要做的事，到時間她會提醒你</div>'; return }
+  for (const [name, list] of groups) {
+    if (!list.length) continue
+    const g = document.createElement('div'); g.className = 'grp'; g.textContent = name
+    if (name === '完成了') { const b = document.createElement('button'); b.textContent = '清掉'; b.onclick = () => post({ cmd: 'clearDone' }); g.appendChild(b) }
+    L.appendChild(g)
+    for (const i of list) L.appendChild(row(i, now))
+  }
+}
+function row(i, now) {
+  const el = document.createElement('div'); el.className = 'it' + (i.done ? ' done' : '')
+  const ck = document.createElement('div'); ck.className = 'ck'; ck.title = i.done ? '還沒做完' : i.repeat !== 'none' ? '這次做完了（排到下一次）' : '做完了'
+  ck.onclick = () => post({ cmd: i.done ? 'undo' : 'done', id: i.id })
+  const tx = document.createElement('div'); tx.className = 'tx'
+  const t = document.createElement('div'); t.textContent = i.text; t.title = i.text; tx.appendChild(t)
+  const w = document.createElement('span'); w.className = 'when'
+  const left = i.at - now
+  if (i.done) { const d = new Date(i.doneAt); w.textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')} 完成` }
+  else if (i.fired) { w.textContent = '到了！'; w.classList.add('due') }
+  else if (i.at && left > 0 && left <= 3600e3) {
+    w.textContent = `${Math.max(1, Math.ceil(left / 60000))} 分鐘後`; w.classList.add('soon')
+    const p = document.createElement('div'); p.className = 'prog'; p.innerHTML = `<i style="width:${100 - left / 3600e3 * 100}%"></i>`; tx.appendChild(p)
+  } else if (i.at) w.textContent = when(i)
+  const c = charOf(i.who), im = document.createElement('img'); im.src = c?.avatar || ''; im.title = c ? `${c.name} 提醒你` : ''
+  const del = document.createElement('div'); del.className = 'del'; del.textContent = '✕'; del.title = '刪掉'
+  del.onclick = () => post({ cmd: 'del', id: i.id })
+  el.append(ck, tx, w, im, del)
+  return el
+}
+setInterval(() => { if (!document.hidden) render() }, 30000)   // 「N 分鐘後」跟著走
+
+// ---- 視窗 ----
+function fit() {
+  requestAnimationFrame(() => {
+    const head = $('bar').offsetHeight + $('add').offsetHeight
+    const want = head + Math.max(140, Math.min(380, $('inner').offsetHeight + 14)) + 4
+    post({ cmd: 'height', h: Math.round(want), min: 300 })
+  })
+}
+$('bar').addEventListener('mousedown', e => { if (e.button === 0 && !e.target.closest('.wb')) post({ cmd: 'drag' }) })
+$('w-min').onclick = () => post({ cmd: 'min' })
+$('w-close').onclick = () => post({ cmd: 'close' })
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.activeElement !== $('text')) post({ cmd: 'close' }) })
+
+stars(); resetPicker(); theme('#e8763a')
+post({ cmd: 'get' })
+</script>
+</body>
+</html>

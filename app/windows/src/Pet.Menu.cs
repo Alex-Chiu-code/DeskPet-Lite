@@ -153,6 +153,8 @@ namespace CrossPet
         {
             // 音樂台（Music.cs）：點的那隻當 DJ；開著時換 DJ，音樂不斷
             yield return Item(Music.Open && who != null && who.Character == Music.Dj ? "音樂台（她在當 DJ）…" : "音樂台…", () => OpenMusic(who));
+            // 待辦（Todo.cs）：點的那隻打開，新增的預設由她提醒
+            yield return Item(Todo.Open ? "待辦（開著）…" : "待辦…", () => OpenTodo(who));
             // 陪讀（Pet.Study.cs）：要有一隻陪
             if (who == null) yield break;
             if (Studying) yield return Item($"陪讀中（剩 {StudyLeft} 分）— 結束", () => EndStudy(false));

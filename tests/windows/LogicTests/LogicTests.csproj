@@ -28,5 +28,6 @@
     <Compile Include="../../../app/windows/src/BallPhysics.cs" />
     <Compile Include="../../../app/windows/src/Economy.cs" />
     <Compile Include="../../../app/windows/src/RacePlan.cs" />
+    <Compile Include="../../../app/windows/src/TodoRule.cs" />
   </ItemGroup>
 </Project>

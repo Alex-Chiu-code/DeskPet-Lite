@@ -384,6 +384,7 @@ static class Program
         TossTests();
         BallTests();
         EconomyTests();
+        TodoTests();
         GameChecks();
         Console.WriteLine(fails == 0 ? "全部通過" : $"{fails} 項失敗");
         return fails == 0 ? 0 : 1;
@@ -587,6 +588,34 @@ static class Program
             if (scored < 0) scored = k;
         }
         return (scored, asleep);
+    }
+
+    static void TodoTests()
+    {
+        var mon = new DateTime(2026, 12, 7, 8, 0, 0);   // 星期一 8:00
+        Check("待辦：每天，過了兩天多 → 下一個 8 點", TodoRule.Next(mon, "daily", new DateTime(2026, 12, 9, 9, 0, 0)) == new DateTime(2026, 12, 10, 8, 0, 0));
+        Check("待辦：每天，還沒到今天 8 點 → 今天 8 點", TodoRule.Next(mon, "daily", new DateTime(2026, 12, 9, 7, 0, 0)) == new DateTime(2026, 12, 9, 8, 0, 0));
+        Check("待辦：平日，週五過了 → 下週一", TodoRule.Next(new DateTime(2026, 12, 11, 8, 0, 0), "weekdays", new DateTime(2026, 12, 11, 9, 0, 0)) == new DateTime(2026, 12, 14, 8, 0, 0));
+        Check("待辦：平日，新增在週六 → 挪到週一", TodoRule.First(new DateTime(2026, 12, 12, 8, 0, 0), "weekdays") == new DateTime(2026, 12, 14, 8, 0, 0));
+        Check("待辦：每週，過了三週 → 第四週", TodoRule.Next(mon, "weekly", new DateTime(2026, 12, 28, 9, 0, 0)) == new DateTime(2027, 1, 4, 8, 0, 0));
+        Check("待辦：不重複就原樣", TodoRule.Next(mon, "none", new DateTime(2026, 12, 9, 9, 0, 0)) == mon);
+
+        var now = new DateTime(2026, 12, 9, 15, 30, 0);
+        var once = new TodoItem { Id = "a", Text = "交報告", At = TodoRule.Ms(now.AddMinutes(-1)) };
+        var daily = new TodoItem { Id = "b", Text = "喝藥", Repeat = "daily", At = TodoRule.Ms(now.AddMinutes(-5)) };
+        var later = new TodoItem { Id = "c", Text = "倒垃圾", At = TodoRule.Ms(now.AddHours(1)) };
+        var noTime = new TodoItem { Id = "d", Text = "買牛奶" };
+        var list = new List<TodoItem> { once, daily, later, noTime };
+        var due = TodoRule.Due(list, now);
+        Check("待辦：到點的照先後提醒、沒到的和沒時間的不提", due.Count == 2 && due[0] == daily && due[1] == once);
+        Check("待辦：不重複的提醒過就記著，不再提", once.Fired && TodoRule.Due(list, now.AddMinutes(1)).Count == 0);
+        Check("待辦：每天的排到明天同一時間", TodoRule.Local(daily.At) == now.AddMinutes(-5).AddDays(1));
+        TodoRule.Complete(once, now);
+        Check("待辦：勾完成", once.Done && once.DoneAt == TodoRule.Ms(now));
+        TodoRule.Complete(daily, now);
+        Check("待辦：重複的勾完成 = 跳過下一次（還沒到點先做完）", !daily.Done && TodoRule.Local(daily.At) == now.AddMinutes(-5).AddDays(2));
+        Check("待辦：完成的三天內留著", !TodoRule.Prune(list, now.AddDays(2)) && list.Contains(once));
+        Check("待辦：完成超過三天清掉", TodoRule.Prune(list, now.AddDays(4)) && !list.Contains(once));
     }
 
     static void EconomyTests()

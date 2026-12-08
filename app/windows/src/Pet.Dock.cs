@@ -37,8 +37,12 @@ namespace CrossPet
         static readonly int[] BreakChoices = { 30, 45, 60, 90, 120 };
         static int? BreakMinutes(object v) { try { var n = Convert.ToInt32(v); return Array.IndexOf(BreakChoices, n) >= 0 ? n : (int?)null; } catch { return null; } }
         static int BreakEvery(string key, int fallback) => Store.Settings.TryGetValue(key, out var v) ? BreakMinutes(v) ?? fallback : fallback;
+        /// <summary>吃飯提醒、深夜催睡（默認關，使用者 2026-12-09）：催睡時間只認設置頁的幾個選項；計時和判斷在網頁（daily-reminders.js）</summary>
+        static readonly string[] SleepChoices = { "23:00", "23:30", "00:00", "00:30", "01:00" };
+        static string SleepAt => Store.Settings.TryGetValue("sleepAt", out var v) && v is string s && Array.IndexOf(SleepChoices, s) >= 0 ? s : "23:30";
         static string BreakRemindersJs =>
-            $"setBreakReminders({{ sit: {(Store.Flag("sitRemind") ? "true" : "false")}, sitEvery: {BreakEvery("sitEvery", 45)}, water: {(Store.Flag("waterRemind") ? "true" : "false")}, waterEvery: {BreakEvery("waterEvery", 60)} }})";
+            $"setBreakReminders({{ sit: {(Store.Flag("sitRemind") ? "true" : "false")}, sitEvery: {BreakEvery("sitEvery", 45)}, water: {(Store.Flag("waterRemind") ? "true" : "false")}, waterEvery: {BreakEvery("waterEvery", 60)}, " +
+            $"meal: {(Store.Flag("mealRemind") ? "true" : "false")}, sleep: {(Store.Flag("sleepRemind") ? "true" : "false")}, sleepAt: {Q(SleepAt)} }})";
         /// <summary>額度合併顯示（默認關）：小窗把各家 AI 的額度排成幾行，而不是隻顯示當前角色的。怎麼排在網頁裡（quota-aggregate.js）</summary>
         static bool QuotaAggregate => Store.Flag("quotaAggregate");
         static string QuotaStyle => Store.Settings.TryGetValue("quotaStyle", out var v) && v is string s && s == "bars" ? "bars" : "text";   // 額度怎麼顯示：text 文字（默認）/ bars 額度條（網頁層 quota-bars.js）

@@ -296,6 +296,7 @@ addEventListener('error', e => {
 <script src="follow-policy.js"></script>
 <script src="codex-resets.js"></script>
 <script src="break-reminders.js"></script>
+<script src="daily-reminders.js"></script>
 <script src="whats-new.js"></script>
 <script src="peak-hours.js"></script>
 <script src="companions.js"></script>
@@ -350,6 +351,15 @@ const LOCAL_LINES = {
   // 久坐、喝水提醒（見「久坐、喝水提醒」；角色在 character.json 的 lines 裡寫了同名鍵就用角色的）
   remindSit: ['坐好久啦，起來走走～', '站起來伸個懶腰吧！', '起來活動一下，我等你～', '腰痠了吧？起來動一動'],
   remindWater: ['喝口水吧～', '該喝水啦，咕嘟咕嘟', '杯子空了沒？去倒點水', '休息一下，喝口水再繼續'],
+  // 吃飯提醒、深夜催睡（見「吃飯、催睡」；角色可以在 lines 裡寫同名鍵）
+  remindLunch: ['中午了，去吃飯吧！', '午餐時間～吃飽才有力氣', '肚子餓了沒？先去吃飯'],
+  remindDinner: ['晚餐時間到了～', '該吃晚飯啦，別餓著', '先去吃飯，回來再繼續'],
+  remindSleep: ['很晚了，早點睡吧～', '該睡覺了喔，明天還要早起', '夜深了，今天就到這裡吧？'],
+  remindSleepAgain: ['還不睡嗎……', '真的很晚了啦！快去睡', '我都睏了，你也該睡了吧', '再不睡明天會很累喔'],
+  // 待辦到點（Todo.cs）：{t} = 待辦內容；託別人提醒時 {a} = 託付的角色
+  remindTodo: ['時間到了！該「{t}」了', '提醒你：{t}', '叮咚～「{t}」的時間到了', '別忘了：{t}'],
+  remindTodoFor: ['{a} 要我提醒你：{t}', '{a} 託我跟你說：{t}'],
+  remindTodoLate: ['剛才該「{t}」……做了沒？', '差點忘了，剛才是「{t}」的時間'],
 }
 Object.assign(LOCAL_LINES, CodexResets.LINES)   // 重置提醒的默認臺詞（角色自己寫了同名鍵就用角色的）
 // 新加的姿態還沒畫立繪時，先用哪張頂上
@@ -798,6 +808,7 @@ function loadBreaks() {
 function saveBreaks(b) { try { localStorage.setItem(BREAKS_KEY, JSON.stringify(b)) } catch {} }
 // 外殼調（每隻頁面都給）：{ sit: 開沒開, sitEvery: 分鐘, water, waterEvery }。開關或間隔變了的那項從現在重新算
 function setBreakReminders(o) {
+  saveDaily({ ...loadDaily(), cfg: { meal: !!o?.meal, sleep: !!o?.sleep, sleepAt: o?.sleepAt } })
   const minutes = (k, every) => (o?.[k] ? (BreakReminders.CHOICES.includes(Number(every)) ? Number(every) : BreakReminders.DEFAULTS[k]) : 0)
   const cfg = { sit: minutes('sit', o?.sitEvery), water: minutes('water', o?.waterEvery) }
   const b = loadBreaks()
@@ -818,12 +829,44 @@ function remindBreak(kind) {
   say(pick(linesOf(kind === 'sit' ? 'remindSit' : 'remindWater') || ['']))
   revertTimer = characterTimeout(() => { setPose(restPose()); say('') }, BREAK_SHOW_MS)
 }
+// ---- 吃飯、催睡（設置裡默認關；幾點說在 daily-reminders.js）：和久坐、喝水同一套——說話的那隻說，記在共用的 localStorage ----
+// 吃飯：她在忙就等（一小時內）；催睡：AI 在跑也照催（就是要叫你別再熬夜），只有彩蛋、道別、更新這種真的走不開才等
+const DAILY_KEY = 'deskpet-lite-daily'
+function loadDaily() { try { const d = JSON.parse(localStorage.getItem(DAILY_KEY)); if (d?.cfg) return d } catch {} return { cfg: {}, state: { said: [] } } }
+function saveDaily(d) { try { localStorage.setItem(DAILY_KEY, JSON.stringify(d)) } catch {} }
+const sleepBusy = () => !!(egg || updatingNow || farewellLine !== null || tucked || characterTimer || devHeld() || devActive)
+function remindDaily(s) {
+  clearTimeout(pending); clearTimeout(revertTimer)
+  lastActive = Date.now(); shownAt = Date.now()
+  const key = s.kind === 'lunch' ? 'remindLunch' : s.kind === 'dinner' ? 'remindDinner' : s.n ? 'remindSleepAgain' : 'remindSleep'
+  const busyNow = aiActivity()
+  if (!busyNow) setPose(s.kind === 'sleep' ? 'yawn' : 'eat', true)
+  const line = pick(linesOf(key) || LOCAL_LINES[key])
+  say(line)
+  revertTimer = characterTimeout(() => { if (!aiActivity()) setPose(restPose()); if ($('bubble').textContent === line) say('') }, BREAK_SHOW_MS)
+}
+// 待辦到點（外殼 Pet.Todo.cs 挑好由誰說）：驚訝一下、說一分鐘，不用點。忙著也說（時間是你自己訂的）
+const TODO_SHOW_MS = 60000
+function remindTodo(text, asker, late) {
+  if (director || !charId) return
+  clearTimeout(pending); clearTimeout(revertTimer)
+  lastActive = Date.now(); shownAt = Date.now()
+  const key = late ? 'remindTodoLate' : asker ? 'remindTodoFor' : 'remindTodo'
+  const line = pick(linesOf(key) || LOCAL_LINES[key]).replaceAll('{t}', text).replaceAll('{a}', asker || '')
+  if (!aiActivity()) setPose('surprised', true)
+  say(line)
+  revertTimer = characterTimeout(() => { if (!aiActivity()) setPose(restPose()); if ($('bubble').textContent === line) say('') }, TODO_SHOW_MS)
+}
 setInterval(() => {
   if (!speaker || pageHidden || !charId || char()?.egg) return
   const b = loadBreaks()
   const r = BreakReminders.tick(b.state, b.cfg, Date.now(), breakBusy())
   saveBreaks({ cfg: b.cfg, state: r.state })
-  if (r.say) remindBreak(r.say)
+  if (r.say) { remindBreak(r.say); return }
+  const d = loadDaily()
+  const dr = DailyReminders.tick(d.state, d.cfg, Date.now(), k => (k === 'sleep' ? sleepBusy() : breakBusy()))
+  saveDaily({ cfg: d.cfg, state: dr.state })
+  if (dr.say) remindDaily(dr.say)
 }, 60000)
 
 // ---- Codex 重置提醒（設置裡默認關；數據來自第三方網站 codex-resets.com，判斷見 codex-resets.js）----
