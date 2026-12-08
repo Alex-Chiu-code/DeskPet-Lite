@@ -79,6 +79,12 @@ html.aura-off #aura, html.aura-off .aura-rings { display: none; }
 #lean.walking { animation: walkSway .44s ease-in-out infinite; }
 #lean.hop { animation: hopOnce .55s cubic-bezier(.3,1.5,.5,1) 1; }
 #lean.crouch { scale: 1.05 .92; }
+/* 音樂台（Music.cs）：放音樂時跟著節奏左右搖、一拍一拍輕輕彈（活潑模式）；頭上飄 ♪（兩種模式都有） */
+#lean.dance { animation: danceSway .96s ease-in-out infinite; }
+@keyframes danceSway { 0%, 100% { rotate: -4deg; translate: 0 0; } 25% { translate: 0 -2.5%; } 50% { rotate: 4deg; translate: 0 0; } 75% { translate: 0 -2.5%; } }
+.music-note { position: absolute; z-index: 30; pointer-events: none; font-size: 22px; color: var(--note-color, #e8763a); text-shadow: 0 1px 2px rgba(0,0,0,.25);
+  animation: noteUp 2.4s ease-out forwards; }
+@keyframes noteUp { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 10px), -70px) scale(1.1) rotate(var(--rot, 12deg)); } }
 @keyframes walkSway { 0%, 100% { translate: 0 0; rotate: calc(var(--dir, 1) * 2deg); } 50% { translate: 0 -2%; rotate: calc(var(--dir, 1) * 5deg); } }
 @keyframes hopOnce { 0% { translate: 0 0; scale: 1.04 .94; } 40% { translate: 0 -8%; scale: .97 1.04; } 100% { translate: 0 0; scale: 1 1; } }
 #body { position: absolute; left: 17.8%; top: 21.1%; width: 64.5%; height: 75%; transform-origin: 50% 100%; pointer-events: auto; }
@@ -2925,6 +2931,35 @@ function tumbleFrame(now) {
 }
 // ---- 活潑模式（DeskPet-Lite，docs/superpowers/specs/lite-modes-design.md 第 2、4、5 項）----
 // 什麼時候走、走哪種由這裡決定（這裡知道她忙不忙）；移動視窗由外殼做（Wander.cs），走完外殼調 wanderDone(原因)。
+// ---- 音樂台（Music.cs，外殼 setMusic / musicDjStart / musicSong）：照 AIC。DJ 換歌時報歌名；
+// 放音樂時活潑模式一陣一陣跟著跳（跳 12～25 秒、休息 15～35 秒，休息時照常走動玩耍；走路、玩遊戲、被拎著時不跳），
+// 陪伴模式不亂動，只有頭上偶爾冒 ♪。總管（看不見）什麼都不做。不記小本子、不動好感度 ----
+let musicOn = false, dancing = false, danceUntil = 0, danceNext = 0, nextNote = 0
+function setMusic(on) { musicOn = !!on; if (!musicOn) stopDance() }
+function musicDjStart() { if (!director) say(pick(['我來放音樂！🎧', '今天由我當 DJ～', '想聽什麼？我來放！', '交給我吧～♪'])) }
+function musicSong(t) { if (!director && t) say(pick([`🎵 ${t}`, `下一首是「${t}」～`, `🎵 ${t}！我喜歡這首`])) }
+function stopDance() { dancing = false; $('lean').classList.remove('dance') }
+function musicNote() {
+  const n = document.createElement('div')
+  n.className = 'music-note'
+  n.textContent = pick(['♪', '♫', '♪'])
+  n.style.left = (38 + Math.random() * 24) + '%'; n.style.top = (14 + Math.random() * 10) + '%'
+  n.style.setProperty('--dx', (Math.random() * 40 - 20) + 'px'); n.style.setProperty('--rot', (Math.random() * 30 - 15) + 'deg')
+  n.style.setProperty('--note-color', getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#e8763a')
+  document.body.appendChild(n)
+  setTimeout(() => n.remove(), 2500)
+}
+setInterval(() => {
+  if (!musicOn || director) { if (dancing) stopDance(); return }
+  const now = Date.now()
+  const canDance = lively && !wandering && wanderFree()
+  if (dancing && (!canDance || now > danceUntil)) { stopDance(); danceNext = now + 15000 + Math.random() * 20000 }
+  else if (!dancing && canDance && now > danceNext) { dancing = true; danceUntil = now + 12000 + Math.random() * 13000; $('lean').classList.add('dance') }
+  if (now > nextNote && (dancing || (!lively && (pose === 'idle' || pose === 'tired')))) {
+    musicNote()
+    nextNote = now + (dancing ? 2500 + Math.random() * 2500 : 15000 + Math.random() * 15000)
+  }
+}, 500)
 // 摸頭（滑鼠在頭上來回）、看滑鼠只有動作和表情：不記小本子、不加好感度（和使用者說好的）
 const WANDER_GAP = { some: [10000, 25000], often: [4000, 10000] }   // 多常動：偶爾／常常（毫秒，兩次之間隨機）
 function setLively(on, gravity, speed, freq) {
@@ -2938,7 +2973,7 @@ function wanderFree() {
     && !$('stage').classList.contains('swap') && !document.body.classList.contains('parked')
 }
 setInterval(() => {
-  if (wandering || !wanderFree() || Date.now() < nextWander) return
+  if (wandering || dancing || !wanderFree() || Date.now() < nextWander) return
   const [a, b] = WANDER_GAP[livelyFreq] || WANDER_GAP.some
   nextWander = Date.now() + a + Math.random() * (b - a)
   const r = Math.random()

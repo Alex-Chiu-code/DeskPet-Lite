@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>音樂台</title>
+<!--
+  音樂台（DeskPet-Lite，右鍵「工具 ▸ 音樂台…」）。外觀照 AIChanDesk「誰來播音樂」（MIT License，Copyright (c) 2026 jyunnnnnn）：
+  播放器整套顏色從 DJ 的代表色算出來、黑膠唱片中間貼她的頭（播放時只有頭像那塊在轉）、唱臂播放時放上去、
+  圓圓的按鈕、漸層時間條、立體的歌單卡片、小型／正常兩種大小、沒有 Windows 標題列。
+  外殼（Music.cs）交 setState({ dj, folder, songs, shuffle, repeat, volume, compact })；這裡發 { cmd: get / save / playing / song / openFolder / pickFolder / rescan / drag / min / close / height }。
+-->
+<style>
+:root { --acc: #e8763a; }
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; user-select: none; }
+body { font: 13px/1.4 -apple-system, "Microsoft JhengHei UI", "PingFang TC", "Segoe UI", sans-serif; color: var(--text); background: var(--bg);
+  border: 1px solid var(--sel-edge); display: flex; flex-direction: column; }
+#top { position: relative; width: 400px; height: 464px; flex: none; background: linear-gradient(var(--bg-top), var(--bg) 260px); overflow: hidden; }
+#dots { position: absolute; inset: 0; pointer-events: none; }
+#head { position: absolute; left: 12px; top: 8px; display: flex; align-items: center; gap: 6px; color: var(--acc-d); font-weight: 700; font-size: 13px; opacity: .92; }
+#head svg { width: 17px; height: 17px; }
+#drag { position: absolute; left: 0; right: 96px; top: 0; height: 40px; cursor: default; }
+.winbtn { position: absolute; top: 7px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,.9);
+  display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.winbtn svg { width: 10px; height: 10px; stroke: var(--acc-d); stroke-width: 2.2; fill: none; stroke-linecap: round; }
+.winbtn.close { background: var(--acc); border-color: var(--acc); }
+.winbtn.close svg { stroke: #fff; }
+.winbtn:hover { filter: brightness(1.05); box-shadow: 0 1px 4px var(--shadow-a); }
+/* 唱片 */
+#rec { position: absolute; left: 96px; top: 46px; width: 208px; height: 208px; }
+#rec .shadow { position: absolute; inset: 0; border-radius: 50%; transform: translate(6px, 12px); background: var(--shadow); opacity: .28; filter: blur(9px); }
+#rec .disc { position: absolute; inset: 0; border-radius: 50%;
+  background: repeating-radial-gradient(circle, #222024 0 3px, #2c2a30 3px 4px, #322f36 4px 7px, #2a272e 7px 8px); box-shadow: inset 0 0 0 3px #1c1a1f; }
+#rec .label { position: absolute; left: 50%; top: 50%; width: 88px; height: 88px; margin: -44px 0 0 -44px; border-radius: 50%; overflow: hidden;
+  background: var(--acc-ll) center / cover no-repeat; border: 4px solid var(--acc); }
+#rec .label.spin { animation: spin 4.5s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#rec .hole { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #f5f0f2; box-shadow: 0 0 0 2px var(--acc-d); }
+#rec .gloss { position: absolute; inset: 6%; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 200deg, rgba(255,255,255,.16) 0 45deg, transparent 45deg 180deg, rgba(255,255,255,.10) 180deg 225deg, transparent 225deg); filter: blur(1px);
+  -webkit-mask: radial-gradient(circle, transparent 60%, #000 61%, #000 66%, transparent 67%); mask: radial-gradient(circle, transparent 60%, #000 61%, #000 66%, transparent 67%); }
+/* 唱臂：支點在唱片右上，播放時轉進來 */
+#arm { position: absolute; left: 326px; top: 54px; width: 0; height: 0; transform: rotate(18deg); transition: transform .9s cubic-bezier(.4,1.3,.5,1); }
+#arm.on { transform: rotate(40deg); }
+#arm .bar { position: absolute; left: -3px; top: 0; width: 6px; height: 99px; border-radius: 3px; background: linear-gradient(90deg, #c8c4c8, #f0eef2 50%, #c8c4c8); }
+#arm .headp { position: absolute; left: -2px; top: 94px; width: 9px; height: 22px; border-radius: 3px; background: var(--acc); transform: rotate(-28deg); transform-origin: 50% 0; }
+#arm .pivot { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%; background: var(--acc-l); border: 2px solid var(--acc-d); }
+#arm .pivot::after { content: ''; position: absolute; left: 7px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+/* 歌名（太長就跑馬燈）、小字 */
+#title { position: absolute; left: 0; right: 0; top: 276px; height: 30px; overflow: hidden; font-size: 18px; font-weight: 700; color: var(--text);
+  -webkit-mask: linear-gradient(90deg, transparent 18px, #000 44px, #000 calc(100% - 44px), transparent calc(100% - 18px)); }
+#title span { position: absolute; top: 2px; white-space: nowrap; }
+#sub { position: absolute; left: 30px; right: 30px; top: 306px; text-align: center; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 時間條、音量 */
+.track { position: absolute; height: 8px; border-radius: 4px; background: var(--line); cursor: pointer; }
+.track .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, var(--acc-l), var(--acc)); }
+.track .knob { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #fff; border: 2.5px solid var(--acc); }
+.track::before { content: ''; position: absolute; inset: -8px 0; }   /* 好點一點 */
+#seek { left: 40px; width: 320px; top: 338px; }
+#vol { left: 182px; width: 80px; top: 360px; height: 6px; }
+#vol .knob { width: 12px; height: 12px; margin: -6px 0 0 -6px; border-width: 2px; }
+#spk { position: absolute; left: 154px; top: 355px; width: 18px; height: 16px; cursor: pointer; }
+#spk svg { width: 18px; height: 16px; fill: var(--acc-d); stroke: var(--acc-d); }
+.time { position: absolute; top: 354px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#cur { left: 40px; } #len { right: 40px; }
+/* 按鈕 */
+.btn { position: absolute; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; background: #fff;
+  border: 1px solid var(--line); box-shadow: 0 4px 8px -3px var(--shadow-a); transition: transform .1s; }
+.btn:active { transform: translateY(1px) scale(.97); }
+.btn.on { background: var(--acc); border-color: var(--acc); background-image: radial-gradient(ellipse at 35% 25%, rgba(255,255,255,.3), transparent 55%); }
+.btn svg { fill: var(--acc); stroke: var(--acc); }
+.btn.on svg { fill: #fff; stroke: #fff; }
+#b-shuffle { left: 45px; top: 399px; width: 34px; height: 34px; }
+#b-prev { left: 109px; top: 393px; width: 46px; height: 46px; }
+#b-play { left: 168px; top: 384px; width: 64px; height: 64px; }
+#b-next { left: 245px; top: 393px; width: 46px; height: 46px; }
+#b-repeat { left: 321px; top: 399px; width: 34px; height: 34px; }
+#b-shuffle svg, #b-repeat svg { width: 18px; height: 18px; }
+#b-prev svg, #b-next svg { width: 18px; height: 18px; }
+#b-play svg { width: 24px; height: 24px; }
+#msg { position: absolute; left: 0; right: 0; top: 448px; text-align: center; font-size: 11px; color: var(--acc-d); opacity: 0; transition: opacity .3s; }
+#msg.show { opacity: 1; }
+/* 歌單（正常版才有） */
+#listHead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 2px 18px 4px; min-width: 0; }
+#listHead b { color: var(--acc); font-size: 13px; }
+#listHead small { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#listHead b { white-space: nowrap; }
+#list { flex: 1; min-width: 0; overflow-x: hidden; overflow-y: auto; padding: 4px 10px 8px; position: relative;
+  -webkit-mask: linear-gradient(transparent, #000 14px, #000 calc(100% - 14px), transparent); scrollbar-width: none; }
+#list::-webkit-scrollbar { display: none; }
+.row { position: relative; height: 46px; margin-bottom: 8px; border-radius: 14px; display: flex; align-items: center; cursor: pointer;
+  background: linear-gradient(#fff, var(--tint)); border: 1px solid var(--line); box-shadow: 0 3px 0 var(--tint2), 0 5px 10px -6px var(--shadow-a); }
+.row.sel { background: linear-gradient(var(--sel-top), var(--sel-bot)); border-color: var(--sel-edge); }
+.row.cur { background: linear-gradient(var(--acc-l), var(--acc)); border-color: var(--acc-d); color: #fff; box-shadow: 0 3px 0 var(--acc-d), 0 6px 12px -6px var(--shadow-a); }
+.row.grab { transform: translateX(4px); z-index: 2; box-shadow: 0 8px 18px -6px var(--shadow-a); }
+.row .no { width: 48px; text-align: center; font-weight: 700; font-size: 12px; color: var(--acc-l); flex: none; }
+.row.sel .no { color: var(--acc); }
+.row .mini { width: 26px; height: 26px; margin: 0 11px; border-radius: 50%; flex: none; background: repeating-radial-gradient(circle, #222 0 2px, #333 2px 3px);
+  box-shadow: inset 0 0 0 2px #111; position: relative; }
+.row .mini::after { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: var(--acc-ll); }
+.row .mini.spin { animation: spin 3s linear infinite; }
+.row .txt { flex: 1; min-width: 0; overflow: hidden; position: relative; height: 100%; display: flex; flex-direction: column; justify-content: center;
+  -webkit-mask: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
+.row .t { white-space: nowrap; font-size: 13.5px; font-weight: 600; }
+.row .s { white-space: nowrap; font-size: 11px; color: var(--muted); }
+.row.cur .s { color: var(--acc-ll); }
+.row .t.roll { animation: roll var(--d, 6s) linear infinite; }
+@keyframes roll { 0%, 12% { transform: translateX(0); } 100% { transform: translateX(var(--to)); } }
+.row .grip { width: 26px; flex: none; height: 100%; display: flex; align-items: center; justify-content: center; cursor: ns-resize; color: var(--muted); }
+.row.cur .grip { color: var(--acc-ll); }
+.row .grip i { width: 4px; height: 16px; background: radial-gradient(circle, currentColor 1.2px, transparent 1.6px) 0 0 / 4px 4px; }
+#empty { text-align: center; color: var(--muted); padding: 30px 20px; line-height: 1.8; }
+#foot { display: flex; align-items: center; gap: 6px; padding: 0 16px 12px; flex: none; }
+#dir { flex: 1; min-width: 0; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#foot button { border: none; border-radius: 8px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; background: var(--tint); color: var(--text); }
+#foot button:hover { background: var(--tint2); }
+#foot button.main { background: var(--acc); color: #fff; }
+body.compact #listHead, body.compact #list, body.compact #foot { display: none; }
+</style>
+</head>
+<body>
+<div id="top">
+  <svg id="dots"></svg>
+  <div id="drag"></div>
+  <div id="head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="2.5" y="14" width="5" height="7" rx="2" fill="currentColor"/><rect x="16.5" y="14" width="5" height="7" rx="2" fill="currentColor"/></svg><span id="djname">DJ</span></div>
+  <div class="winbtn" id="w-size" style="left:311px" title="小型／正常"></div>
+  <div class="winbtn" id="w-min" style="left:339px" title="縮到工作列（音樂繼續播）"><svg viewBox="0 0 10 10"><path d="M2 5h6"/></svg></div>
+  <div class="winbtn close" id="w-close" style="left:367px" title="關掉（音樂就停）"><svg viewBox="0 0 10 10"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5"/></svg></div>
+  <div id="rec"><div class="shadow"></div><div class="disc"></div><div class="label" id="label"></div><div class="hole"></div><div class="gloss"></div></div>
+  <div id="arm"><div class="bar"></div><div class="headp"></div><div class="pivot"></div></div>
+  <div id="title"><span id="t1"></span><span id="t2"></span></div>
+  <div id="sub"></div>
+  <div class="track" id="seek"><div class="fill"></div><div class="knob"></div></div>
+  <div class="time" id="cur">00:00</div><div class="time" id="len">00:00</div>
+  <div id="spk" title="靜音"></div>
+  <div class="track" id="vol"><div class="fill"></div><div class="knob"></div></div>
+  <div class="btn" id="b-shuffle" title="隨機播放"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3.5c2 0 3 1 4.5 3.5l2 3c1.5 2.5 2.5 3.5 4.5 3.5H20M3 17h3.5c1.3 0 2.2-.5 3-1.4M13.5 8.4c.8-.9 1.7-1.4 3-1.4H20" fill="none"/><path d="M18 4.5l3 2.5-3 2.5zM18 14.5l3 2.5-3 2.5z" stroke="none"/></svg></div>
+  <div class="btn" id="b-prev" title="上一首"><svg viewBox="0 0 24 24" stroke="none"><path d="M17 5v14L7 12z"/><rect x="4" y="5" width="3" height="14" rx="1"/></svg></div>
+  <div class="btn on" id="b-play" title="播放／暫停"></div>
+  <div class="btn" id="b-next" title="下一首"><svg viewBox="0 0 24 24" stroke="none"><path d="M7 5v14l10-7z"/><rect x="17" y="5" width="3" height="14" rx="1"/></svg></div>
+  <div class="btn" id="b-repeat" title="單曲重複"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="6.5" width="18" height="11" rx="5.5" fill="none"/><path d="M12 4l3 2.5-3 2.5" fill="none" stroke-linejoin="round"/><text x="12" y="15.3" font-size="8" font-weight="800" text-anchor="middle" stroke="none" font-family="Segoe UI">1</text></svg></div>
+  <div id="msg"></div>
+</div>
+<div id="listHead"><b>🎶 歌單</b><small>滾輪捲動・點兩下播放・拖右邊小點點換順序</small></div>
+<div id="list"></div>
+<div id="foot"><span id="dir"></span><button class="main" id="f-open">📂 打開資料夾</button><button id="f-pick">換資料夾</button><button id="f-scan">重新整理</button></div>
+<audio id="audio" preload="auto"></audio>
+<script>
+const $ = id => document.getElementById(id)
+const post = m => window.chrome?.webview?.postMessage(m)
+const audio = $('audio')
+let S = { dj: null, songs: [], shuffle: false, repeat: false, volume: 70, compact: false, folder: '' }
+let orig = []          // 你排的順序（rel）
+let order = []         // 現在歌單的順序（打開隨機時是打亂的）
+let cur = null         // 正在播的 rel
+let sel = null
+let playing = false, fails = 0, muted = false, lastVol = 70, first = true
+
+// ---- 配色：全部從 DJ 的代表色算（照 AIC 的 music_theme） ----
+function rgb(hex) { const n = parseInt(hex.replace('#', ''), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255] }
+const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t))
+const css = c => `rgb(${c.join(',')})`
+function theme(accent) {
+  const a = rgb(accent || '#e8763a'), W = [255, 255, 255], K = [40, 30, 30], r = document.documentElement.style
+  const set = (k, c) => r.setProperty(k, css(c))
+  set('--acc', a); set('--acc-l', mix(a, W, .38)); set('--acc-ll', mix(a, W, .7)); set('--acc-d', mix(a, K, .18))
+  set('--bg', mix(a, W, .94)); set('--bg-top', mix(a, W, .8)); set('--line', mix(a, W, .82)); set('--tint', mix(a, W, .86))
+  set('--tint2', mix(a, W, .76)); set('--shadow', mix(a, K, .25)); r.setProperty('--shadow-a', `rgba(${mix(a, K, .25).join(',')},.35)`)
+  set('--sel-top', mix(a, W, .9)); set('--sel-bot', mix(a, W, .8)); set('--sel-edge', mix(a, W, .62))
+  set('--text', [66, 52, 56]); set('--muted', mix(mix(a, [120, 110, 115], .7), W, .2)); set('--note', mix(a, W, .45))
+  dots()
+}
+// 上面淡淡的小點點、小音符（固定的亂數，每次一樣）
+function dots() {
+  let seed = 3; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280
+  let s = ''
+  for (let i = 0; i < 26; i++) s += `<circle cx="${8 + rnd() * 384}" cy="${8 + rnd() * 242}" r="${1.5 + rnd() * 1.7}" fill="#fff" opacity=".66"/>`
+  const note = (x, y, k, two) => `<g transform="translate(${x} ${y}) scale(${k})" fill="var(--note)" opacity=".8">` +
+    (two ? '<path d="M-6 6a3.2 2.6 0 1 1-.1-.1V-8l12-3v13a3.2 2.6 0 1 1-.1-.1V-6l-11.8 3z"/>' : '<path d="M-2 6a3.4 2.8 0 1 1-.1-.1V-9c3 1 6 3 6 7-1.5-2-3.5-3-5.9-3z"/>') + '</g>'
+  s += note(40, 60, 1.5) + note(352, 236, 1.3, true) + note(60, 228, 1.05) + note(330, 96, 1)
+  $('dots').innerHTML = s
+}
+
+// ---- 外殼交來的狀態 ----
+function setState(s) {
+  const djChanged = !S.dj || !s.dj || S.dj.id !== s.dj.id
+  S = s
+  theme(s.dj?.accent)
+  $('djname').textContent = 'DJ ' + (s.dj?.name || '')
+  if (djChanged) $('label').style.backgroundImage = s.dj?.avatar ? `url("${s.dj.avatar}")` : ''
+  document.body.classList.toggle('compact', !!s.compact)
+  sizeBtn()
+  setVolume(s.volume ?? 70, false)
+  const rels = s.songs.map(x => x.rel)
+  orig = rels.slice()
+  if (s.shuffle && order.length && rels.every(r => order.includes(r)) && order.length === rels.length) { /* 保留這一輪的打亂順序 */ }
+  else order = s.shuffle ? shuffled(rels, cur) : rels.slice()
+  if (cur && !rels.includes(cur)) { stop(); cur = null }
+  $('b-shuffle').classList.toggle('on', !!s.shuffle)
+  $('b-repeat').classList.toggle('on', !!s.repeat)
+  $('dir').textContent = s.folder
+  $('dir').title = s.folder
+  renderList()
+  showTitle()
+  if (first) { first = false; if (cur) scrollToCur() }
+}
+function folderChanged() { stop(); cur = null; order = []; sel = null }
+const byRel = rel => S.songs.find(x => x.rel === rel)
+function save(extra) { post({ cmd: 'save', shuffle: S.shuffle, repeat: S.repeat, volume: Math.round(S.volume), compact: S.compact, order: orig, ...extra }) }
+
+// ---- 播放 ----
+function play(rel) {
+  const song = byRel(rel)
+  if (!song) return
+  const same = rel === cur
+  cur = rel
+  if (!same) { audio.src = song.url; post({ cmd: 'song', title: song.name }) }
+  audio.play().catch(() => failed(song))
+  renderList(); showTitle(); scrollToCur()
+}
+function failed(song) {
+  fails++
+  flash(`「${song.name}」放不了，跳下一首`)
+  if (fails < Math.min(order.length, 5)) next(true)
+  else { stop(); fails = 0 }
+}
+function stop() { audio.pause(); audio.removeAttribute('src'); audio.load(); setPlaying(false) }
+function toggle() {
+  if (!cur) { const first = sel || order[0]; if (first) play(first); else flash('歌單是空的：把音樂放進資料夾，再按「重新整理」'); return }
+  if (audio.paused) audio.play().catch(() => failed(byRel(cur)))
+  else audio.pause()
+}
+function next(auto) {
+  if (!order.length) return
+  if (auto && S.repeat && cur) { audio.currentTime = 0; audio.play(); return }
+  const i = order.indexOf(cur)
+  play(order[(i + 1) % order.length])
+}
+function prev() {
+  if (!order.length) return
+  if (audio.currentTime > 3) { audio.currentTime = 0; return }
+  const i = order.indexOf(cur)
+  play(order[(i - 1 + order.length) % order.length])
+}
+function setPlaying(on) {
+  if (playing === on) return
+  playing = on
+  $('label').classList.toggle('spin', on)
+  $('arm').classList.toggle('on', on)
+  playBtn()
+  renderList()
+  post({ cmd: 'playing', on })
+}
+audio.addEventListener('playing', () => { fails = 0; setPlaying(true) })
+audio.addEventListener('pause', () => setPlaying(false))
+audio.addEventListener('ended', () => next(true))
+audio.addEventListener('error', () => { if (cur && audio.getAttribute('src')) failed(byRel(cur)) })
+audio.addEventListener('timeupdate', bar)
+audio.addEventListener('loadedmetadata', bar)
+
+// ---- 隨機（照 AIC）：按下隨機把歌單整個打亂一次（正在播的放第一個），之後照打亂的順序走；關掉回到你排的順序，從正在播的那首接著往下 ----
+function shuffled(list, keepFirst) {
+  const a = list.filter(x => x !== keepFirst)
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
+  return keepFirst && list.includes(keepFirst) ? [keepFirst, ...a] : a
+}
+function toggleShuffle() {
+  S.shuffle = !S.shuffle
+  order = S.shuffle ? shuffled(orig, cur) : orig.slice()
+  $('b-shuffle').classList.toggle('on', S.shuffle)
+  save(); renderList(); scrollToCur()
+  flash(S.shuffle ? '隨機播放：歌單打亂了' : '照你排的順序')
+}
+function toggleRepeat() { S.repeat = !S.repeat; $('b-repeat').classList.toggle('on', S.repeat); save(); flash(S.repeat ? '單曲重複' : '不重複') }
+
+// ---- 畫面 ----
+const mmss = s => !isFinite(s) ? '00:00' : `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+function bar() {
+  if (seeking) return
+  const d = audio.duration, t = audio.currentTime
+  setTrack($('seek'), d ? t / d : 0)
+  $('cur').textContent = mmss(t); $('len').textContent = mmss(d)
+}
+function setTrack(el, f) { f = Math.max(0, Math.min(1, f || 0)); el.querySelector('.fill').style.width = f * 100 + '%'; el.querySelector('.knob').style.left = f * 100 + '%' }
+function playBtn() {
+  $('b-play').innerHTML = playing
+    ? '<svg viewBox="0 0 24 24" stroke="none"><rect x="6" y="4.5" width="4.2" height="15" rx="1.3"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.3"/></svg>'
+    : '<svg viewBox="0 0 24 24" stroke="none"><path d="M7.5 4.5v15L19.5 12z"/></svg>'
+}
+function sizeBtn() {
+  $('w-size').innerHTML = S.compact ? '<svg viewBox="0 0 10 10"><path d="M2 3h6M2 5h6M2 7h6"/></svg>' : '<svg viewBox="0 0 10 10"><rect x="1.8" y="3" width="6.4" height="4" rx="1.2"/></svg>'
+}
+function speaker() {
+  const v = muted ? 0 : S.volume
+  $('spk').innerHTML = `<svg viewBox="0 0 18 16"><path d="M2 5.5h3l4-3.5v12l-4-3.5H2z" stroke="none"/>` +
+    (v === 0 ? '<path d="M12 5.5l4.5 5M16.5 5.5l-4.5 5" fill="none" stroke-width="1.8" stroke-linecap="round"/>'
+      : `<path d="M11.5 5.5a3.5 3.5 0 0 1 0 5" fill="none" stroke-width="1.6" stroke-linecap="round"/>` + (v > 50 ? '<path d="M13.5 3a7 7 0 0 1 0 10" fill="none" stroke-width="1.6" stroke-linecap="round"/>' : '')) + '</svg>'
+}
+function setVolume(v, persist = true) {
+  S.volume = Math.max(0, Math.min(100, v))
+  if (S.volume > 0) muted = false
+  audio.volume = muted ? 0 : S.volume / 100
+  setTrack($('vol'), S.volume / 100)
+  speaker()
+  if (persist) saveSoon()
+}
+let saveTimer = 0
+function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 600) }
+let msgTimer = 0
+function flash(t) { $('msg').textContent = t; $('msg').classList.add('show'); clearTimeout(msgTimer); msgTimer = setTimeout(() => $('msg').classList.remove('show'), 2600) }
+
+// 大歌名：一行，太長就跑馬燈（兩份接著繞圈）
+let marq = 0, marqX = 0, marqW = 0
+function showTitle() {
+  const song = cur && byRel(cur)
+  const t = song ? song.name : (S.songs.length ? '按播放開始' : '還沒有歌')
+  $('t1').textContent = t; $('t2').textContent = t
+  $('sub').textContent = song ? (song.sub ? '📁 ' + song.sub : `${order.indexOf(cur) + 1} / ${order.length}`) : (S.songs.length ? `共 ${S.songs.length} 首` : '把音樂放進下面的資料夾')
+  cancelAnimationFrame(marq)
+  const box = $('title').clientWidth
+  marqW = $('t1').scrollWidth
+  if (marqW <= box - 60) { $('t1').style.left = (box - marqW) / 2 + 'px'; $('t2').style.display = 'none'; return }
+  $('t2').style.display = ''
+  marqX = -30
+  let last = performance.now()
+  const step = now => {
+    marqX += (now - last) * .03; last = now
+    const x = Math.max(0, marqX) % (marqW + 60)
+    $('t1').style.left = (36 - x) + 'px'; $('t2').style.left = (36 - x + marqW + 60) + 'px'
+    marq = requestAnimationFrame(step)
+  }
+  marq = requestAnimationFrame(step)
+}
+
+// ---- 歌單 ----
+function renderList() {
+  const L = $('list')
+  if (!order.length) {
+    L.innerHTML = `<div id="empty">這個資料夾還沒有音樂<br><small>按下面的「打開資料夾」把歌放進去（mp3、m4a、flac、wav、ogg…，子資料夾也算），再按「重新整理」</small></div>`
+    return
+  }
+  L.innerHTML = ''
+  order.forEach((rel, i) => {
+    const s = byRel(rel); if (!s) return
+    const row = document.createElement('div')
+    row.className = 'row' + (rel === cur ? ' cur' : rel === sel ? ' sel' : '')
+    row.dataset.rel = rel
+    row.innerHTML = (rel === cur ? `<div class="mini${playing ? ' spin' : ''}"></div>` : `<div class="no">${i + 1}</div>`) +
+      `<div class="txt"><div class="t"></div>${s.sub ? '<div class="s"></div>' : ''}</div><div class="grip" title="按住上下拖換順序"><i></i></div>`
+    row.querySelector('.t').textContent = s.name
+    if (s.sub) row.querySelector('.s').textContent = '📁 ' + s.sub
+    row.onclick = e => { if (e.target.closest('.grip')) return; sel = rel; renderList() }
+    row.ondblclick = e => { if (!e.target.closest('.grip')) play(rel) }
+    row.onmouseenter = () => {   // 歌名太長：滑鼠移上去用跑馬燈捲給你看
+      const t = row.querySelector('.t'), room = row.querySelector('.txt').clientWidth - 24
+      if (t.scrollWidth > room) { t.style.setProperty('--to', `${room - t.scrollWidth}px`); t.style.setProperty('--d', `${Math.max(3, (t.scrollWidth - room) / 30)}s`); t.classList.add('roll') }
+    }
+    row.onmouseleave = () => row.querySelector('.t').classList.remove('roll')
+    row.querySelector('.grip').onpointerdown = e => startGrab(e, row)
+    L.appendChild(row)
+  })
+}
+function scrollToCur() {
+  const r = cur && [...$('list').children].find(x => x.dataset.rel === cur)
+  if (r) r.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+}
+// 按住右邊的小點點上下拖換順序；隨機開著時只動這一輪的順序，不弄亂你排好的
+function startGrab(e, row) {
+  e.preventDefault()
+  const L = $('list'), rows = () => [...L.querySelectorAll('.row')]
+  row.classList.add('grab'); row.setPointerCapture(e.pointerId)
+  const move = ev => {
+    const others = rows().filter(r => r !== row)
+    const after = others.find(r => ev.clientY < r.getBoundingClientRect().top + r.offsetHeight / 2)
+    if (after) L.insertBefore(row, after); else L.appendChild(row)
+    const lr = L.getBoundingClientRect()
+    if (ev.clientY < lr.top + 30) L.scrollTop -= 8
+    else if (ev.clientY > lr.bottom - 30) L.scrollTop += 8
+  }
+  const up = () => {
+    row.classList.remove('grab')
+    row.removeEventListener('pointermove', move); row.removeEventListener('pointerup', up)
+    order = rows().map(r => r.dataset.rel)
+    if (!S.shuffle) { orig = order.slice(); save() }
+    renderList()
+  }
+  row.addEventListener('pointermove', move); row.addEventListener('pointerup', up)
+}
+
+// ---- 拖時間條、音量 ----
+let seeking = false
+function dragTrack(el, onFrac, done) {
+  el.onpointerdown = e => {
+    el.setPointerCapture(e.pointerId)
+    const f = ev => { const r = el.getBoundingClientRect(); return (ev.clientX - r.left) / r.width }
+    onFrac(f(e))
+    el.onpointermove = ev => onFrac(f(ev))
+    el.onpointerup = ev => { el.onpointermove = el.onpointerup = null; done?.(f(ev)) }
+  }
+}
+dragTrack($('seek'), f => { if (!audio.duration) return; seeking = true; setTrack($('seek'), f); $('cur').textContent = mmss(f * audio.duration) },
+  f => { seeking = false; if (audio.duration) audio.currentTime = Math.max(0, Math.min(1, f)) * audio.duration })
+dragTrack($('vol'), f => setVolume(Math.round(f * 100)))
+$('top').addEventListener('wheel', e => { e.preventDefault(); setVolume(S.volume + (e.deltaY < 0 ? 5 : -5)) }, { passive: false })
+$('spk').onclick = () => { if (muted || S.volume === 0) { muted = false; setVolume(S.volume || lastVol || 70) } else { lastVol = S.volume; muted = true; audio.volume = 0; speaker() } }
+
+// ---- 按鈕 ----
+$('b-play').onclick = toggle
+$('b-next').onclick = () => next(false)
+$('b-prev').onclick = prev
+$('b-shuffle').onclick = toggleShuffle
+$('b-repeat').onclick = toggleRepeat
+$('w-min').onclick = () => post({ cmd: 'min' })
+$('w-close').onclick = () => post({ cmd: 'close' })
+$('w-size').onclick = () => {
+  S.compact = !S.compact
+  document.body.classList.toggle('compact', S.compact)
+  sizeBtn(); save()
+  post(S.compact ? { cmd: 'height', h: 464, min: 464 } : { cmd: 'height', h: 790, min: 600 })
+  if (!S.compact) setTimeout(scrollToCur, 120)
+}
+$('drag').onpointerdown = e => { if (e.button === 0) post({ cmd: 'drag' }) }
+$('head').onpointerdown = e => { if (e.button === 0) post({ cmd: 'drag' }) }
+$('f-open').onclick = () => post({ cmd: 'openFolder' })
+$('f-pick').onclick = () => post({ cmd: 'pickFolder' })
+$('f-scan').onclick = () => { post({ cmd: 'rescan' }); flash('重新整理了') }
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); toggle() }
+  else if (e.key === 'ArrowRight' && e.ctrlKey) next(false)
+  else if (e.key === 'ArrowLeft' && e.ctrlKey) prev()
+})
+
+theme('#e8763a'); playBtn(); sizeBtn(); speaker()
+post({ cmd: 'get' })
+</script>
+</body>
+</html>
