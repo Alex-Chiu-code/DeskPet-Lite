@@ -403,6 +403,7 @@ function setSpeaker(v) { speaker = !!v && role === 'companion' }
 function setDirector(v, seed) { director = !!v; directorSeed = typeof seed === 'string' ? seed : null; applyFxRate() }
 // 活潑模式的狀態（DeskPet-Lite）：放在最前面，setPose 一開始就會讀 wandering
 let lively = false, livelyGravity = true, livelySpeed = 'mid', livelyFreq = 'some', wandering = null, nextWander = 0
+let stackRole = null   // 疊高高（外殼 Platforms.cs 的 setStack）：'top' 最上面／'mid' 中間被踩著／'bottom' 最底下被踩著／null
 function characterTimeout(fn, ms, owner = charId, generation = characterGeneration) {
   return setTimeout(() => { if (owner === charId && generation === characterGeneration) fn() }, ms)
 }
@@ -1157,6 +1158,8 @@ function renderQuota() {
 function restPose() {
   if (aiActivity() && !gearBreak) { const p = charState[charId].pose; return p === 'listening' ? 'thinking' : p }   // gearBreak：被放上器材玩的時候暫時不演工作
   if (studying()) return studyPoseNow   // 陪讀中：閒著就是在讀書
+  if (stackRole === 'bottom') return 'tired'                              // 被踩著：最底下累、中間的嘟嘴（沒畫嘟嘴就也累）
+  if (stackRole === 'mid') return hasPose('pout') ? 'pout' : 'tired'
   return quota[charId]?.low ? 'tired' : 'idle'
 }
 // 這個角色有沒有某個姿態的專屬立繪
@@ -3028,8 +3031,10 @@ function wanderFree() {
 }
 setInterval(() => {
   if (wandering || dancing || !wanderFree() || Date.now() < nextWander) return
+  if (stackRole === 'top' || stackRole === 'mid') return   // 疊高高：上面的不亂走（最上面的時間到自己跳下來）
   const [a, b] = WANDER_GAP[livelyFreq] || WANDER_GAP.some
   nextWander = Date.now() + a + Math.random() * (b - a)
+  if (stackRole === 'bottom') { if (Math.random() < .6) startWander('walk'); return }   // 最底下的：只會慢慢走幾步，上面的全部跟著動
   const r = Math.random()
   if (r < .2) startWander('friend')         // 外殼找不到別隻時改成隨便走走
   else if (r < .3 && livelyGravity) startWander('climb')    // 跳上附近的視窗（設計第 6 項）；附近沒有就算了
@@ -3050,7 +3055,7 @@ function startWander(kind, what) {
   const dir = Math.random() < .5 ? -1 : 1
   wanderDir(dir)
   $('lean').classList.add('walking')
-  toShell(kind === 'walk' ? { wander: 'walk', dir, dist: 60 + Math.random() * 280, speed: livelySpeed } : { wander: 'friend', speed: livelySpeed })
+  toShell(kind === 'walk' ? { wander: 'walk', dir, dist: stackRole === 'bottom' ? 40 + Math.random() * 100 : 60 + Math.random() * 280, speed: stackRole === 'bottom' ? 'slow' : livelySpeed } : { wander: 'friend', speed: livelySpeed })
 }
 // ---- 遊樂器材（DeskPet-Lite 第 5 批）：外殼移動視窗（Play.cs），這裡只演動作和表情 ----
 function gearCue(cue, dir) {
@@ -3262,6 +3267,31 @@ function teased(dir) {
   else if (!wandering) hop()
   show(Math.random() < .7 ? 'happy' : 'surprised', true)
   if (Math.random() < .35) sayBrief(pick(linesOf('tease') || TEASE_LINES))
+}
+// 疊高高（外殼 Platforms.cs）：把她丟到別隻頭上就疊起來。最上面的開心、說一句，8～16 秒後自己往旁邊跳下來；
+// 被踩著的苦著臉（restPose 換成累／嘟嘴）、先不說話，只有最底下的會慢慢走；上面的人走了，鬆一口氣。不記小本子、不動好感度
+const STACK_LINES = { top: ['我最高！', '風景真好～', '疊高高！', '看我站多高～'], free: ['呼……終於下來了', '輕鬆多了～', '好重喔……'] }
+let stackTimer = 0
+function setStack(r) {
+  const was = stackRole
+  stackRole = r || null
+  clearTimeout(stackTimer)
+  if (director || !charId) return
+  if (stackRole === 'top') {
+    if (was !== 'top') { show('happy', true); if (was !== 'mid' || Math.random() < .5) sayBrief(pick(linesOf('stackTop') || STACK_LINES.top)) }
+    stackTimer = setTimeout(stackHopOff, 8000 + Math.random() * 8000)
+  } else if (stackRole) {
+    if (was !== stackRole && !aiActivity()) { say(''); setPose(restPose()) }
+  } else if (was === 'mid' || was === 'bottom') {
+    if (!aiActivity()) setPose(restPose())
+    if (Math.random() < .6) { show('happy', true); if (Math.random() < .5) sayBrief(pick(linesOf('stackFree') || STACK_LINES.free)) }
+  }
+}
+function stackHopOff() {
+  if (stackRole !== 'top') return
+  if (wandering || aiActivity() || egg || tucked) { stackTimer = setTimeout(stackHopOff, 3000); return }
+  wandering = 'jump'
+  toShell({ wander: 'hopOff', dir: Math.random() < .5 ? -1 : 1 })
 }
 // 滾輪運球（外殼 Toss.Wheel）：在她身上滾滾輪。往上滾起飛、空中再滾飛更高；空中往下滾被壓下去，落地頭暈（slammed）。
 // 只在活潑模式有重力時外殼才會動她；忙著（AI 在跑、彩蛋、貼邊、小遊戲）不送。觸控板一次來很多下：80 毫秒算一下

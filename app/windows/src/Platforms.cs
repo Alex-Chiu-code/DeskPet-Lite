@@ -13,6 +13,10 @@ namespace CrossPet
     /// - 站上去以後：視窗移動她跟著動；視窗關掉、縮小、最大化、藏起來，或她走出頂邊，就掉下來
     /// 找視窗（Scan）最多 0.25 秒一次、只有活潑＋重力時才做；跟著視窗動的計時器只有在有人站在視窗上時才開（打遊戲時不吃資源）。
     /// 物理（落在頂邊、自己跳上去）在 TossPhysics，這裡只管視窗。
+    /// 疊高高（使用者 2026-12-09 選的 AIC 功能 5）：別隻的頭頂也算一塊能站的「頂邊」。把她丟到別隻頭上就站上去，可以一直往上疊
+    /// （只能站在最上面那隻頭上）；下面那隻走動、被拖、被丟，上面的跟著動（跟站在視窗上一樣）。
+    /// 誰在最上面、誰被踩著（SyncStacks）告訴網頁 setStack：最上面的開心、過一陣自己跳下來；被踩的苦著臉、只有最底下的會慢慢走。
+    /// 自己跳上去（ClimbLedges）不算頭頂：只有你丟上去、或剛好掉在頭上才會疊。
     /// </summary>
     static class Platforms
     {
@@ -24,6 +28,8 @@ namespace CrossPet
         static List<Plate> plates = new List<Plate>();
         static List<TossPhysics.Ledge> ledges = new List<TossPhysics.Ledge>();
         static double scannedAt = -1;
+        static readonly HashSet<IntPtr> heads = new HashSet<IntPtr>();   // 這一輪找到的頭頂是哪幾隻的（視窗）
+        const double HeadInset = 0.24, HeadSink = 0.07;   // 頭頂能站的那段：左右各扣身體寬的幾成；腳往下踩進頭髮幾成身高（看起來是站在頭上，不是浮著）
 
         /// <summary>現在能站的頂邊（實體像素）：有重力時是視窗頂邊＋陽台；沒重力時只有陽台</summary>
         public static IList<TossPhysics.Ledge> Ledges { get { Scan(); return ledges; } }
@@ -40,6 +46,17 @@ namespace CrossPet
                 try { found = Find(Native.FullscreenBounds()); } catch (Exception e) { Store.Log("找視窗失敗: " + e.Message); }
             }
             foreach (var (h, l) in Balconies.Plates()) found.Add(new Plate { Hwnd = h, Ledge = l });   // 陽台（Balcony.cs）：自己的視窗，但能站
+            heads.Clear();
+            if (Modes.Gravity)
+                foreach (var b in Toss.Bodies)
+                {
+                    // 疊高高：頭頂（中間那段，腳踩下去一點點）。在動的、頭上已經有人的、還沒量到人物範圍的不算
+                    if (!b.TossReady || Toss.IsMoving(b) || b.TossInsets == null || Carrying(b) || !Toss.TryRead(b, out var m)) continue;
+                    double w = m.Right - m.Left, hgt = m.Bottom - m.Top;
+                    if (w <= 0 || hgt <= 0) continue;
+                    found.Add(new Plate { Hwnd = b.TossHandle, Ledge = new TossPhysics.Ledge(m.Left + w * HeadInset, m.Right - w * HeadInset, m.Top + hgt * HeadSink) });
+                    heads.Add(b.TossHandle);
+                }
             plates = found;
             ledges = found.Select(p => p.Ledge).ToList();
         }
@@ -110,9 +127,34 @@ namespace CrossPet
         /// <summary>站在哪個視窗上（沒有 = Zero）</summary>
         public static IntPtr RidingOn(ITossBody b) => rides.TryGetValue(b, out var r) ? r.hwnd : IntPtr.Zero;
         /// <summary>自己跳上去用的頂邊：不含陽台（陽台要你放她上去，她自己上去就下不來了）</summary>
-        public static IList<TossPhysics.Ledge> ClimbLedges { get { Scan(); return plates.Where(p => !Balconies.Is(p.Hwnd)).Select(p => p.Ledge).ToList(); } }
+        public static IList<TossPhysics.Ledge> ClimbLedges { get { Scan(); return plates.Where(p => !Balconies.Is(p.Hwnd) && !heads.Contains(p.Hwnd)).Select(p => p.Ledge).ToList(); } }
         /// <summary>被抓起來、被丟、被推、跳起來：先下來（落地時物理會再判一次站在哪）</summary>
-        public static void Leave(ITossBody b) => rides.Remove(b);
+        public static void Leave(ITossBody b) { if (rides.Remove(b)) SyncStacks(); }
+
+        // ---------------- 疊高高 ----------------
+        static ITossBody BodyOf(IntPtr h) => Toss.Bodies.FirstOrDefault(x => x.TossHandle == h);
+        /// <summary>有人站在她頭上</summary>
+        public static bool Carrying(ITossBody b) => rides.Values.Any(r => r.hwnd == b.TossHandle);
+        /// <summary>a 站在 b 頭上、或 b 站在 a 頭上（疊在一起的上下兩隻：走路讓位時不算擠）</summary>
+        public static bool Stacked(ITossBody a, ITossBody b) =>
+            (rides.TryGetValue(a, out var ra) && ra.hwnd == b.TossHandle) || (rides.TryGetValue(b, out var rb) && rb.hwnd == a.TossHandle);
+        /// <summary>她站在別隻頭上</summary>
+        public static bool OnPet(ITossBody b) => rides.TryGetValue(b, out var r) && BodyOf(r.hwnd) != null;
+        static readonly Dictionary<ITossBody, string> roles = new Dictionary<ITossBody, string>();
+        /// <summary>重新算每一隻在疊高高裡的位置，變了的告訴網頁：top 最上面／mid 中間被踩著／bottom 最底下被踩著／null 沒在疊</summary>
+        static void SyncStacks()
+        {
+            foreach (var b in Toss.Bodies.ToList())
+            {
+                bool up = OnPet(b), under = Carrying(b);
+                var role = under ? (up ? "mid" : "bottom") : up ? "top" : null;
+                roles.TryGetValue(b, out var was);
+                if (role == was) continue;
+                if (role == null) roles.Remove(b); else roles[b] = role;
+                b.TossJs($"setStack({(role == null ? "null" : "'" + role + "'")})");
+            }
+            foreach (var gone in roles.Keys.Where(k => !Toss.Bodies.Contains(k)).ToList()) roles.Remove(gone);
+        }
 
         /// <summary>停下來了：腳下是哪個視窗的頂邊就站上去，之後跟著它動。回傳 true = 站在視窗上</summary>
         public static bool TryRide(ITossBody b)
@@ -139,6 +181,7 @@ namespace CrossPet
             var h = plates[i].Hwnd;
             if (!Native.Frame(h, out var f)) { rides.Remove(b); return false; }
             rides[b] = (h, f, m.Y - f.Top);
+            if (BodyOf(h) != null) { Native.PlaceBelow(h, b.TossHandle); SyncStacks(); }   // 疊上去了：站在上面的畫在前面（腳踩在頭前面）
             if (timer == null)
             {
                 timer = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromMilliseconds(20) };
@@ -157,6 +200,9 @@ namespace CrossPet
                 // 視窗關掉、縮小、最大化、藏起來：掉下來
                 if (!Native.IsWindow(h) || !Native.IsWindowVisible(h) || Native.Minimized(h) || Native.Maximized(h) || Native.Cloaked(h)
                     || !Native.Frame(h, out var f)) { Drop(b); continue; }
+                // 疊在別隻頭上：下面那隻不見了、藏起來、貼邊了，就掉下來
+                var carrier = BodyOf(h);
+                if (carrier != null && !carrier.TossReady) { Drop(b); continue; }
                 if (!Toss.TryRead(b, out var m)) { rides.Remove(b); continue; }
                 // 她被別的東西挪走了（拖、回到右下角）：不算站在上面了，有重力的話 Settle 會讓她掉
                 if (Math.Abs(m.Y - old.Top - offY) > 3) { rides.Remove(b); continue; }
@@ -177,6 +223,7 @@ namespace CrossPet
                 else if (unsaved.Remove(b)) b.TossStopped();   // 視窗停了：存位置
             }
             foreach (var b in unsaved.Where(x => !rides.ContainsKey(x)).ToList()) unsaved.Remove(b);
+            SyncStacks();
             if (rides.Count == 0) timer.Stop();
         }
 

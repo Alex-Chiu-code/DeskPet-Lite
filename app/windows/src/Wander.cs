@@ -66,6 +66,15 @@ namespace CrossPet
                 b.TossJs("wanderDone('jumped')");
                 return;
             }
+            if (kind == "hopOff")
+            {
+                // 疊高高：站在最上面玩夠了，往旁邊跳下來（Platforms.cs）
+                if (!Platforms.OnPet(b) || Platforms.Carrying(b)) { b.TossJs("wanderDone('busy')"); return; }
+                var hdir = m.TryGetValue("dir", out var hd) && Convert.ToInt32(hd) < 0 ? -1 : 1;
+                if (!Toss.Nudge(b, hdir * 330 * dpi, -Math.Sqrt(2 * TossPhysics.Gravity * 90) * dpi)) { b.TossJs("wanderDone('busy')"); return; }
+                b.TossJs("wanderDone('jumped')");
+                return;
+            }
             if (kind == "tease")
             {
                 // 逗貓棒（Teaser.cs）：往羽毛那邊撲
@@ -287,7 +296,7 @@ namespace CrossPet
             targetX = 0; targetDir = dir;
             var others = new List<TossPhysics.Rect>();
             foreach (var o in Toss.Bodies)
-                if (o != b && o.TossReady && Toss.TryRead(o, out var om)) others.Add(TossPhysics.VisibleBox(om));
+                if (o != b && o.TossReady && !Platforms.Stacked(b, o) && Toss.TryRead(o, out var om)) others.Add(TossPhysics.VisibleBox(om));   // 疊在頭上的那隻不算擠
             double w = m.Right - m.Left, allowed = w * Collisions.StopOverlapMax;
             var top = m.Top; var bottom = m.Bottom;
             bool Crowded(double left) => others.Any(r => r.T < bottom && top < r.B && Math.Min(r.R, left + w) - Math.Max(r.L, left) > allowed);
