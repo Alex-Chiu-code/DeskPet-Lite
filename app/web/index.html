@@ -461,7 +461,8 @@ function setPose(p, instant) {
   if (p === pose) return
   pose = p; poseSince = Date.now()
   // 玩器材時只有 AI 開始工作才停（閒著的小動作、玩的表情不算）
-  if (wandering === 'play' ? aiActivity() && !gearBreak : wandering && wandering !== 'jump' && p !== 'idle' && p !== 'tired') toShell({ wander: 'stop' })   // 活潑模式：要演別的（AI 開始工作…）就停下來演
+  // 走路中：只有 AI 開始工作、睡著才停（摸頭、戳、餵食這些互動只換表情，邊做邊繼續走；使用者 2026-12-08）。賽跑由外殼管，不停
+  if (wandering === 'play' ? aiActivity() && !gearBreak : wandering && wandering !== 'jump' && wandering !== 'race' && (aiActivity() || p === 'sleeping')) toShell({ wander: 'stop' })
   if (p === 'sleeping') noteSlept()
   const frames = framesFor(p)
   showImage(instant ? frames[0] : pick(frames), instant)
@@ -3091,6 +3092,8 @@ function endGearBreak() {
   const p = gearWorkPose()
   if (p && !wandering) { setPose(p); shownAt = Date.now() }
 }
+// 球卡住了（外殼 Balls.Unstick：踢了幾次都停回原處）：說一聲，球被彈出去，90 秒內不追
+function ballStuck() { show('surprised', true); say('球卡住了，拿不到……') }
 function gearPlayed(e) { try { window.dispatchEvent(new CustomEvent('deskpet-gear', { detail: e })) } catch {} }
 function wanderDir(d) { $('lean').style.setProperty('--dir', d < 0 ? -1 : 1) }
 function wanderDone(why) {

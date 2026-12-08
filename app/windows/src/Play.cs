@@ -482,7 +482,7 @@ namespace CrossPet
         /// <summary>這顆球能不能玩：在地上停著、沒人拿、跟她在同一塊地上</summary>
         static bool BallReady(BallWindow ball, TossPhysics.Mover m, double dpi)
         {
-            if (ball == null || !ball.Free || jobs.Values.Any(j => j.Ball == ball)) return false;
+            if (ball == null || !ball.Free || ball.Ignored || jobs.Values.Any(j => j.Ball == ball)) return false;   // Ignored：剛判定卡住，先不追
             if (Math.Abs(ball.Y + ball.R - m.Bottom) > 14 * dpi) return false;
             var mine = Forms.Screen.FromPoint(new System.Drawing.Point((int)((m.Left + m.Right) / 2), (int)m.Bottom - 2));
             return Forms.Screen.FromPoint(new System.Drawing.Point((int)ball.X, (int)ball.Y)).DeviceName == mine.DeviceName;

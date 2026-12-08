@@ -38,6 +38,11 @@ namespace CrossPet
         readonly List<(double t, double x, double y)> trail = new List<(double, double, double)>();
         double grabDx, grabDy;
         int nudges;   // 停在半空中（橫桿上…）時推了幾次
+        // 卡住偵測（使用者 2026-12-08）：桌寵踢／丟出去後，球停回差不多的地方＝踢了沒用。連續幾次就算卡住
+        public double KickX, KickY;   // 桌寵這一腳出去時球在哪
+        public int Futile;            // 連續幾次踢了沒用
+        public double IgnoreUntil;    // 這之前桌寵不追這顆球（Toss.Now）
+        public bool Ignored => Toss.Now < IgnoreUntil;
 
         public BallWindow(GearWindow home, Image img, double bounce)
         {
@@ -93,6 +98,8 @@ namespace CrossPet
         public void Launch(double vx, double vy, ITossBody thrower, bool byUser = false)
         {
             HeldBy = null; Thrower = thrower; ByUser = byUser; ScoredOn = null; nudges = 0;
+            if (thrower != null) { KickX = S.X; KickY = S.Y; }
+            else if (byUser) { Futile = 0; IgnoreUntil = 0; }   // 你自己丟的：重新算
             S.Vx = vx; S.Vy = vy; S.Still = 0;
             Moving = true;
             Balls.Wake();
@@ -116,11 +123,14 @@ namespace CrossPet
             if (!Moving) return false;
             var k = BallPhysics.Step(ref S, f, dt, out var asleep);
             if (k >= 0 && ScoredOn == null) { ScoredOn = owners[k]; Balls.OnScored(this); }
-            if (asleep && S.Y + S.R < f.Floor - 2 * f.Dpi && nudges < 4)
+            if (asleep && S.Y + S.R < f.Floor - 2 * f.Dpi && nudges < 6)
             {
-                // 停在器材上面（橫桿頂、網頂）：往器材外側推一下讓它滾下來，桌寵才撿得到；推幾次還下不來就算了
+                // 停在器材上面（橫桿頂、網頂）：往器材外側推一下讓它滾下來，桌寵才撿得到。
+                // 推不下來就左右輪流、一次比一次大力（卡在凹處往一邊推不出來）；推 6 次還下不來就算了
+                var outward = Home == null || S.X >= Home.XL + Home.PW / 2.0 ? 1 : -1;
+                S.Vx = (90 + 50 * nudges) * f.Dpi * (nudges % 2 == 0 ? outward : -outward);
+                if (nudges >= 2) S.Vy = -(60 + 40 * nudges) * f.Dpi;   // 後面幾次帶一點往上，跳出凹處
                 nudges++;
-                S.Vx = 90 * f.Dpi * (Home == null || S.X >= Home.XL + Home.PW / 2.0 ? 1 : -1);
                 S.Still = 0;
                 asleep = false;
             }
@@ -273,6 +283,14 @@ namespace CrossPet
         /// 散球被桌寵踢過去的，大約四成再有一隻（可能是同一隻）去接著踢</summary>
         public static void Rested(BallWindow b)
         {
+            // 桌寵踢了沒用（球停回差不多的地方）：連續 3 次就算卡住——她說一聲，球用力彈向螢幕中間，90 秒內大家不追這顆
+            if (b.Thrower != null)
+            {
+                var moved = Math.Abs(b.X - b.KickX) + Math.Abs(b.Y - b.KickY);
+                if (moved < b.R * 3) b.Futile++; else b.Futile = 0;
+                if (b.Futile >= 3) { Unstick(b, b.Thrower); return; }
+            }
+            if (b.Ignored) return;
             var chance = b.ByUser || (b.Home == null && b.Thrower == null) ? 0.7 : b.Home == null ? 0.4 : 0;
             if (!Modes.IsLively || rnd.NextDouble() >= chance) return;
             var floor = GearWindow.FloorY(Forms.Screen.FromPoint(new Point((int)b.X, (int)b.Y)));
@@ -280,6 +298,18 @@ namespace CrossPet
             var free = Toss.Bodies.Where(x => x.TossReady && !Play.IsPlaying(x) && !Wander.IsWalking(x) && !Platforms.IsRiding(x)
                 && Toss.TryRead(x, out var m) && Math.Abs(m.Bottom - floor) < 14 * x.TossDpi).ToList();
             if (free.Count > 0) free[rnd.Next(free.Count)].TossJs(b.Home == null ? "gearInvite('ball')" : "gearInvite()");
+        }
+
+        static void Unstick(BallWindow b, ITossBody who)
+        {
+            b.Futile = 0;
+            b.IgnoreUntil = Toss.Now + 90;
+            who?.TossJs("ballStuck()");
+            var work = Forms.Screen.FromPoint(new Point((int)b.X, (int)b.Y)).WorkingArea;
+            var dir = b.X < (work.Left + work.Right) / 2.0 ? 1 : -1;
+            var k = who?.TossDpi ?? 1;
+            b.Launch(dir * (350 + rnd.NextDouble() * 150) * k, -(450 + rnd.NextDouble() * 150) * k, null);
+            Store.Log("球卡住了：彈出去，90 秒內不追");
         }
 
         /// <summary>有球開始動：開計時器</summary>
