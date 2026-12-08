@@ -150,7 +150,7 @@ namespace CrossPet
                 ["sitRemind"] = Store.Flag("sitRemind"), ["sitEvery"] = BreakEvery("sitEvery", 45), ["waterRemind"] = Store.Flag("waterRemind"), ["waterEvery"] = BreakEvery("waterEvery", 60),
                 ["hideHotkey"] = HideHotkey, ["hotkeyFailed"] = hotkeyFailed,
                 // 多桌寵（設置頁「角色」頁）：開關、她們什麼時候去休息、固定主桌寵、友誼（主桌寵頁面最後一次發來的）
-                ["multiPets"] = MultiPetsOn, ["petsRest"] = PetsRest, ["mainPet"] = MainPet, ["friendship"] = friendshipRows ?? new object[0],
+                ["multiPets"] = MultiPetsOn, ["petsRest"] = PetsRest, ["friendship"] = friendshipRows ?? new object[0],
                 ["hotkeys"] = new[] { new Dictionary<string, object> { ["id"] = "off", ["label"] = "不用快捷鍵" } }.Concat(HotkeyChoices.Select(h => new Dictionary<string, object> { ["id"] = h.id, ["label"] = h.label })).ToList(), ["aiAutostart"] = AIAutostart, ["character"] = UiCharacter, ["uiCharacter"] = UiCharacter,
                 ["onScreen"] = companions.Values.Where(c => c.IsOpen && !c.Leaving).Select(c => c.Character).Distinct().ToList(), ["recommendedPets"] = RecommendedCompanions, ["updating"] = updating,
                 ["characters"] = Characters().Select(c =>

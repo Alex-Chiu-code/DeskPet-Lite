@@ -44,7 +44,7 @@ namespace CrossPet
         public bool Paused                     // 開發者控制檯測試時，先不把真實 AI 的狀態交給桌寵
         {
             get => paused;
-            set { if (paused != value) ++followEventGeneration; paused = value; }
+            set { paused = value; }
         }
         public string ManifestJson { get; private set; } = "{}";
         readonly Dictionary<string, string> stamps = new Dictionary<string, string>();
@@ -112,7 +112,6 @@ namespace CrossPet
             appSwitch.Tick += (_, __) => { appSwitch.Stop(); FollowForeground(); };
             foreground = new Native.ForegroundWatcher(() =>
             {
-                ++followEventGeneration;
                 fullscreenOverride = false;   // 前臺窗口換了：雙擊托盤臨時叫出來的作廢，重新按全屏規則來
                 if (hwnd != IntPtr.Zero) Raise();
                 NotebookForegroundChanged();   // 小本子開著、點到了別的程序：收起
@@ -167,7 +166,7 @@ namespace CrossPet
                 await web.EnsureCoreWebView2Async(env);
                 var core = web.CoreWebView2;
                 Map(core);
-                core.NavigationStarting += (_, a) => { if (!a.Cancel) { ++followEventGeneration; ready = false; pageGathering = false; } };   // 頁面重載：集合的記錄跟著丟了
+                core.NavigationStarting += (_, a) => { if (!a.Cancel) { ready = false; pageGathering = false; } };   // 頁面重載：集合的記錄跟著丟了
                 core.Settings.AreDefaultContextMenusEnabled = false;
                 core.Settings.AreDevToolsEnabled = false;
                 core.Settings.IsZoomControlEnabled = false;
@@ -203,7 +202,6 @@ namespace CrossPet
                     // 多桌寵：開關關著時頁面不會再發列表，額外的窗口直接關掉；開著時等頁面熱身完發完整列表再對齊（崩潰恢復、渲染出錯重啟後也一樣）
                     CompanionsMainReloaded();
                     PushMultiPets();
-                    ApplyMainPet();   // 固定了主桌寵：換成她（頁面不換，外殼自己換）
                     if (RenderRecovery.Ready()) SpeakerJs("justRecovered()");   // 渲染出錯重啟回來：她自己說一聲（托盤通知在 Windows 11 上常被收進通知中心）
                     ApplySizes(anchor: Anchor.Corner);   // 解鎖過文字大小的：按畫布重設窗口，左上角不動（鎖著的尺寸不變）
                     stamps.Clear();
@@ -222,7 +220,7 @@ namespace CrossPet
                         if (!(Store.Json.DeserializeObject(a.WebMessageAsJson) is Dictionary<string, object> m)) return;
                         if (HandlePointer(m)) return;
                         if (m.ContainsKey("wander")) { Wander.Handle(this, m); return; }
-                        if (m.ContainsKey("longTask")) { Hitch.Page("主桌寵 " + current, m); return; }   // 卡頓記錄（Hitch.cs）
+                        if (m.ContainsKey("longTask")) { Hitch.Page("總管", m); return; }   // 卡頓記錄（Hitch.cs）
                         if (m.ContainsKey("game")) { Games.Handle(this, m); return; }   // 小遊戲（Games.cs）
                         if (m.ContainsKey("beingPet")) { Mood.Petted(this); Wallet.Reward("pat"); return; }   // 被摸了：別隻可能吃醋（Mood.cs）、一點 Token
                         if (m.TryGetValue("aiWorking", out var aw) && aw is bool awb) { Wallet.SetWorking(this, m.TryGetValue("char", out var ac) ? ac as string : null, awb); return; }   // 演 AI 工作：Token 兩倍
@@ -262,7 +260,6 @@ namespace CrossPet
             crashes.RemoveAll(t => (DateTime.UtcNow - t).TotalMinutes > 10);
             if (crashes.Count >= 3) { Store.Log("10 分鐘內崩潰太多次，不再自動恢復"); return; }
             crashes.Add(DateTime.UtcNow);
-            ++followEventGeneration;
             ready = false;
             try
             {
@@ -295,7 +292,6 @@ namespace CrossPet
         List<(string id, string name)> characters = new List<(string id, string name)>();   // 可切換的角色（不含彩蛋）
         public void LoadCharacters()
         {
-            ++followEventGeneration;
             Hitch.Mark("讀角色清單");
             var t0 = Hitch.Now;
             var m = Store.Manifest();

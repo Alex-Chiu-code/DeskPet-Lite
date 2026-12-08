@@ -401,12 +401,7 @@ test('coveredByStandIn 含 gpt → codex 幹活不冒；叫出來的 gpt 照樣�
   assert.deepEqual(w.pets, [])
 })
 
-test('換主桌寵後新角色代演了叫出來的那隻的角色 → 她不消失', () => {
-  const a = run({ gathered: ['claude'], clients: cl(0) })
-  const b = run({ t: 1000, gathered: ['claude'], coveredByStandIn: new Set(['claude']), clients: cl(1000), prev: a.state })
-  assert.deepEqual(b.pets.map(p => p.character), ['claude'])
-  assert.deepEqual(b.leaving, [])
-})
+// 「換主桌寵後新角色代演」那條拿掉了：大家平級（2026-12-08）後沒有主桌寵，不會有人代演叫出來的那隻
 
 test('解散時收編的客戶端還在幹活 → 不走，轉成 via:work 留著（不 bye、不重新冒）；沒在幹活的照常走', () => {
   const a = run({ gathered: ['gpt', 'deepseek'], clients: cl(0, desktopBusy(0), codexBusy(0)) })

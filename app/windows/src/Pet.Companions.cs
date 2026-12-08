@@ -25,7 +25,6 @@ namespace CrossPet
         int companionExpected;
         int companionTarget;         // 這一輪頁面發來的列表裡一共幾隻額外桌寵：新開的那隻按這個數排格子（CompanionOrigin）
         bool pageGathering;          // 頁面說正集合著（companions 消息裡的 gathering）：菜單顯示「解散」，開關關著時也轉發
-        bool eggAllowed = true;      // 有別的桌寵在場時頁面發 false：「召喚彩蛋」變灰
         object friendshipRows;       // 主桌寵頁面最後一次發來的友誼行，推給設置頁
         readonly Dictionary<string, (long seq, string code)> quotaCode = new Dictionary<string, (long seq, string code)>();   // 「角色|函數名」→ 最後一次額度調用和它的先後序號
         long quotaSeq;
@@ -39,7 +38,6 @@ namespace CrossPet
         static bool MultiPetsOn => true;   // 大家平級：畫面上每一隻都是夥伴，一直開著（設定開關第 4 批拿掉）
         static string PetsRest => Store.Settings.TryGetValue("petsRest", out var v) && (v as string == "stay" || v as string == "open") ? (string)v : "auto";
         /// <summary>固定主桌寵：""= 跟著規則換；存的角色已經不在了也當沒固定</summary>
-        string MainPet => Store.Settings.TryGetValue("mainPet", out var v) && v is string s && Characters().Any(c => c.id == s) ? s : "";
         /// <summary>要不要轉發：開關開著，或者正集合著（集合不受開關限制）</summary>
         bool CompanionsForwarding => MultiPetsOn || pageGathering;
 
@@ -117,7 +115,6 @@ namespace CrossPet
             }
             if (m.TryGetValue("companionsPrepare", out var prep) && prep is Dictionary<string, object> pd) { Hitch.Mark("先備夥伴視窗"); PrepareCompanions(pd); }
             if (m.TryGetValue("companionCall", out var call) && call is Dictionary<string, object> cd) CompanionCall(cd);
-            if (m.TryGetValue("eggAllowed", out var ea) && ea is bool ok) eggAllowed = ok;
             if (m.TryGetValue("friendship", out var fr) && fr is object[] rows) { friendshipRows = rows; PushSettings(); }
             if (m.TryGetValue("friendshipStore", out var fs) && fs is Dictionary<string, object> store) SaveFriendshipFile(store);
             HandleNotebookMessage(m);   // 小本子：notebookStore、notebookBackfill（Pet.Notebook.cs）
@@ -226,9 +223,6 @@ namespace CrossPet
             pageGathering = false;
             if (MultiPetsOn) return;
             CloseAllCompanions();
-            // 關著開關集合過：頁面發過 eggAllowed:false，重新載入後的頁面在開關關著時不會再發 true，「召喚彩蛋」會一直灰著。
-            // 窗口都關了、回到單隻，這裡自己放開（菜單每次打開時重新生成，下次打開就不灰了）
-            eggAllowed = true;
         }
 
         /// <summary>主桌寵的網頁 / 瀏覽器進程崩了（RecoverWeb）：額外那幾只沒人管了（不會再收到列表、狀態；瀏覽器進程掛了的話
@@ -240,7 +234,6 @@ namespace CrossPet
             Store.Log("桌寵頁面的網頁進程退出了，關掉額外的桌寵，等頁面重新載入後再按列表開");
             CloseAllCompanions();
             pageGathering = false;
-            eggAllowed = true;   // 同 CompanionsMainReloaded：額外的都關了，別讓「召喚彩蛋」一直灰著（開關開著時頁面重新載入後會再發）
         }
 
         async void GatherCompanions()
@@ -273,9 +266,9 @@ namespace CrossPet
 
         /// <summary>三個設置一起推給主桌寵頁面（頁面加載完、設置改變時）</summary>
         void PushMultiPets() =>
-            Js($"setMultiPets({Store.Json.Serialize(new Dictionary<string, object> { ["on"] = MultiPetsOn, ["rest"] = PetsRest, ["mainPet"] = MainPet })})");
+            Js($"setMultiPets({Store.Json.Serialize(new Dictionary<string, object> { ["on"] = MultiPetsOn, ["rest"] = PetsRest })})");
 
-        /// <summary>設置頁 { cmd: 'set', key: multiPets / petsRest / mainPet }（HandleSettings 裡調）；返回 false = 不是這三個鍵</summary>
+        /// <summary>設置頁 { cmd: 'set', key: multiPets / petsRest }（HandleSettings 裡調）；返回 false = 不是這兩個鍵</summary>
         bool SetCompanionSetting(string key, object value)
         {
             switch (key)
@@ -284,23 +277,13 @@ namespace CrossPet
                     var was = CompanionsForwarding;
                     Store.Settings["multiPets"] = value is bool b && b; Store.SaveSettings();
                     PushMultiPets();
-                    ApplyMainPet();
                     if (CompanionsForwarding && !was) StartForwarding();
                     return true;
                 case "petsRest":
                     if (value is string r && (r == "auto" || r == "stay" || r == "open")) { Store.Settings["petsRest"] = r; Store.SaveSettings(); PushMultiPets(); }
                     return true;
-                case "mainPet":
-                    if (value is string s && (s == "" || Characters().Any(c => c.id == s))) { Store.Settings["mainPet"] = s; Store.SaveSettings(); PushMultiPets(); ApplyMainPet(); }
-                    return true;
                 default: return false;
             }
-        }
-
-        /// <summary>固定主桌寵由外殼自己生效（頁面只記著）：開關開著、固定了某個角色，就把主桌寵換成她</summary>
-        void ApplyMainPet()
-        {
-            // 大家平級：沒有主桌寵可固定了（設定項第 4 批拿掉）
         }
 
         /// <summary>共用的設置變了，額外那幾只跟著（HandleSettings 裡調）</summary>
@@ -513,11 +496,6 @@ namespace CrossPet
             finally { runningInFlight = false; }
         }
 
-        /// <summary>這個角色已經有一隻夥伴站在畫面上（自動跟隨不換成她：換了會和那隻對調位置）</summary>
-        bool Standing(string id) => companions.Values.Any(c => c.IsOpen && c.Character == id);
-        /// <summary>「跟隨前臺」以前會把主桌寵換成前臺那個 AI 的角色。大家平級（使用者 2026-12-08，決定 1b）：
-        /// 只讓已經站在畫面上的秘書演（狀態本來就由 ForwardToPlayers 送到她那裡），不叫人出來、不換角色，所以這裡不做事</summary>
-        void FollowTo(string id, string why, string exe) { }
         // ---------------- 寵物賽跑請人來湊（Games.cs 的 RaceTrack；照 HD：場上不夠 4 隻就臨時請沒在場上的角色，跑完請回去） ----------------
         /// <summary>沒在場上的角色（不含彩蛋），亂排</summary>
         internal List<string> RaceCandidates(ICollection<string> onScreen)

@@ -1203,34 +1203,6 @@ function answerRoll() {
   if (!c || egg || farewellLine !== null || updatingNow || leavingNow) return
   rollCall(c, busyNow() || aiActivity())
 }
-// 主桌寵也能回家（DeskPet-Lite，大家平等）：和同伴一樣揮手道別、冒一團煙，外殼再把視窗藏起來（toShell({ mainAway: true })）。
-// 頁面照常跑（同伴、AI 狀態都還在這裡算），只是看不見
-function goHome() {
-  if (role !== 'main' || leavingNow) return
-  leavingNow = true
-  if (wandering) toShell({ wander: 'stop' })
-  clearTimeout(pending); clearTimeout(revertTimer)
-  farewell(pick(linesOf('bye') || ['拜拜～']) || '拜拜～', LEAVE_BYE_MS)
-  setTimeout(() => {
-    $('bubble').classList.add('hide')
-    const p = $('poof'); p.classList.remove('go'); void p.offsetWidth; p.classList.add('go')
-    $('stage').classList.add('swap')
-    setTimeout(() => toShell({ mainAway: true }), 330)
-  }, LEAVE_BYE_MS)
-}
-// 由外殼調：主桌寵回來了（點托盤圖示、叫她出來、回到右下角）。噗一下出來、說登場招呼
-function comeBack() {
-  if (role !== 'main') return
-  leavingNow = false; farewellLine = null
-  $('body').className = ''
-  show('idle')
-  const p = $('poof'); p.classList.remove('go'); void p.offsetWidth; p.classList.add('go')
-  setTimeout(() => {
-    $('stage').classList.remove('swap')
-    const c = char()
-    if (c) arrivalGreeting(charId, c, busyNow())
-  }, 330)
-}
 // 由外殼調（額外那隻，屏幕外備好的窗口挪到位置了）：和換角色一樣噗一下出來、說登場招呼
 function arriveNow() {
   if (!document.body.classList.contains('parked')) return
@@ -2308,10 +2280,8 @@ const friendWorking = {}         // 在場的角色上次看是不是在幹活
 const finishedAt = {}            // 角色 → 最近一次幹完一輪的時間
 let sentFriendship = null        // 上次發出去的 rows（JSON）
 const friendshipOn = () => companionsRunning()
-// 主桌寵回家了（mainAway，外殼調 setMainAway）不算在場：小本子、好感度、聊天都只看桌面上的（使用者定的）
-let mainAway = false
-function setMainAway(v) { mainAway = !!v }
-const presentCharacters = () => [...new Set([mainAway ? null : mainCharacter(), ...(companionsState?.pets || []).map(p => p.character)].filter(Boolean))]
+// 在場的：小本子、好感度、聊天都只看桌面上的（使用者定的）。大家平級後總管頁 mainCharacter() 是 null，只剩畫面上那幾隻
+const presentCharacters = () => [...new Set([mainCharacter(), ...(companionsState?.pets || []).map(p => p.character)].filter(Boolean))]
 function pairsOf(list) {
   const out = []
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (Friendship.pairKey(list[i], list[j])) out.push([list[i], list[j]])
@@ -2615,7 +2585,7 @@ function friendEvent(actor, kind, exclude = []) {
 }
 // 她睡著了：主桌寵自己直接算；額外那隻告訴外殼，外殼轉給主桌寵頁面 friendEvent(她, 'sleep')
 function noteSlept() {
-  if (role === 'main' && !mainAway) friendEvent(mainCharacter(), 'sleep')   // 在家睡著不算（不在場）
+  if (role === 'main' && !director) friendEvent(mainCharacter(), 'sleep')   // 總管看不見、不會睡
   else toShell({ slept: true })
 }
 // 「看數字說話」要的數：兩隻今天的輪數、摸頭次數，這一對一起在桌面上的分鐘和認識的天數（小本子記錄裡的）

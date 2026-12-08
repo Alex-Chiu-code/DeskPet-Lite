@@ -31,7 +31,7 @@ namespace CrossPet
             try { return web?.CoreWebView2 == null ? "null" : await web.CoreWebView2.ExecuteScriptAsync(code); }
             catch { return "null"; }
         }
-        public void Reload() { ++followEventGeneration; ready = false; web?.CoreWebView2?.Reload(); }
+        public void Reload() { ready = false; web?.CoreWebView2?.Reload(); }
         public static string Q(string s) => Store.Json.Serialize(s);
 
         /// <summary>換衣服（皮膚）：記下來，重新載入立繪；正在顯示的就是她的話馬上換上</summary>
@@ -47,22 +47,6 @@ namespace CrossPet
             Js($"init({ManifestJson}); refreshLook({Q(id)})");
             CompanionsJs(line == "peakStart" || line == "valleyStart" ? $"refreshLook({Q(id)}, {Q(line)})" : $"refreshLook({Q(id)})");   // 多桌寵：額外那只是這個角色也換上（清單在 LoadCharacters 裡給過了）
             PushSettings();   // 設置頁開著（角色頁的衣服卡）時高亮跟著變：按時段自動換衣服也走這裡
-        }
-
-        /// <summary>why：為什麼換（front 跟隨前臺 / event 跟隨事件 / manual 菜單或設置 / skin 換衣服），記進換角色記錄（反饋「角色換得不對」用）</summary>
-        void SwitchTo(string id, string why, string via = "")
-        {
-            ++followEventGeneration;  // 同一個角色也算新的手動選擇，不能讓舊的異步跟隨請求蓋回來。
-            if (!Characters().Any(c => c.id == id)) return;
-            var skin = Store.Skins != null && Store.Skins.TryGetValue(id, out var w) ? w as string ?? "" : "";
-            Ledger.Append(SwitchesFile, new Dictionary<string, object> { ["from"] = current ?? "", ["to"] = id, ["skin"] = skin, ["why"] = why, ["via"] = via });
-            if (id != current) Store.Log($"換角色 {current} → {id}（{why}{(via == "" ? "" : " " + via)}）");
-            if (id != current && NotebookOwner == "main") CloseNotebook();   // 她換成別人了：她的小本子收起
-            current = id;
-            if (dock != null && !dockOut) After(800, ApplyDock);   // 換了角色，切口位置跟著變
-            Store.Settings["character"] = id; Store.SaveSettings();
-            Js($"setCharacter({Q(id)})");
-            PushSettings();
         }
 
         /// <summary>讀 AI 寫來的狀態 / 額度文件（state 目錄），有變化就交給網頁。和 macOS 版 pollStates 一樣</summary>
@@ -121,7 +105,6 @@ namespace CrossPet
                     }
                     else QuotaJS(id, $"setQuota({Q(id)}, {json})");   // 額外那只是這個角色、顯示額度：也拿一份
                 }
-            if (latestActive.id != null) _ = FollowEvent(latestActive.id);
             PollClientStates();   // 多桌寵：按客戶端的狀態（開關關著、沒在集合時直接返回，不讀 @ 文件）
             UpdateSpeaker();   // 說話的那隻（最近互動的那隻）換了沒有
             PushIfLineupChanged();   // 畫面上誰在變了：開著的設置頁「畫面上的角色」跟著
