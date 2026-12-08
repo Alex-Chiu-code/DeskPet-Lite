@@ -745,7 +745,7 @@ namespace CrossPet
             if (duel != null || !Modes.IsLively) return null;
             var hoops = Gears.Visible.Where(g => g.Spec.Id == "hoop" && !g.Flying && Balls.For(g) != null).ToList();
             if (hoops.Count == 0) return "noHoop";
-            var free = pets.Where(b => b.TossReady && !RaceTrack.Runs(b) && !TagGame.Plays(b) && !Games.Busy(b) && Toss.TryRead(b, out _)).ToList();
+            var free = pets.Where(b => b.TossReady && !RaceTrack.Runs(b) && !TagGame.Plays(b) && !Games.Busy(b) && !Wallet.IsWorking(b) && Toss.TryRead(b, out _)).ToList();   // 在演 AI 工作的不找
             if (free.Count < 2) return "alone";
             double Cx(ITossBody b) => Toss.TryRead(b, out var m) ? (m.Left + m.Right) / 2 : 0;
             string Scr(double x, double y) => Forms.Screen.FromPoint(new System.Drawing.Point((int)x, (int)y)).DeviceName;

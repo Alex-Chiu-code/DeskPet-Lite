@@ -39,7 +39,7 @@ namespace CrossPet
         public static void Start(IList<ITossBody> pets, ITossBody near)
         {
             if (Running || !Modes.IsLively) return;
-            var free = pets.Where(b => b.TossReady && !RaceTrack.Runs(b) && Toss.TryRead(b, out _)).ToList();
+            var free = pets.Where(b => b.TossReady && !RaceTrack.Runs(b) && !Wallet.IsWorking(b) && Toss.TryRead(b, out _)).ToList();   // 在演 AI 工作的不找
             if (free.Count < 2) { if (free.Count == 1) free[0].TossJs("tagAlone()"); return; }
             var refB = near != null && free.Contains(near) ? near : free[0];
             Toss.TryRead(refB, out var rm);

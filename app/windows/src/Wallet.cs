@@ -56,6 +56,8 @@ namespace CrossPet
 
         /// <summary>有秘書正在演 AI 工作（產出兩倍中）</summary>
         public static bool WorkingNow => working.Count > 0;
+        /// <summary>這一隻正在演 AI 工作嗎（鬼抓人、鬥牛不找在工作的）</summary>
+        public static bool IsWorking(ITossBody b) => working.ContainsKey(b);
 
         /// <summary>網頁回報：她開始／停止演 AI 工作（aiWorking）</summary>
         public static void SetWorking(ITossBody b, string character, bool on)

@@ -433,7 +433,14 @@ const standsIn = id => !director && id !== charId && playsOf(charId).includes(id
 const ownPlays = () => !director && playsOf(charId).includes(charId)   // 她演不演自己那家（秘書關了、或沒連自己的 AI：不演）
 // 外殼「跟隨 AI 工作事件」時問：ai 在工作，要換成誰（null = 不換）
 function followTargetFor(ai) { return StandIn.followTarget(links, manifest?.characters, ai, charId) }
-function setLinks(v) { links = v && typeof v === 'object' && !Array.isArray(v) ? v : null; if (role === 'main') updateCompanions() }
+// 秘書開關一變就重算：關掉時她手上正在演的活收掉、回待機（不等兜底計時器），多會話那幾張卡片也按新的連線重排
+function setLinks(v) {
+  const was = aiActivity()
+  links = v && typeof v === 'object' && !Array.isArray(v) ? v : null
+  if (role === 'main') updateCompanions()
+  if (multi) refreshMulti()
+  else if (was && !aiActivity()) { clearTimeout(thinkTimer); show('idle', true); say('') }
+}
 const linesOf = p => (char()?.lines && char().lines[p]) || LOCAL_LINES[p]
 function framesFor(p) {
   const c = char(); if (!c) return []
@@ -3625,6 +3632,8 @@ function aiActivity() {
   const s = charState[charId]
   if (!s?.pose || Date.now() / 1000 - (s.ts || 0) >= Companions.stuckAfter(s) / 1000) return null   // 滿了就算停：兜底計時器正好到點時不能再判成在幹活
   if (pose === 'idle' || pose === 'sleeping' || pose === 'tired') return null   // 卡住的狀態被兜底送回待機了
+  // 秘書關了（或沒連這家）：charState 照樣記著她自家 AI 的狀態（切回來時要看最新的），但她沒在演，不算工作中
+  if (!ownPlays() && !Object.keys(charState).some(h => h !== charId && charState[h] === s && standsIn(h))) return null
   if (s.pose === 'asking') return 'asking'
   return NOT_WORKING.has(s.pose) ? null : 'work'
 }
