@@ -3174,10 +3174,12 @@ function bumped(lean, sec, vx = 0, tumble = false) {
   if (tossFree()) { if (pose !== 'dizzy') show('surprised', true); return }
   // 幹活時被撞（使用者 2026-12-08）：先嚇一跳，1.5 秒後回去幹活；這段時間 AI 的新動作先記著（同被甩，見 shakingUntil）
   if (aiActivity() !== 'work' || egg || tucked || farewellLine !== null || updatingNow || devHeld() || multi || pose === 'dizzy') return
+  // 記下被撞前在說的那句工作的話（連著被撞時不重記，不然記到的是「嚇一跳」那句），回去幹活時說回來
+  if (Date.now() >= shakingUntil) { const b = $('bubble'); workLine = b.classList.contains('hide') ? null : b.textContent }
   show('surprised', true)
   shakingUntil = Date.now() + 1500
   clearTimeout(shakeEndTimer)
-  shakeEndTimer = setTimeout(resumeWork, 1500)
+  shakeEndTimer = setTimeout(() => resumeWork(true), 1500)
 }
 function tossVel(vx, sec) {
   if (tum.on) { tum.vx = vx; tum.sec = sec; tum.at = performance.now() }
@@ -3189,12 +3191,19 @@ function tossEnd() {
   tossTimer = setTimeout(() => { f.style.transition = 'transform .25s ease-out'; f.style.transform = '' }, 50)
 }
 // 甩停了：回到手上的活（AI 最新的那個動作；不換臺詞，抱怨還留在氣泡裡）
-function resumeWork() {
+// 被撞完（talk = true，使用者 2026-12-08）：動作和對話都回到工作的樣子——說回被撞前那句；那時沒在說話就說一句這個動作的臺詞。
+// 被甩完不換臺詞（抱怨留在氣泡裡）
+let workLine = null
+function resumeWork(talk) {
+  const line = workLine; workLine = null
   if (aiActivity() !== 'work') return react()
   clearTimeout(revertTimer)   // 暈、驚訝的「幾秒後回待機」作廢：已經回去幹活了
-  const p = charState[charId].pose
-  setPose(p === 'listening' ? 'thinking' : p)
+  const p = charState[charId].pose, back = p === 'listening' ? 'thinking' : p
+  setPose(back)
   shownAt = Date.now()
+  if (!talk) return
+  const lines = linesOf(back)
+  say(line || (lines ? pick(lines) : ''))
 }
 // AI 現在在幹嘛：'asking'（等你回答）/ 'work'（幹活）/ null（閒著）。看 AI 寫來的最新狀態，太久沒動靜的不算
 // 插件更新提醒（規則在 plugin-update.js）：外殼啟動時把各插件的版本交過來。有要提醒的，等她閒下來說一句，

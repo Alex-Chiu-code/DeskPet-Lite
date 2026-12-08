@@ -33,7 +33,7 @@ html.book header { background: var(--motif, none), var(--bk-sheet, var(--bg)); b
 
 /* ======================= Claude：皮面手賬（皮革外框、縫線、米色紙、楷書） ======================= */
 html.book-claude { --bk-font: "Notebook Kai TC", "KaiTi", serif; --bk-h1: 19px; --bk-h2: 13px; --bk-tab: 14px;
-  --bg: #f3e8d2; --bk-sheet: linear-gradient(175deg, #f6ecd6, #eee0c3); --panel: #f8efdc; --field: #faf3e4; --hover: #efe1c4;
+  --bg: #efe4ce; --bk-sheet: linear-gradient(175deg, #f1e7d2, #ecdec2); --panel: #f2e9d7; --field: #f3ecdd; --hover: #eddfc2;
   --ink: #4c3122; --muted: #977a63; --line: #e4d0ab; --accent: #b25a32; --accent-ink: #fff; --bk-title: #5a321f;
   --bk-r: 5px; --bk-fw: 10px; --bk-frame: radial-gradient(140% 80% at 30% 0%, #9a6440, #6d3f26 70%, #5e351f);
   --bk-shadow: 2px 2px 0 #ecdcbc; }
@@ -47,7 +47,7 @@ html.book-claude h1 { padding-bottom: 5px; background: url("data:image/svg+xml,%
 
 /* ======================= DeepSeek：潮汐日誌（淺海漸層、圓圓的卡片、粉圓體） ======================= */
 html.book-deepseek { --bk-font: "Notebook Round TC", sans-serif; --bk-h1: 20px; --bk-h2: 13px; --bk-tab: 14px; --bk-w: 400;
-  --bg: #e0eff5; --bk-sheet: linear-gradient(180deg, #e7f1f5 0%, #d7edf5 55%, #c4e6f5 100%); --panel: #f2f2f2d9; --field: #f2f2f2; --hover: #e2eff4;
+  --bg: #dae9ef; --bk-sheet: linear-gradient(180deg, #e0eaee 0%, #d3e8f0 55%, #c2e3f2 100%); --panel: #eaeaead9; --field: #eaeaea; --hover: #dce9ee;
   --ink: #1b4864; --muted: #5f8ca5; --line: #c6e5f3; --accent: #2582b6; --accent-ink: #fff; --bk-title: #134a6e;
   --bk-r: 22px; --bk-shadow: inset -4px -6px 14px #9fd3ea33, 0 4px 12px -6px #2582b650; }
 html.book-deepseek .card h2::before, html.book-deepseek h2::before { width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 32% 30%, #fff, #8fcbe6 70%); }
@@ -55,12 +55,12 @@ html.book-deepseek button { border-radius: 999px; }
 
 /* ======================= GPT：冰晶匣（切角的冰晶卡片、宋體、冷白藍） ======================= */
 html.book-gpt { --bk-font: "Notebook Sung TC", serif; --bk-h1: 19px; --bk-h2: 13px; --bk-tab: 14px; --bk-w: 400;
-  --bg: #e8edf2; --bk-sheet: linear-gradient(155deg, #f2f2f2 0%, #e8edf2 45%, #dde7f2 100%); --panel: #eff1f3; --field: #f2f2f2; --hover: #e6ebf2;
+  --bg: #e2e7eb; --bk-sheet: linear-gradient(155deg, #eaeaea 0%, #e2e7eb 45%, #d8e2ed 100%); --panel: #e8e9eb; --field: #eaeaea; --hover: #e0e5ec;
   --ink: #2f4566; --muted: #7b90ad; --line: #d3e0ef; --accent: #5577b2; --accent-ink: #fff; --bk-title: #263f68;
   --bk-r: 0px; --bk-shadow: 0 6px 16px -10px #5577b266; }
 html.book-gpt .card:not(.N):not(.SR):not(.SSR), html.book-gpt .box, html.book-gpt .head {
   clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
-  background: linear-gradient(160deg, #f2f2f2 10%, #e6ebf2); }
+  background: linear-gradient(160deg, #eaeaea 10%, #e0e5ec); }
 html.book-gpt .card h2::before, html.book-gpt h2::before { width: 9px; height: 9px; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 html.book-gpt button { border-radius: 2px; }
 
@@ -76,13 +76,13 @@ html.book-gemini .head { background: linear-gradient(120deg, #ffffff1c, #ffffff0
 
 /* ======================= GLM：狐狸掌櫃的流水賬（紅框賬本、橫線紙、毛筆字） ======================= */
 html.book-glm { --bk-font: "Notebook Hand TC", "KaiTi", serif; --bk-h1: 21px; --bk-h2: 14px; --bk-tab: 15px; --bk-w: 400;
-  --bg: #f4efe4; --bk-sheet: repeating-linear-gradient(180deg, transparent 0 25px, #efd8ce 25px 26px), linear-gradient(180deg, #f4efe4, #f3ead7);
-  --panel: #f4f2eb; --field: #f3f2ed; --hover: #f2e6dc; --ink: #2c3150; --muted: #8a8296; --line: #e8cfc3; --accent: #b8322a; --accent-ink: #fff; --bk-title: #2c3150;
+  --bg: #eee9de; --bk-sheet: repeating-linear-gradient(180deg, transparent 0 25px, #ecd5cb 25px 26px), linear-gradient(180deg, #eee9de, #eee5d3);
+  --panel: #edebe4; --field: #ecebe6; --hover: #ede1d7; --ink: #2c3150; --muted: #8a8296; --line: #e8cfc3; --accent: #b8322a; --accent-ink: #fff; --bk-title: #2c3150;
   --bk-r: 2px; --bk-shadow: none; }
-html.book-glm body::after { content: ""; position: fixed; inset: 5px; z-index: 1000; pointer-events: none; border: 2px solid #b8322a; border-radius: 3px; box-shadow: inset 0 0 0 2px #f4efe4, inset 0 0 0 3px #b8322a99; }
+html.book-glm body::after { content: ""; position: fixed; inset: 5px; z-index: 1000; pointer-events: none; border: 2px solid #b8322a; border-radius: 3px; box-shadow: inset 0 0 0 2px #eee9de, inset 0 0 0 3px #b8322a99; }
 html.book-glm body { padding-left: 22px; padding-right: 22px; padding-top: 18px; }
 html.book-glm .card:not(.N):not(.SR):not(.SSR), html.book-glm .box { border: 1px solid #e3c4b6; border-top: 3px double #b8322a; }
-html.book-glm .card h2::before, html.book-glm h2::before { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #c9a24a; background: #f3e2c0; }
+html.book-glm .card h2::before, html.book-glm h2::before { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #c9a24a; background: #f1e0be; }
 
 /* ======================= Grok：毒舌批改本（深色點陣、紅筆波浪線、虛線卡片、手寫體） ======================= */
 html.book-grok { --bk-font: "Notebook Jason TC", cursive; --bk-h1: 20px; --bk-h2: 14px; --bk-tab: 15px; --bk-w: 400;
@@ -97,29 +97,29 @@ html.book-grok .head::before { content: ""; position: absolute; top: -7px; left:
 
 /* ======================= 千問：扇底春風錄（宣紙、金色雙線框、紅印章、落雁體） ======================= */
 html.book-qwen { --bk-font: "Notebook Luoyan TC", "KaiTi", serif; --bk-h1: 24px; --bk-h2: 15px; --bk-tab: 16px; --bk-w: 400;
-  --bg: #f3f0e8; --bk-sheet: linear-gradient(180deg, #f3f0e8, #f1eadc); --panel: #f4f2ec; --field: #f3f2ee; --hover: #f1ebdd;
+  --bg: #ece9e2; --bk-sheet: linear-gradient(180deg, #ece9e2, #ece5d7); --panel: #edebe5; --field: #ecebe7; --hover: #ece6d8;
   --ink: #2f3557; --muted: #8d8a9c; --line: #e7dcc3; --accent: #3e4c9c; --accent-ink: #fff; --bk-title: #26306b;
   --bk-r: 0px; --bk-shadow: none; }
-html.book-qwen .card:not(.N):not(.SR):not(.SSR), html.book-qwen .box, html.book-qwen .head { border: 0; box-shadow: inset 0 0 0 1px #d9c79e, inset 0 0 0 4px #f4f2ec, inset 0 0 0 5px #e9dcbd; }
+html.book-qwen .card:not(.N):not(.SR):not(.SSR), html.book-qwen .box, html.book-qwen .head { border: 0; box-shadow: inset 0 0 0 1px #d9c79e, inset 0 0 0 4px #edebe5, inset 0 0 0 5px #e9dcbd; }
 html.book-qwen h1 { letter-spacing: .06em; }
 html.book-qwen .card h2::before, html.book-qwen h2::before { width: 6px; height: 6px; border-radius: 1px; background: #c23b2e; }
 /* 紅印章 */
 html.book-qwen .head::after { content: "春風"; position: absolute; right: 96px; top: 10px; width: 22px; padding: 3px 0; writing-mode: vertical-rl; display: grid; place-items: center;
-  font: 700 11px/1 "KaiTi", serif; color: #fff; background: #c23b2e; border-radius: 3px; transform: rotate(-6deg); box-shadow: inset 0 0 0 2px #c23b2e, inset 0 0 0 3px #f3d7ce; letter-spacing: 2px; }
+  font: 700 11px/1 "KaiTi", serif; color: #fff; background: #c23b2e; border-radius: 3px; transform: rotate(-6deg); box-shadow: inset 0 0 0 2px #c23b2e, inset 0 0 0 3px #efd4cb; letter-spacing: 2px; }
 
 /* ======================= Kimi：月光琴譜（月色淡藍紫、五線譜分隔、小賴體） ======================= */
 html.book-kimi { --bk-font: "Notebook Xiaolai TC", "KaiTi", serif; --bk-h1: 20px; --bk-h2: 13px; --bk-tab: 14px;
-  --bg: #e9eaf3; --bk-sheet: radial-gradient(70% 40% at 90% 0%, #d9def5, transparent 70%), linear-gradient(180deg, #ecedf3, #e6e8f2 60%, #e0e3f1);
-  --panel: #eff0f3; --field: #f2f2f2; --hover: #e6e8f2; --ink: #2f3558; --muted: #8a90b0; --line: #dde1f2; --accent: #3a4a9c; --accent-ink: #fff; --bk-title: #2b3577;
+  --bg: #e2e3ec; --bk-sheet: radial-gradient(70% 40% at 90% 0%, #d4d9f0, transparent 70%), linear-gradient(180deg, #e5e6ec, #e0e2ec 60%, #dbdeeb);
+  --panel: #e8e8eb; --field: #eaeaea; --hover: #e0e2ec; --ink: #2f3558; --muted: #8a90b0; --line: #dde1f2; --accent: #3a4a9c; --accent-ink: #fff; --bk-title: #2b3577;
   --bk-r: 16px; --bk-shadow: 0 1px 0 #e3e7f7, 0 6px 16px -10px #3a4a9c55; }
 /* 分組標題底下五條細線（琴譜） */
-html.book-kimi .card h2 { padding-bottom: 8px; background: repeating-linear-gradient(180deg, transparent 0 2px, #c9cfea 2px 2.6px) 14px calc(100% - 2px) / calc(100% - 28px) 12px no-repeat; }
+html.book-kimi .card h2 { padding-bottom: 8px; background: repeating-linear-gradient(180deg, transparent 0 2px, #c7cde8 2px 2.6px) 14px calc(100% - 2px) / calc(100% - 28px) 12px no-repeat; }
 html.book-kimi .card h2::before, html.book-kimi h2::before { width: 8px; height: 10px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; transform: rotate(-20deg); }
 
 /* ======================= 豆包：備忘錄（淡紫到青、圓角、粉圓體） ======================= */
 html.book-doubao { --bk-font: "Notebook Round TC", sans-serif; --bk-h1: 20px; --bk-h2: 13px; --bk-tab: 14px; --bk-w: 400;
-  --bg: #eae8f3; --bk-sheet: radial-gradient(80% 40% at 100% 0%, #def0f2, transparent 70%), linear-gradient(180deg, #efeef3, #e9e7f3 60%, #e4e1f3);
-  --panel: #f2f2f2; --field: #f2f2f2; --hover: #e8e6f3; --ink: #33305a; --muted: #8b88ad; --line: #e2def6; --accent: #6a5ad8; --accent-ink: #fff; --bk-title: #4b3fb0;
+  --bg: #e3e2ec; --bk-sheet: radial-gradient(80% 40% at 100% 0%, #d9ebed, transparent 70%), linear-gradient(180deg, #e8e7ec, #e3e1ec 60%, #dedced);
+  --panel: #eaeaea; --field: #eaeaea; --hover: #e2e0ec; --ink: #33305a; --muted: #8b88ad; --line: #e2def6; --accent: #6a5ad8; --accent-ink: #fff; --bk-title: #4b3fb0;
   --bk-r: 18px; --bk-shadow: 0 1px 0 #ecebfb, 0 6px 16px -10px #6a5ad855; }
 html.book-doubao .card h2::before, html.book-doubao h2::before { width: 14px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #8b7cf0, #4cc3cf); }
 html.book-doubao .tabs button.on { border-image: linear-gradient(90deg, #8b7cf0, #4cc3cf) 1; }
@@ -137,6 +137,6 @@ html.book-kimi .head h1 { color: #eef1ff; }
 html.book-kimi .head .sub { color: #c9d1f3; }
 html.book-kimi .head .avatar { border-color: #9aa6dc; }
 /* 豆包：頁首是她頭髮那樣的紫到青 */
-html.book-doubao .head { background: linear-gradient(110deg, #e4e0f5, #def0f2); border-color: #d9d3f6; }
+html.book-doubao .head { background: linear-gradient(110deg, #dedaef, #d9ebed); border-color: #d9d3f6; }
 /* 千問：頁首也是宣紙 */
-html.book-qwen .head { background: linear-gradient(180deg, #f4f2ec, #f3eddf); }
+html.book-qwen .head { background: linear-gradient(180deg, #edebe5, #ede7da); }
