@@ -135,7 +135,7 @@ namespace CrossPet
         }
 
         static bool Free(ITossBody b) =>
-            Motion.Free(b, ridingOk: true) && Toss.TryRead(b, out _);
+            b.TossReady && !(b is Companion c && c.Leaving) && Motion.Free(b, ridingOk: true) && Toss.TryRead(b, out _);
 
         /// <summary>找選手（照 HD 的 gather）：場上閒著的夥伴亂排取 3 隻；不夠就請沒在場上的角色來湊（最多等 10 秒），
         /// 她排最後（最前面那條跑道、貼著地面）。到齊了調 ready</summary>
@@ -148,12 +148,13 @@ namespace CrossPet
             var main = Pet.Main;
             if (need <= 0 || main == null) { Done(h, rs, ready); return; }
             var onScreen = new HashSet<string>(Toss.Bodies.Select(Foods.CharOf).Where(c => c != null));
-            var want = main.RaceCandidates(onScreen).Take(need).ToList();
+            var room = Math.Max(0, Pet.MaxPets - main.PetsOnScreen);   // 畫面上最多 6 隻（同 Full 版）
+            var want = main.RaceCandidates(onScreen).Take(Math.Min(need, room)).ToList();
             if (want.Count == 0) { Done(h, rs, ready); return; }
             Gathering = true;
             h.TossJs("say('等等，我去叫人來一起跑～')");
             guests.AddRange(want);
-            foreach (var id in want) main.RaceCall(id);
+            foreach (var id in want) main.RaceCall(id, h.TossHandle);   // 站到開賽那隻的螢幕上
             var until = Toss.Now + 10;
             void Wait()
             {

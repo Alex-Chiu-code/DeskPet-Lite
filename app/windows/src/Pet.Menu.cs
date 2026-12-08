@@ -76,8 +76,7 @@ namespace CrossPet
                 Item("摸摸頭", () => hers("handleClick('pat')")),
                 Item("戳一下", () => hers("handleClick('poke')")),
                 feed,
-                eggItem,
-                CodexResets && target == "gpt" ? Item("會重置嗎？", () => Js("askReset()")) : null));   // 只有 GPT 有這個需求（總管判斷，交給她說，見 Pet.Companions 的 focusCall）
+                eggItem));   // 「會重置嗎？」：Lite 關掉了查 Codex 重置的功能（index.html RESETS_URL），點了沒反應，不列
 
             // 夥伴：叫她出來只叫一個角色來陪著。主桌寵演著的不列，已經站著的打勾、點不了（送走用她的「讓她先回去」）。
             // 集合不受開關限制，一直在；正集合著（包括叫了一隻出來）時多一項「解散」，「集合！」把還沒來的都叫來
@@ -96,7 +95,8 @@ namespace CrossPet
                 foreach (var (id, name) in others)
                 {
                     var cid = id;
-                    var item = Item(name, () => CallCompanion(cid));
+                    var near = who?.Hwnd ?? IntPtr.Zero;
+                    var item = Item(name, () => CallCompanion(cid, near));
                     if (standing.Contains(id)) { item.Checked = true; item.Enabled = false; }
                     call.DropDownItems.Add(item);
                 }

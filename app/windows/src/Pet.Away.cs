@@ -51,7 +51,36 @@ namespace CrossPet
         /// <summary>摸、拖、開右鍵選單時記下（Companion 調）</summary>
         internal void NoteFocus(Companion c) { if (c != null && c.IsOpen) focus = c; }
         /// <summary>最近互動的那隻；她走了就挑畫面上最早出來的那隻；一隻都沒有 = null</summary>
-        internal Companion FocusPet => focus != null && focus.IsOpen ? focus : companions.Values.FirstOrDefault(c => c.IsOpen);
+        internal Companion FocusPet => focus != null && focus.IsReady ? focus : companions.Values.FirstOrDefault(c => c.IsReady);
+
+        // ---------------- 說話的那隻（第 3 批） ----------------
+        // 只該說一次的話（時段 / 節日招呼、久坐喝水提醒、更新後的開心和新功能卡片、插件提醒、渲染出錯重啟）由最近互動的那隻說（使用者決定 2a）。
+        // 頁面那邊 setSpeaker(true) 的那隻才說；外殼要她說的話（SpeakerJs）畫面上還沒有人時先排著，有人了再交
+        Companion speaker;
+        readonly List<string> speakerQueue = new List<string>();
+        void SpeakerJs(string code) { speakerQueue.Add(code); UpdateSpeaker(); }
+        /// <summary>Poll 每 0.3 秒對一次：換了人就告訴前後兩隻；排著的話交給她</summary>
+        void UpdateSpeaker()
+        {
+            var now = FocusPet;
+            if (now != speaker)
+            {
+                if (speaker != null && speaker.IsOpen) speaker.Js("setSpeaker(false)");
+                speaker = now;
+                speaker?.Js("setSpeaker(true)");
+            }
+            if (speaker == null || speakerQueue.Count == 0) return;
+            foreach (var code in speakerQueue) speaker.Js(code);
+            speakerQueue.Clear();
+        }
+        /// <summary>夥伴頁面重載完（Companion 調）：她是說話的那隻就重新告訴她</summary>
+        internal void CompanionReloaded(Companion c) { if (c == speaker) speaker = null; }
+        /// <summary>夥伴頁面要開設置（新功能卡片「去看看」）：書跟著她</summary>
+        internal void OpenSettingsFor(Companion c, string tab)
+        {
+            uiFor = c.Character;
+            if (tab == "character") OpenCharacterWindow(); else { OpenSettings(tab); PushSettings(); }
+        }
         internal string FocusCharacter => FocusPet?.Character ?? current;
 
         /// <summary>點托盤圖示：畫面上一隻都沒有時，把最後互動的那隻叫回來（沒互動過就是預設的角色）</summary>

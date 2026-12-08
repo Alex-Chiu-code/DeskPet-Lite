@@ -114,7 +114,7 @@ namespace CrossPet
                 var (output, code) = RunIntegrate("plugins");
                 var last = (output ?? "").Trim().Split('\n').Last().Trim();
                 try { if (code != 0 || !(Store.Json.DeserializeObject(last) is object[])) return; } catch { return; }
-                ui.Invoke(() => { pluginStatus = last; if (tellPet) Js($"setPluginUpdates({last})"); PushSettings(); });
+                ui.Invoke(() => { pluginStatus = last; if (tellPet) SpeakerJs($"setPluginUpdates({last})"); PushSettings(); });
             });
         }
 
@@ -229,9 +229,9 @@ namespace CrossPet
                             break;
                         case "powerSave": Store.Settings["powerSave"] = on; Store.SaveSettings(); Js($"setPowerSave({(on ? "true" : "false")})"); break;
                         case "noSleep": Store.Settings["noSleep"] = on; Store.SaveSettings(); Js($"setNeverSleep({(on ? "true" : "false")})"); break;
-                        case "sitRemind": case "waterRemind": Store.Settings[key] = on; Store.SaveSettings(); Js(BreakRemindersJs); break;
+                        case "sitRemind": case "waterRemind": Store.Settings[key] = on; Store.SaveSettings(); Js(BreakRemindersJs); CompanionsJs(BreakRemindersJs); break;
                         case "sitEvery": case "waterEvery":
-                            if (BreakMinutes(value) is int every) { Store.Settings[key] = every; Store.SaveSettings(); Js(BreakRemindersJs); }
+                            if (BreakMinutes(value) is int every) { Store.Settings[key] = every; Store.SaveSettings(); Js(BreakRemindersJs); CompanionsJs(BreakRemindersJs); }
                             break;
                         case "treats": Store.Settings["treats"] = on; Store.SaveSettings(); break;   // 活潑模式互相請客（Food.cs）
                         case "eggs": Store.Settings["eggs"] = on; Store.SaveSettings(); Js($"setEggsEnabled({(on ? "true" : "false")})"); break;

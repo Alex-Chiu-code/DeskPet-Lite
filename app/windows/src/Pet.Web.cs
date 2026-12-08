@@ -35,7 +35,8 @@ namespace CrossPet
         public static string Q(string s) => Store.Json.Serialize(s);
 
         /// <summary>換衣服（皮膚）：記下來，重新載入立繪；正在顯示的就是她的話馬上換上</summary>
-        internal void Wear(string id, string skin)
+        /// <summary>line：按時段換的、畫面上有她（總管判的）：她換好後說這句換裝臺詞（peakStart / valleyStart）</summary>
+        internal void Wear(string id, string skin, string line = null)
         {
             if (!(Store.Settings.TryGetValue("skins", out var sv) && sv is Dictionary<string, object> sd)) Store.Settings["skins"] = sd = new Dictionary<string, object>();
             if ((sd.TryGetValue(id, out var cur) ? cur as string ?? "" : "") == skin) return;
@@ -44,7 +45,7 @@ namespace CrossPet
             Store.SaveSettings();
             LoadCharacters();
             Js($"init({ManifestJson}); refreshLook({Q(id)})");
-            CompanionsJs($"refreshLook({Q(id)})");   // 多桌寵：額外那只是這個角色也換上（清單在 LoadCharacters 裡給過了）
+            CompanionsJs(line == "peakStart" || line == "valleyStart" ? $"refreshLook({Q(id)}, {Q(line)})" : $"refreshLook({Q(id)})");   // 多桌寵：額外那只是這個角色也換上（清單在 LoadCharacters 裡給過了）
             PushSettings();   // 設置頁開著（角色頁的衣服卡）時高亮跟著變：按時段自動換衣服也走這裡
         }
 
@@ -122,6 +123,7 @@ namespace CrossPet
                 }
             if (latestActive.id != null) _ = FollowEvent(latestActive.id);
             PollClientStates();   // 多桌寵：按客戶端的狀態（開關關著、沒在集合時直接返回，不讀 @ 文件）
+            UpdateSpeaker();   // 說話的那隻（最近互動的那隻）換了沒有
             ApplyLayer();
             UpdateDock();
             foreach (var c in companions.Values) c.UpdateDock();

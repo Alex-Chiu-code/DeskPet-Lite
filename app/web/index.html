@@ -376,7 +376,10 @@ let role = 'main', roleInfo = null
 // 大家平級（DeskPet-Lite，2026-12-08，計畫見 docs/superpowers/specs/2026-12-08-equal-pets-plan.md）：
 // 主桌寵頁面改當「總管」——視窗永遠看不見，不演任何角色，只做只該做一次的事（AI 狀態、誰出來、小本子、友誼、額度…）。
 // 畫面上的每一隻都是 companion 頁面。外殼在 init 之前調 setDirector(true)
-let director = false, directorSeed = null
+let director = false, directorSeed = null, speaker = false
+// 說話的那隻（大家平級，使用者 2026-12-08）：外殼挑最近互動的那隻。時段 / 節日招呼、久坐喝水提醒、
+// 更新後的開心和「新功能」卡片、插件提醒都由她用自己的臺詞說；總管只管要記著的事（友誼、小本子、誰在場）
+function setSpeaker(v) { speaker = !!v && role === 'companion' }
 // seed：外殼的當前角色（原本的主桌寵）。頁面 init 時 charId 還沒換好，所以由外殼直接給，restoreGathered 用
 function setDirector(v, seed) { director = !!v; directorSeed = typeof seed === 'string' ? seed : null; applyFxRate() }
 // 活潑模式的狀態（DeskPet-Lite）：放在最前面，setPose 一開始就會讀 wandering
@@ -777,17 +780,24 @@ function drawBubble() {
 }
 new ResizeObserver(() => drawBubble()).observe(document.getElementById('bubble'))
 // ---- 久坐、喝水提醒（設置裡默認關；計時規則在 break-reminders.js）----
-// 只按時間算；到點主桌寵伸個懶腰（久坐）或開心一下（喝水，以後畫了 drink 就用上），說一句，半分鐘後自己收起，不用點。
-// 她在忙就等著（最多 10 分鐘），夜裡不說；額外那隻不提醒。設計見 docs/superpowers/specs/2026-11-17-break-reminders-design.md
-const BREAK_SHOW_MS = 30000
-let breakCfg = { sit: 0, water: 0 }, breaks = BreakReminders.fresh(Date.now()), hiddenSince = 0
-// 外殼調：{ sit: 開沒開, sitEvery: 分鐘, water, waterEvery }。開關或間隔變了的那項從現在重新算
+// 只按時間算；到點說話的那隻伸個懶腰（久坐）或開心一下（喝水，以後畫了 drink 就用上），說一句，半分鐘後自己收起，不用點。
+// 她在忙就等著（最多 10 分鐘），夜裡不說。設計見 docs/superpowers/specs/2026-11-17-break-reminders-design.md
+// 大家平級：設定和計時都記在共用的 localStorage（每隻頁面都讀同一份），換了說話的那隻也接著算，不會從頭數
+const BREAK_SHOW_MS = 30000, BREAKS_KEY = 'deskpet-lite-breaks'
+let hiddenSince = 0
+function loadBreaks() {
+  try { const b = JSON.parse(localStorage.getItem(BREAKS_KEY)); if (b?.cfg && b?.state?.sit && b?.state?.water) return b } catch {}
+  return { cfg: { sit: 0, water: 0 }, state: BreakReminders.fresh(Date.now()) }
+}
+function saveBreaks(b) { try { localStorage.setItem(BREAKS_KEY, JSON.stringify(b)) } catch {} }
+// 外殼調（每隻頁面都給）：{ sit: 開沒開, sitEvery: 分鐘, water, waterEvery }。開關或間隔變了的那項從現在重新算
 function setBreakReminders(o) {
-  if (role !== 'main') return
   const minutes = (k, every) => (o?.[k] ? (BreakReminders.CHOICES.includes(Number(every)) ? Number(every) : BreakReminders.DEFAULTS[k]) : 0)
   const cfg = { sit: minutes('sit', o?.sitEvery), water: minutes('water', o?.waterEvery) }
-  for (const k of ['sit', 'water']) if (cfg[k] !== breakCfg[k]) breaks = BreakReminders.restart(breaks, k, Date.now())
-  breakCfg = cfg
+  const b = loadBreaks()
+  let changed = false
+  for (const k of ['sit', 'water']) if (cfg[k] !== b.cfg[k]) { b.state = BreakReminders.restart(b.state, k, Date.now()); changed = true }
+  if (changed) saveBreaks({ cfg, state: b.state })
 }
 // 閒著才說：待機、累了、睡著（叫醒她說）都算閒；幹活、多會話、彩蛋、更新、道別、換角色、貼邊、開發者控制檯都算忙；
 // 待機時氣泡里正說著別的話也等一下
@@ -803,9 +813,10 @@ function remindBreak(kind) {
   revertTimer = characterTimeout(() => { setPose(restPose()); say('') }, BREAK_SHOW_MS)
 }
 setInterval(() => {
-  if (role !== 'main' || pageHidden || !charId || char()?.egg) return
-  const r = BreakReminders.tick(breaks, breakCfg, Date.now(), breakBusy())
-  breaks = r.state
+  if (!speaker || pageHidden || !charId || char()?.egg) return
+  const b = loadBreaks()
+  const r = BreakReminders.tick(b.state, b.cfg, Date.now(), breakBusy())
+  saveBreaks({ cfg: b.cfg, state: r.state })
   if (r.say) remindBreak(r.say)
 }, 60000)
 
@@ -1005,6 +1016,8 @@ function setPeakSkins(map) {
   // 啟動時等角色恢復好（setCharacter 要 0.33 秒才定下來）再看：太早發 wear，外殼重推 init 時網頁以為還沒有角色、換成了第一個
   if (startup) setTimeout(() => checkPeakOutfits(true), 1500); else checkPeakOutfits()
 }
+// 總管判按時段換衣服時，這家 AI 正在幹活（一分鐘內有不是待機的狀態）：等一下再換
+function stateBusy(id) { const s = charState[id]; return !!(s && Date.now() / 1000 - s.ts < 60 && !TRANSIENT[s.pose] && s.pose !== 'idle') }
 function peakBusy() {
   return !!(egg || multi || updatingNow || farewellLine !== null || tucked || characterTimer || aiActivity() || !$('bubble').classList.contains('hide'))
 }
@@ -1017,14 +1030,16 @@ function checkPeakOutfits(startup) {
     const d = PeakHours.decide(rule, peakNow(), peakSkins[id], peakApplied(id))
     if (d.skin === null) { if (d.key !== peakApplied(id)) peakApplied(id, d.key); continue }   // 這一段沒設要穿什麼
     if ((c.skin || '') === d.skin) { peakApplied(id, d.key); continue }   // 已經穿著了
-    const showing = id === charId && !startup
+    // 正在顯示她：總管看畫面上有沒有這個角色的那隻（總管自己看不見）
+    const showing = !startup && (director ? (companionsState?.pets || []).some(p => p.character === id) : id === charId)
     const pend = peakPend[id]
     if (pend?.key === d.key && (c.skin || '') !== pend.skin) { delete peakPend[id]; peakApplied(id, d.key); continue }   // 等的時候你手動換了
-    if (showing && peakBusy()) { if (pend?.key !== d.key) peakPend[id] = { key: d.key, skin: c.skin || '' }; continue }   // 忙著：下一分鐘再看（那時時段變了就按新的）
+    if (showing && (director ? stateBusy(id) : peakBusy())) { if (pend?.key !== d.key) peakPend[id] = { key: d.key, skin: c.skin || '' }; continue }   // 忙著：下一分鐘再看（那時時段變了就按新的）
     delete peakPend[id]
     peakApplied(id, d.key)
-    if (showing) { outfitLine = { id, skin: d.skin, key: d.kind === 'peak' ? 'peakStart' : 'valleyStart', at: Date.now() } }
-    toShell({ wear: { id, skin: d.skin } })
+    const lineKey = d.kind === 'peak' ? 'peakStart' : 'valleyStart'
+    if (showing && !director) { outfitLine = { id, skin: d.skin, key: lineKey, at: Date.now() } }
+    toShell({ wear: { id, skin: d.skin, ...(showing && director ? { line: lineKey } : {}) } })   // line：外殼叫畫面上的她換好後說換裝臺詞
   }
 }
 peakTick()
@@ -1340,7 +1355,7 @@ function greetMemory(update) {
 }
 // 返回 true = 打過招呼了（演了專屬動作或說了專屬臺詞）
 function timeGreet(id, busy) {
-  if (role !== 'main') return false   // 額外那隻不演時段 / 節日招呼（記號在共用的 localStorage 裡），只說平常那句
+  if (!speaker) return false   // 只有說話的那隻演時段 / 節日招呼（記號在共用的 localStorage 裡），別隻只說平常那句
   const c = manifest.characters[id]
   if (!c || c.egg) return false
   const now = new Date(), fest = festivalOf(now), slot = timeSlot(now)
@@ -1482,7 +1497,7 @@ function dockCut(side) {
 // 剛更新完（外殼檢測到這次打開的版本比上次新）：這版有新功能就在頭頂彈一張卡片「這次多了 N 個新功能」（去看看 / 知道了），
 // 沒有（純修 bug 的版本）就照舊說一句。last：上次的版本（跳過幾版的合在一起算）。文案和判斷在 whats-new.js
 function justUpdated(version, last) {
-  if (role !== 'main') return   // 剛更新完的開心、「新功能」卡片只由主桌寵來
+  if (!speaker) return   // 剛更新完的開心、「新功能」卡片只由說話的那隻來（外殼 SpeakerJs）
   const n = window.WhatsNew ? WhatsNew.since(WhatsNew.LIST, last, version).length : 0
   if (!n) {
     setTimeout(() => {
@@ -1507,7 +1522,7 @@ function justRecovered() {
 }
 // 等她閒下來再彈：不在彩蛋、AI 沒在幹活、沒在道別 / 更新、沒縮在邊上；等不到就過一會兒再看，最多等 10 分鐘（設置裡的小紅點還在）
 function queueNews(n, first) {
-  if (role !== 'main') return
+  if (!speaker) return
   let tries = 0
   const attempt = () => {
     const calm = (pose === 'idle' || pose === 'tired') && !egg && aiActivity() !== 'work' && farewellLine === null && !updatingNow && !tucked
@@ -1518,7 +1533,7 @@ function queueNews(n, first) {
 }
 let newsTimer = null, newsShown = 0
 function showNews(n) {
-  if (role !== 'main') return
+  if (!speaker) return
   newsShown = n
   $('newsText').textContent = `更新好啦～這次多了 ${n} 個新功能`
   show('happy', true)
@@ -1542,8 +1557,9 @@ function configHealed() {
 }
 
 // 換了衣服（皮膚）：外殼重新 init 過立繪清單後調它，正在顯示的就是這個角色就重新換上
-function refreshLook(id) {
-  const ol = outfitLine; outfitLine = null
+// line：總管按時段換的、她在畫面上（外殼轉來）：換好後說這句換裝臺詞
+function refreshLook(id, line) {
+  const ol = line ? { id, skin: manifest.characters[id]?.skin || '', key: line, at: Date.now() } : outfitLine; outfitLine = null
   if (charId !== id || egg || (characterTarget && characterTarget !== id)) return
   charId = null; preloaded = null
   setCharacter(id, true)
@@ -1644,7 +1660,8 @@ function setPageHidden(h) {
   h = !!h
   if (h && !pageHidden) hiddenSince = Date.now()
   // 藏了夠久（屏幕睡著、被你藏起來）算起來過了：久坐重新計時
-  if (!h && pageHidden && hiddenSince) { breaks = BreakReminders.back(breaks, Date.now() - hiddenSince, Date.now()); hiddenSince = 0 }
+  // 藏了夠久：久坐從頭算。只由總管算一次（大家一起藏、一起出來，總管也收到）
+  if (!h && pageHidden && hiddenSince) { if (director) { const b = loadBreaks(); saveBreaks({ cfg: b.cfg, state: BreakReminders.back(b.state, Date.now() - hiddenSince, Date.now()) }) } hiddenSince = 0 }
   pageHidden = h; applyFxRate()
 }
 applyFxRate()
@@ -2184,10 +2201,13 @@ function notePat(character) {
   friendAward(partners.map(o => [character, o]), 'pats')
   for (const o of [character, ...partners]) delete patAt[o]
 }
-// 額度慶祝：這個角色站在額外那隻（顯示她額度的那隻）身上，就交給她演
+// 額度慶祝：這個角色站在額外那隻（顯示她額度的那隻）身上，就交給她演。
+// 總管（大家平級）：她自己那隻在畫面上（而且演自己那家）就她演，不然交給演這家的秘書
 function handOffCelebration(id, ev) {
   if (!companionsRunning() || id === mainCharacter() || standsIn(id)) return false
-  const p = companionsState?.pets.find(x => x.character === id && x.quota)
+  const pets = companionsState?.pets || []
+  const p = director ? (pets.find(x => x.character === id && playsOf(id).includes(id)) || pets.find(x => playsOf(x.character).includes(id)))
+                     : pets.find(x => x.character === id && x.quota)
   if (!p) return false
   toShell({ companionCall: { id: p.id, fn: 'celebrate', args: [id, ev] } })
   return true
@@ -2701,6 +2721,7 @@ function quotaEvent(id, q) {
 }
 function celebrate(id, ev) {
   if (handOffCelebration(id, ev)) return   // 這個角色站在額外那隻身上：交給她演
+  if (director) return   // 總管看不見：畫面上沒有演這家的就不演
   if (standsIn(id)) id = charId   // 代演（reactTo）：她響應的 AI 額度刷新了，她來演
   if (id !== charId || egg || characterTimer) { pendingCelebration[id] = { ev, at: Date.now() }; return }  // 正在換成別人：等切回她時再演
   // 正在幹活：額度記錄是 AI 回覆的半路寫下的，這時演會被緊跟著的幹活動作蓋掉，看不見——留到這一輪幹完（Stop）再演
@@ -3228,7 +3249,7 @@ function resumeWork(talk) {
 // 每次打開桌寵最多說一次（設置頁「接入 AI」那一行會一直掛著提醒）。只提醒，不替用戶改配置
 let pluginTold = false
 function setPluginUpdates(list) {
-  if (role !== 'main') return
+  if (!speaker) return
   const tip = (list || []).map(p => window.PluginUpdate && PluginUpdate.advice(p)).find(Boolean)
   if (!tip || pluginTold) return
   pluginTold = true

@@ -191,7 +191,7 @@ namespace CrossPet
                     {
                         Store.Settings["lastVersion"] = Store.Version; Store.SaveSettings();
                         // 帶上上次的版本：這版（跳過的幾版合在一起）有新功能就彈「新功能」卡片（見 whats-new.js）
-                        if (last != null && Newer(Store.Version, last)) Js($"justUpdated({Q("v" + Store.Version)}, {Q(last)})");
+                        if (last != null && Newer(Store.Version, last)) SpeakerJs($"justUpdated({Q("v" + Store.Version)}, {Q(last)})");
                     }
                     ready = true;
                     if (!achHooked) { achHooked = true; Wallet.Unlocked += t => Js($"achievementUnlocked({Q(t)})"); }   // 成就（Economy.cs）：她說恭喜
@@ -204,7 +204,7 @@ namespace CrossPet
                     CompanionsMainReloaded();
                     PushMultiPets();
                     ApplyMainPet();   // 固定了主桌寵：換成她（頁面不換，外殼自己換）
-                    if (RenderRecovery.Ready()) Js("justRecovered()");   // 渲染出錯重啟回來：她自己說一聲（托盤通知在 Windows 11 上常被收進通知中心）
+                    if (RenderRecovery.Ready()) SpeakerJs("justRecovered()");   // 渲染出錯重啟回來：她自己說一聲（托盤通知在 Windows 11 上常被收進通知中心）
                     ApplySizes(anchor: Anchor.Corner);   // 解鎖過文字大小的：按畫布重設窗口，左上角不動（鎖著的尺寸不變）
                     stamps.Clear();
                     Poll();
@@ -234,7 +234,7 @@ namespace CrossPet
                         if (m.TryGetValue("wear", out var wv) && wv is Dictionary<string, object> w && w.TryGetValue("id", out var wi) && wi is string wid
                             && w.TryGetValue("skin", out var ws) && ws is string wskin && Characters().Any(c => c.id == wid)
                             && (wskin == "" || (Store.SkinChoices.TryGetValue(wid, out var wl) && wl.Any(x => x.id == wskin))))
-                        { Wear(wid, wskin); return; }
+                        { Wear(wid, wskin, w.TryGetValue("line", out var wln) ? wln as string : null); return; }
                         if (imageErrors >= 5 || !m.TryGetValue("imageError", out var src)) return;
                         imageErrors++;
                         Store.Log($"立繪加載失敗: {src}");

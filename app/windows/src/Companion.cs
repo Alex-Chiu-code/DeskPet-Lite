@@ -51,6 +51,9 @@ namespace CrossPet
         string DockKey => "dock-" + Key;
         public bool IsOpen => !closed && hwnd != IntPtr.Zero;
         internal IntPtr Hwnd => hwnd;
+        /// <summary>站在畫面上、頁面載好了（不是備著的、不是正要走的）</summary>
+        internal bool IsReady => IsOpen && ready && !parked && !leaving;
+        internal bool Leaving => leaving;
 
         /// <summary>info：主桌寵頁面 companions 列表裡的一項 { id, key, character, client, quota, label }（Pet.SyncCompanions 已檢查過 id 和角色）。
         /// parked：先在屏幕外開好、頁面藏著，等列表裡真有她了再 Adopt（見 Pet.PrepareCompanions）</summary>
@@ -150,6 +153,7 @@ namespace CrossPet
                     ApplySizes(Pet.Anchor.Corner);
                     if (parked) { Pet.After(WarmMs, () => Warm = true); return; }
                     UpdatePageHidden();
+                    pet.CompanionReloaded(this);   // 她是說話的那隻：頁面重載後重新告訴她
                     pet.FeedCompanion(this);
                     if (leaving) Js("leaveNow()");
                     Arrived();
@@ -251,6 +255,8 @@ namespace CrossPet
                 else if (pointer == "menu") ui.BeginInvoke(new Action(ShowMenu));
                 return;
             }
+            // 「新功能」卡片點了「去看看」（卡片在說話的那隻身上）：打開設置，書跟著她
+            if (m.TryGetValue("openSettings", out var st) && st is string tab) { pet.OpenSettingsFor(this, tab); return; }
             if (m.TryGetValue("patted", out var p) && p is bool pb && pb) pet.Js($"notePat({Pet.Q(Character)})");
             // 戳一下、惹她生氣：記進小本子（同摸頭，只在主桌寵頁面記）
             if (m.TryGetValue("poked", out var pk) && pk is bool pkb && pkb) pet.Js($"notePoke({Pet.Q(Character)})");

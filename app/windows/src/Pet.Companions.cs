@@ -66,10 +66,15 @@ namespace CrossPet
         internal (int x, int y) CompanionOrigin(string key, int w, int h)
         {
             var others = AllCompanions.Select(c => c.Frame).Where(f => f.HasValue).Select(f => f.Value).ToList();
-            Native.GetWindowRect(hwnd, out var m);
+            // 排格子的錨點（大家平級）：叫她出來的那隻 > 最近互動的那隻 > 總管（停在原本主桌寵的位置）
+            var near = DateTime.Now < callNearUntil && Native.IsWindow(callNear) ? callNear : IntPtr.Zero;
+            var nearOnly = near != IntPtr.Zero && callNearOnly;
+            var anchor = near != IntPtr.Zero ? near : focus != null && focus.IsReady && focus.Key != key ? focus.Hwnd : hwnd;
+            Native.GetWindowRect(anchor, out var m);
             var main = new CompanionPlace.Rect(m.Left, m.Top, m.Right - m.Left, m.Bottom - m.Top);
             CompanionPlace.Rect Box(System.Drawing.Rectangle r) => new CompanionPlace.Rect(r.Left, r.Top, r.Width, r.Height);
-            var wa = Box(Forms.Screen.FromHandle(hwnd).WorkingArea);
+            var anchorScreen = Forms.Screen.FromHandle(anchor);
+            var wa = Box(anchorScreen.WorkingArea);
             var size = new CompanionPlace.Size(w, h);
             var total = Math.Max(companionTarget, others.Count + 1);
             var planned = CompanionPlace.Slots(main, total, size, wa);
@@ -81,7 +86,7 @@ namespace CrossPet
                 var r = new CompanionPlace.Rect(Convert.ToDouble(p["x"]), Convert.ToDouble(p["y"]), w, h);
                 var inner = new CompanionPlace.Rect(r.X + 40, r.Y + 40, Math.Max(1, w - 80), Math.Max(1, h - 80));
                 var scr = Forms.Screen.AllScreens.FirstOrDefault(s => Box(s.WorkingArea).Intersects(inner));
-                if (scr != null)
+                if (scr != null && !(nearOnly && !scr.Equals(anchorScreen)))
                 {
                     r = CompanionPlace.Clamp(r, Box(scr.WorkingArea));
                     var left = CompanionPlace.FreeSlots(planned, others.Concat(new[] { r })).Count;
@@ -247,6 +252,13 @@ namespace CrossPet
             if (!was) StartForwarding();
         }
         /// <summary>右鍵「叫她出來 ▸ 某個角色」：只叫她一個來陪著（頁面 callCompanion），和集合一樣開始轉發</summary>
+        // 叫她出來的那隻（選單、賽跑）：新來的站在她旁邊。nearOnly：賽跑請來的只認那塊螢幕，記著的位置在別塊螢幕上就不用（同 Full 版）
+        IntPtr callNear; bool callNearOnly; DateTime callNearUntil;
+        void CallCompanion(string id, IntPtr near, bool nearOnly = false)
+        {
+            if (near != IntPtr.Zero) { callNear = near; callNearOnly = nearOnly; callNearUntil = DateTime.Now.AddSeconds(15); }
+            CallCompanion(id);
+        }
         async void CallCompanion(string id)
         {
             if (!ready) return;
@@ -306,7 +318,7 @@ namespace CrossPet
 
         /// <summary>額外那隻的外觀設置（共用的那幾項）。合併額度表只在主桌寵身上，所以她的關著</summary>
         internal string CompanionLookJs =>
-            $"setAuraMode({Q(AuraMode)}); setShowName({(ShowName ? "true" : "false")}); setShowMinis({(ShowMinis ? "true" : "false")}); setMinisFrom({Q(MinisFrom)}); setAgyQuotaMode({Q(AgyQuotaMode)}); setPowerSave({(PowerSave ? "true" : "false")}); setNeverSleep({(NoSleep ? "true" : "false")}); setQuotaAggregate(false); setPeakStyle({Q(PeakStyle)}); setQuotaStyle({Q(QuotaStyle)}); setBubbleStyle({Q(BubbleStyle)}); {LinksJs}; {Modes.LivelyJs}; {StudyJs}";
+            $"setAuraMode({Q(AuraMode)}); setShowName({(ShowName ? "true" : "false")}); setShowMinis({(ShowMinis ? "true" : "false")}); setMinisFrom({Q(MinisFrom)}); setAgyQuotaMode({Q(AgyQuotaMode)}); setPowerSave({(PowerSave ? "true" : "false")}); setNeverSleep({(NoSleep ? "true" : "false")}); setQuotaAggregate(false); setPeakStyle({Q(PeakStyle)}); setQuotaStyle({Q(QuotaStyle)}); setBubbleStyle({Q(BubbleStyle)}); {LinksJs}; {Modes.LivelyJs}; {StudyJs}; {BreakRemindersJs}";
 
         void CompanionsJs(string code) { foreach (var c in AllCompanions) c.Js(code); }
 
@@ -513,7 +525,11 @@ namespace CrossPet
             var rnd = new Random();
             return Characters().Select(c => c.id).Where(id => !onScreen.Contains(id)).OrderBy(_ => rnd.Next()).ToList();
         }
-        internal void RaceCall(string id) => CallCompanion(id);
+        internal void RaceCall(string id, IntPtr host) => CallCompanion(id, host, nearOnly: true);
+        /// <summary>畫面上站著幾隻（不算正要走的）</summary>
+        internal int PetsOnScreen => companions.Values.Count(c => c.IsOpen && !c.Leaving);
+        /// <summary>畫面上最多幾隻（同 Full 版 MAX_PETS）：賽跑請人來湊時不超過</summary>
+        internal const int MaxPets = 6;
         /// <summary>臨時來的請回去（頁面從集合名單拿掉，外殼照新名單關窗口）</summary>
         internal void RaceSendHome(IEnumerable<string> ids) { if (ready) Js($"raceSendHome({Store.Json.Serialize(ids.ToArray())})"); }
     }
