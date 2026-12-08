@@ -101,6 +101,20 @@ body.cardback .flip .back { background: var(--panel) url(token/card-back.png) ce
 .ach .tiers i.t2.on { background: #f6dc7a; border-color: #c9a227; color: #5a4300; }
 .ach .bar { grid-column: 2 / 4; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .ach .bar b { display: block; height: 100%; background: var(--accent); }
+/* 點卡片放大看立繪（使用者 2026-12-08）：去掉卡面，只留透明背景的立繪；點哪裡都收起來 */
+.card:not(.no) { cursor: zoom-in; }
+#view { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: zoom-out;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c, #888) 38%, transparent), transparent 62%), rgba(12, 14, 24, .72);
+  opacity: 0; pointer-events: none; transition: opacity .18s; }
+#view.show { opacity: 1; pointer-events: auto; }
+#view img { width: 92vw; height: calc(100vh - 86px); object-fit: contain; transform: scale(.9); transition: transform .22s cubic-bezier(.2, 1.4, .4, 1);
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .45)); }
+#view.show img { transform: scale(1); }
+#view .cap { color: #fff; font-weight: 600; font-size: 14px; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); display: flex; gap: 8px; align-items: center; }
+#view .cap small { font-weight: normal; opacity: .8; }
+#view .cap i { font-style: normal; font-size: 11px; font-weight: 700; padding: 0 7px; border-radius: 6px; background: rgba(255, 255, 255, .16); }
+#view .cap i.SR { color: var(--sr); }
+#view .cap i.SSR { color: var(--ssr); }
 #toast { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 6px 14px; border-radius: 8px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; }
 #toast.show { opacity: .92; }
 </style></head>
@@ -168,6 +182,7 @@ body.cardback .flip .back { background: var(--panel) url(token/card-back.png) ce
   <p class="muted" style="font-size:12px">成就只看這些次數和顯卡、卡片，和好感度、小本子完全分開。</p>
 </section>
 <div id="toast"></div>
+<div id="view"><img alt=""><div class="cap"></div></div>
 
 <script>
 const $ = id => document.getElementById(id)
@@ -253,7 +268,7 @@ const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 
 function cardHtml(c, owned = true) {
   const tag = c.rarity === 'N' ? '' : `<span class="tag">${c.rarity}</span>`
-  return `<div class="card ${c.rarity} ${owned ? '' : 'no'}" style="--c:${esc(c.accent)}" title="${esc(c.name)}・${esc(c.pose)}">`
+  return `<div class="card ${c.rarity} ${owned ? '' : 'no'}" style="--c:${esc(c.accent)}" title="${esc(c.name)}・${esc(c.pose)}" data-id="${esc(c.id)}">`
     + `<img src="${esc(c.url)}" alt="" loading="lazy">${tag}<b>${esc(c.name)}</b></div>`
 }
 
@@ -264,6 +279,7 @@ function pulled(list) {
   pulling = true
   const box = $('results'); box.innerHTML = ''
   list.forEach(c => {
+    seen.set(c.id, c)
     if (c.isNew) { mine.add(c.id); bookDirty = true }
     const f = document.createElement('div'); f.className = 'flip'
     const extra = c.isNew ? '<span class="new">NEW</span>' : `<span class="dup">退 ${esc(c.refundText || 0)}</span>`
@@ -293,6 +309,28 @@ function renderBook() {
   }
   $('bookList').innerHTML = html || '<p class="muted">還沒有卡片，去抽一次看看。</p>'
 }
+
+// 點卡片：放大看立繪（還沒收集的、還沒翻開的不行）
+const seen = new Map()   // 抽到的卡（圖鑑還沒刷新前也找得到）
+function cardOf(id) { return seen.get(id) || all.find(c => c.id === id) }
+document.addEventListener('click', e => {
+  const el = e.target.closest('.card')
+  if (!el || el.classList.contains('no') || $('view').classList.contains('show')) return
+  const f = el.closest('.flip')
+  if (f && !f.classList.contains('open')) return
+  const c = cardOf(el.dataset.id)
+  if (c) openView(c)
+})
+function openView(c) {
+  const v = $('view')
+  v.style.setProperty('--c', c.accent || '#888')
+  v.querySelector('img').src = c.url
+  v.querySelector('.cap').innerHTML = (c.rarity && c.rarity !== 'N' ? `<i class="${esc(c.rarity)}">${esc(c.rarity)}</i>` : '') + `${esc(c.name)}<small>${esc(c.pose || '')}</small>`
+  v.classList.add('show')
+}
+function closeView() { $('view').classList.remove('show') }
+$('view').onclick = closeView
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeView() })
 
 send({ cmd: 'get' })
 </script>
