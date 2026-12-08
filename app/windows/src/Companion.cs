@@ -54,6 +54,7 @@ namespace CrossPet
         /// <summary>站在畫面上、頁面載好了（不是備著的、不是正要走的）</summary>
         internal bool IsReady => IsOpen && ready && !parked && !leaving;
         internal bool Leaving => leaving;
+        internal bool Dragging => body.Dragging;
 
         /// <summary>info：主桌寵頁面 companions 列表裡的一項 { id, key, character, client, quota, label }（Pet.SyncCompanions 已檢查過 id 和角色）。
         /// parked：先在屏幕外開好、頁面藏著，等列表裡真有她了再 Adopt（見 Pet.PrepareCompanions）</summary>

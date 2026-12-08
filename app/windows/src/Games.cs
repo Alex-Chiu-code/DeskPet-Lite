@@ -134,8 +134,10 @@ namespace CrossPet
             if (b != null && !b.IsDisposed) b.Close();
         }
 
+        /// <summary>能被叫來跑（照 Full 版 gather）：在畫面上、沒被拖著、沒在別的遊戲或賽跑、不是正要走的（上一場請來的客人）。
+        /// 走路、玩器材、丟到一半的也算（使用者 2026-12-08：桌上三隻，走著的那隻被漏掉）——Done 裡 Motion.Take 會先讓她停下</summary>
         static bool Free(ITossBody b) =>
-            b.TossReady && !(b is Companion c && c.Leaving) && Motion.Free(b, ridingOk: true) && Toss.TryRead(b, out _);
+            b.TossReady && !(b is Companion c && (c.Leaving || c.Dragging)) && !Games.Busy(b) && Motion.Of(b) != Motion.By.Race && Toss.TryRead(b, out _);
 
         /// <summary>找選手（照 HD 的 gather）：場上閒著的夥伴亂排取 3 隻；不夠就請沒在場上的角色來湊（最多等 10 秒），
         /// 她排最後（最前面那條跑道、貼著地面）。到齊了調 ready</summary>
