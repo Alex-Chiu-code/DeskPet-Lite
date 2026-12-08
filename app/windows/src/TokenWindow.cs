@@ -97,7 +97,7 @@ namespace CrossPet
                 ["ocCost"] = s.OcCost, ["ocCostText"] = s.OcCost is double oc ? Economy.Fmt(oc) : null,
                 ["pullCost"] = Economy.PullCost(s.Pulls), ["pullCostText"] = Economy.Fmt(Economy.PullCost(s.Pulls)),
                 ["pull10Text"] = Economy.Fmt(Enumerable.Range(s.Pulls, 10).Sum(i => Economy.PullCost(i))),
-                ["pulls"] = s.Pulls, ["owned"] = s.Cards.Count, ["total"] = Cards.Count,
+                ["pulls"] = s.Pulls, ["free"] = s.FreePulls, ["owned"] = s.Cards.Count, ["total"] = Cards.Count,
                 ["stats"] = new Dictionary<string, object>
                 {
                     ["idle"] = Economy.Fmt(s.EarnedIdle), ["work"] = Economy.Fmt(s.EarnedWork), ["play"] = Economy.Fmt(s.EarnedPlay),

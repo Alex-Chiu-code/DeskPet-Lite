@@ -150,7 +150,7 @@ namespace CrossPet
 
         static Dictionary<string, object> ToDict(Economy.State s) => new Dictionary<string, object>
         {
-            ["ver"] = 1, ["tokens"] = s.Tokens, ["tier"] = s.Tier, ["oc"] = s.Oc, ["pulls"] = s.Pulls,
+            ["ver"] = 1, ["tokens"] = s.Tokens, ["tier"] = s.Tier, ["oc"] = s.Oc, ["pulls"] = s.Pulls, ["freePulls"] = s.FreePulls,
             ["earnedIdle"] = s.EarnedIdle, ["earnedWork"] = s.EarnedWork, ["earnedPlay"] = s.EarnedPlay,
             ["spentGpu"] = s.SpentGpu, ["spentPull"] = s.SpentPull, ["spentFood"] = s.SpentFood, ["refunded"] = s.Refunded,
             ["cards"] = s.Cards.OrderBy(x => x).ToArray(), ["workBy"] = s.WorkBy, ["counts"] = s.Counts,
@@ -161,7 +161,7 @@ namespace CrossPet
             double D(string k) => d.TryGetValue(k, out var v) && v != null ? Convert.ToDouble(v) : 0;
             var s = new Economy.State
             {
-                Tokens = D("tokens"), Tier = (int)D("tier"), Oc = (int)D("oc"), Pulls = (int)D("pulls"),
+                Tokens = D("tokens"), Tier = (int)D("tier"), Oc = (int)D("oc"), Pulls = (int)D("pulls"), FreePulls = (int)D("freePulls"),
                 EarnedIdle = D("earnedIdle"), EarnedWork = D("earnedWork"), EarnedPlay = D("earnedPlay"),
                 SpentGpu = D("spentGpu"), SpentPull = D("spentPull"), SpentFood = D("spentFood"), Refunded = D("refunded"),
             };

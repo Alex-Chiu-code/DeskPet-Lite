@@ -54,6 +54,7 @@ namespace CrossPet
         {
             public double Tokens = StartTokens;
             public int Tier, Oc, Pulls;
+            public int FreePulls;   // 升級顯卡送的免費抽（使用者 2026-12-08：每升一次送十抽，不算進漲價的次數）
             public double EarnedIdle, EarnedWork, EarnedPlay, SpentGpu, SpentPull, SpentFood, Refunded;
             public HashSet<string> Cards = new HashSet<string>();
             public Dictionary<string, double> WorkBy = new Dictionary<string, double>();   // 秘書工作多賺的，記在誰名下（統計）
@@ -106,8 +107,11 @@ namespace CrossPet
             var c = s.NextCost;
             if (c == null || !Pay(s, c.Value)) return false;
             s.SpentGpu += c.Value; s.Tier++; s.Oc = 0;
+            s.FreePulls += FreeOnUpgrade;
             return true;
         }
+
+        public const int FreeOnUpgrade = 10;
 
         public static bool Overclock(State s)
         {
@@ -255,9 +259,15 @@ namespace CrossPet
         /// <summary>抽卡：付這一抽的錢、抽、記下來；重複的退 1/3。回傳 (卡, 是不是新的, 退了多少)；錢不夠回傳 null</summary>
         public static (Card card, bool isNew, double refund)? Pull(State s, IList<Card> all, Random rnd)
         {
-            var cost = PullCost(s.Pulls);
-            if (all.Count == 0 || !Pay(s, cost)) return null;
-            s.SpentPull += cost; s.Pulls++;
+            if (all.Count == 0) return null;
+            double cost;
+            if (s.FreePulls > 0) { s.FreePulls--; cost = 0; }   // 免費的先用：不花錢、不算進漲價的次數、重複的也沒得退
+            else
+            {
+                cost = PullCost(s.Pulls);
+                if (!Pay(s, cost)) return null;
+                s.SpentPull += cost; s.Pulls++;
+            }
             var c = Draw(all, s.Cards, rnd);
             var isNew = s.Cards.Add(c.Id);
             double refund = 0;

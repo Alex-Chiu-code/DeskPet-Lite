@@ -490,6 +490,13 @@ namespace CrossPet
         }
 
         /// <summary>這一次她丟／踢出去的有沒有進</summary>
+        /// <summary>投完、踢完看結果：進了 "score"（旁邊閒著的一起歡呼，照 AIC）、沒進 "miss"</summary>
+        static string Result(Job j, ITossBody b)
+        {
+            if (!ScoredBy(j, b)) return "miss";
+            foreach (var o in Toss.Bodies) if (o != b && o.TossReady && !IsPlaying(o)) o.TossJs("gearCheer()");
+            return "score";
+        }
         static bool ScoredBy(Job j, ITossBody b) => j.Launched && j.Ball != null && j.Ball.Thrower == b && j.Ball.ScoredOn != null;
 
         /// <summary>球被你抓走、器材收起來：還沒丟出去的那隻不玩了（丟出去以後在看結果的不管）</summary>
@@ -623,7 +630,7 @@ namespace CrossPet
             segs.Add(jump);
             segs.Add(new Seg { Dur = 0.25, Cue = "land", Dir = face, At = t => spot });
             segs.Add(new Seg { Dur = 1.3, Dir = face, At = t => spot });   // 看球
-            segs.Add(new Seg { Dur = 0.6, Dir = face, At = t => spot, CueF = () => ScoredBy(job(), b) ? "cheer" : "miss" });
+            segs.Add(new Seg { Dur = 0.6, Dir = face, At = t => spot, CueF = () => Result(job(), b) });
             return segs;
         }
 
@@ -668,7 +675,7 @@ namespace CrossPet
             };
             segs.Add(kick);
             segs.Add(new Seg { Dur = 1.3, Dir = M, At = t => kickFrom });
-            segs.Add(new Seg { Dur = 0.6, Dir = M, At = t => kickFrom, CueF = () => ScoredBy(job(), b) ? "cheer" : "miss" });
+            segs.Add(new Seg { Dur = 0.6, Dir = M, At = t => kickFrom, CueF = () => Result(job(), b) });
             return segs;
         }
     }

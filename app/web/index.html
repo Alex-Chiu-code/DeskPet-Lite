@@ -447,7 +447,7 @@ function setFx(p, instant, as) {
     if (owner !== charId || generation !== characterGeneration || pose !== poseAt || multi) return
     // 角色可以在 character.json 的 fx 裡把某個姿態的特效換成 effects.js 裡的其他特效，比如 DeepSeek 思考時冒泡泡
     const named = char()?.fx?.[as || p]
-    const inner = !window.CrossFx || as === 'none' ? '' : named && CrossFx.named?.[named] ? CrossFx.named[named] : CrossFx.surroundings(as || p)
+    const inner = !window.CrossFx || as === 'none' ? '' : as && CrossFx.named?.[as] ? CrossFx.named[as] : named && CrossFx.named?.[named] ? CrossFx.named[named] : CrossFx.surroundings(as || p)
     fx.innerHTML = inner ? `<svg viewBox="0 0 ${CrossFx.CW} ${CrossFx.CH}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>` : ''
     fx.classList.remove('hide')
   }
@@ -470,8 +470,21 @@ function setPose(p, instant) {
   const aura = (window.CrossFx && CrossFx.AURA[p]) || ['#ffd9b0', .35]
   document.documentElement.style.setProperty('--aura', aura[0])
   document.documentElement.style.setProperty('--aura-o', Math.min(.75, aura[1] * 1.4))
-  setFx(p)
+  const as = playFx; playFx = null
+  setFx(p, false, as)
   syncMini()
+}
+// 玩的表情（器材、球；使用者 2026-12-08 照 AIC）：只換立繪，不帶工作完成的特效（打勾清單）、不說工作台詞，ms 後回常態。
+// fx：'none' 不要特效、'celebrate' 彩紙、'victory' 金色閃光（effects.js 的 named）
+let playFx = null
+function playFace(p, ms, fx) {
+  if (updatingNow || farewellLine !== null) return
+  clearTimeout(pending); clearTimeout(revertTimer)
+  shownAt = Date.now()
+  if (p !== pose) { playFx = fx || 'none'; setPose(p) }
+  else setFx(p, true, fx || 'none')
+  say('')
+  revertTimer = characterTimeout(() => { setPose(restPose()); say('') }, ms)
 }
 // 迷你小幫手（mini-helper.js）：她自己的 + 好朋友送的（好感度到 2 級），最多 6 個，陪在腳邊，跟著她的姿態換動作。
 // 誰出來按好感度記錄算（MiniHelper.crew）；記錄在共用的 localStorage 裡，額外那隻也照樣讀，每分鐘重算一次（分數漲了、過了午夜輪換）。
@@ -2942,14 +2955,16 @@ function gearCue(cue, dir) {
   if (dir) wanderDir(dir)
   wandering = 'play'
   if (cue === 'walk' || cue === 'climb') l.classList.add('walking'); else l.classList.remove('walking')
-  if (cue === 'ready') show('surprised', true)
-  if (cue === 'slide') { tossLean(14 * (dir || 1), 0.9); show('happy', true) }
+  if (cue === 'ready') playFace('happy', 3000)
+  if (cue === 'slide') { tossLean(14 * (dir || 1), 0.9); playFace('happy', 3000) }
   if (cue === 'crouch') { l.classList.add('crouch'); setTimeout(() => l.classList.remove('crouch'), 130) }
   if (cue === 'jump' || cue === 'shoot') tossEnd()
   if (cue === 'kick') tossLean(10 * (dir || 1), 0.35)
-  if (cue === 'miss') show('surprised', true)
+  if (cue === 'miss') playFace(hasPose('pout') ? 'pout' : 'surprised', 2200)   // 沒進：嘟嘴（沒畫的用嚇一跳）
+  if (cue === 'score') { playFace(hasPose('proud') ? 'proud' : 'happy', 2500, 'victory'); hop() }   // 進了：得意
   if (cue === 'land') { tossEnd(); hop() }
-  if (cue === 'cheer' || cue === 'swing') show('happy', true)
+  if (cue === 'swing') playFace('happy', 3000)
+  if (cue === 'cheer') playFace('happy', 1800, 'celebrate')   // 玩完：開心一下（AIC 是 1.6～1.8 秒）
   if (cue === 'done' || cue === 'stop') { l.classList.remove('walking', 'crouch'); tossEnd(); setTimeout(endGearBreak, 300) }
   if (cue === 'done') wanderDone('played')
 }
@@ -2969,7 +2984,7 @@ function gearTilt(deg) {
 // 她丟進了（外殼發；球可能在她玩完以後才進）：開心一下
 function gearScored() { if (!aiActivity()) { show('happy', true); hop() } }
 // 你丟進了：閒著的開心一下（只有表情）
-function gearCheer() { if (wanderFree() && !wandering) { show('happy', true); hop() } }
+function gearCheer() { if (wanderFree() && !wandering) { playFace('happy', 2000, 'celebrate'); hop() } }
 // 蹺蹺板上有人在等伴（外殼問閒著的同伴）：她閒著就去玩（外殼會讓她坐另一頭）
 function gearInvite(what) { if (!wandering && wanderFree()) startWander('play', what) }   // what = 'ball'：散球停下來叫她，先去踢球
 // 玩完一次（外殼發，只有主桌寵頁面收）：成就預留——發一個事件，現在沒有東西接，不碰小本子和好感度

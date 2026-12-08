@@ -806,6 +806,15 @@ static class Program
         got = Economy.CheckAchievements(st);
         Check("成就：一次跨兩級，銀、金都發", got.Count == 2 && Economy.AchClaimed(st, Economy.Achievements[0]) == 3);
         Check("成就：獎勵總數記在 achReward", Math.Abs(st.Counts["achReward"] - 620 * bb) < 1e-6);
+        // 升級顯卡送十抽（使用者 2026-12-08）：不花錢、不算進漲價次數，用完才開始付錢
+        var wal = new Economy.State { Tokens = 1e12 };
+        var cards = Enumerable.Range(0, 30).Select(i => new Economy.Card { Id = "c/" + i, Character = "c", Pose = "p" + i, Rarity = Economy.Rarity.N }).ToList();
+        Economy.Upgrade(wal);
+        var t0 = wal.Tokens; var rr = new Random(3);
+        for (int i = 0; i < 10; i++) Economy.Pull(wal, cards, rr);
+        Check("顯卡升級送十抽：不花錢、抽數不變", wal.FreePulls == 0 && wal.Pulls == 0 && wal.Tokens == t0 && wal.Cards.Count > 0);
+        Economy.Pull(wal, cards, rr);
+        Check("顯卡升級送十抽：用完後照原價付錢", wal.Pulls == 1 && Math.Abs(t0 - wal.Tokens - (Economy.PullCost(0) - wal.Refunded)) < 1e-6);
     }
 
     /// <summary>照 Play.cs 的瞄準方式、gear.json 的器材尺寸，模擬 400 次，回傳進球率</summary>

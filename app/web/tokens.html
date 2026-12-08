@@ -216,8 +216,11 @@ function setState(s) {
     .map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('')
   $('workTitle').style.display = $('workBy').style.display = s.workBy.length ? '' : 'none'
   $('workBy').innerHTML = s.workBy.map(w => `<span>${esc(w.name)}</span><span>${w.text}</span>`).join('')
-  $('pullNote').textContent = `下一抽 ${s.pullCostText}・十抽 ${s.pull10Text}・已抽 ${s.pulls} 次（越抽越貴；重複的退回 1/3）`
-  if (!pulling) { $('pull1').disabled = s.tokens < s.pullCost; $('pull10').disabled = s.tokens < s.pullCost }
+  // 升級顯卡送的免費抽（不算進漲價次數）：先用免費的
+  $('pullNote').textContent = (s.free > 0 ? `🎁 免費 ${s.free} 抽（升級顯卡送的，不會變貴）・之後 ` : '下一抽 ') + `${s.pullCostText}・十抽 ${s.pull10Text}・已抽 ${s.pulls} 次（越抽越貴；重複的退回 1/3）`
+  $('pull1').textContent = s.free > 0 ? '免費抽一次' : '抽一次'
+  $('pull10').textContent = s.free >= 10 ? '免費抽十次' : '抽十次'
+  if (!pulling) { $('pull1').disabled = $('pull10').disabled = !(s.free > 0) && s.tokens < s.pullCost }
   $('bookCount').textContent = `${s.owned}/${s.total}`
   renderAch(s)
 }
