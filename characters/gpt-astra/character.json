@@ -1,5 +1,6 @@
 {
   "skinOf": "gpt",
   "skinName": "群星",
-  "name": "GPT"
+  "name": "GPT",
+  "noBlink": true
 }

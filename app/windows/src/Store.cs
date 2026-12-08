@@ -181,6 +181,8 @@ namespace CrossPet
                     && SkinChoices.TryGetValue(id, out var list) && list.Any(x => x.id == skin))
                 {
                     (poses, blink, blinkBase) = alt;
+                    // 眨眼幀畫得跟待機圖對不上（整張重畫、頭的大小變了）：衣服的 character.json 寫 "noBlink": true 就不眨（使用者 2026-12-08，gpt-astra）
+                    if (skinInfo[skin].TryGetValue("noBlink", out var nb) && nb is bool nbb && nbb) blink = null;
                     info["skin"] = skin;   // 網頁據此挑彩蛋（有的彩蛋只在穿某件衣服時出現）
                     // 皮膚可以有自己的臺詞 / 登場招呼：寫了的覆蓋原版，沒寫的照舊
                     if (skinInfo[skin].TryGetValue("lines", out var ol) && ol is Dictionary<string, object> own)
