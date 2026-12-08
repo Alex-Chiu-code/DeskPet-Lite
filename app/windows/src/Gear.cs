@@ -457,6 +457,7 @@ namespace CrossPet
         public static void Played(string gear, ITossBody b, bool? scored = null)
         {
             if (b != null) Wallet.Reward("play");   // 玩一次器材、踢一次球：一點 Token
+            Wallet.Count("gear");   // 成就「玩器材」：她玩、你玩都算
             var who = b == null ? "" : CharacterOf(b);
             pet?.Js($"gearPlayed({{gear:{Pet.Q(gear)},character:{Pet.Q(who ?? "")},scored:{(scored == null ? "null" : scored.Value ? "true" : "false")},by:{Pet.Q(b == null ? "user" : "pet")}}})");
         }

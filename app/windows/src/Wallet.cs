@@ -40,6 +40,7 @@ namespace CrossPet
             timer.Tick += (_, __) => Tick();
             timer.Start();
             if (Application.Current != null) Application.Current.Exit += (_, __) => Save();
+            Pet.After(8000, () => { CheckAchievements(); Save(); });   // 之前就做到的（成就是後來才加的）：開好一陣子再一起發
         }
 
         static void Tick()
@@ -74,10 +75,26 @@ namespace CrossPet
             if (S == null) return;
             S.Counts.TryGetValue(kind, out var v); S.Counts[kind] = v + n;
             dirty = true;
+            CheckAchievements();
         }
 
-        /// <summary>花錢、抽卡之後：馬上存</summary>
-        public static void Changed() { dirty = true; Save(); }
+        /// <summary>花錢、抽卡之後：馬上存（換了顯卡、抽到新卡也可能達成成就）</summary>
+        public static void Changed() { dirty = true; CheckAchievements(); Save(); }
+
+        /// <summary>達成成就時（獎勵已經入帳）：主桌寵說一句恭喜（Pet.cs 接）。參數是要說的話</summary>
+        public static event Action<string> Unlocked;
+        static void CheckAchievements()
+        {
+            var got = Economy.CheckAchievements(S);
+            if (got.Count == 0) return;
+            dirty = true;
+            var total = got.Sum(g => g.reward);
+            var (a, t, _) = got[got.Count - 1];
+            var what = $"{a.Icon} {a.Name}・{Economy.AchTierNames[t]}";
+            var text = (got.Count == 1 ? $"達成成就「{what}」！" : $"達成 {got.Count} 個成就（{what}…）！") + $"\n+{Economy.Fmt(total)} Token";
+            Store.Log($"成就：{string.Join("、", got.Select(g => g.a.Id + (g.tier + 1)))} +{total:0}");
+            Unlocked?.Invoke(text);
+        }
 
         public static void Save()
         {

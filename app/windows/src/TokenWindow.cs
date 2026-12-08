@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.Wpf;
 namespace CrossPet
 {
     /// <summary>
-    /// Token 視窗（右鍵「Token…」，DeskPet-Lite 第 7 批）：載入 app/web/tokens.html，分頁：錢包＋顯卡、抽卡、圖鑑。
+    /// Token 視窗（右鍵「Token…」，DeskPet-Lite 第 7 批）：載入 app/web/tokens.html，分頁：錢包＋顯卡、抽卡、圖鑑、成就與統計。
     /// 頁面發 {cmd: get / upgrade / oc / pull(n)}；這裡改 Wallet 後用 setState 推回去。開著時每秒推一次餘額，關了就不算（不吃資源）。
     /// 圖鑑是獨立頁面，不放進小本子；不碰好感度。
     /// </summary>
@@ -103,6 +103,18 @@ namespace CrossPet
                     ["idle"] = Economy.Fmt(s.EarnedIdle), ["work"] = Economy.Fmt(s.EarnedWork), ["play"] = Economy.Fmt(s.EarnedPlay),
                     ["gpu"] = Economy.Fmt(s.SpentGpu), ["pull"] = Economy.Fmt(s.SpentPull), ["food"] = Economy.Fmt(s.SpentFood), ["refund"] = Economy.Fmt(s.Refunded),
                 },
+                // 成就與統計（Economy.Achievements）：每種三級，領到第幾級、下一級要多少
+                ["ach"] = Economy.Achievements.Select(a => new Dictionary<string, object>
+                {
+                    ["name"] = a.Name, ["icon"] = a.Icon, ["unit"] = a.Unit, ["value"] = a.Value(s), ["goals"] = a.Goals,
+                    ["claimed"] = Economy.AchClaimed(s, a),
+                }).ToArray(),
+                ["achRewards"] = Economy.AchRewardBB.Select(bb => Economy.Fmt(bb * s.BB)).ToArray(),
+                ["counts"] = new Dictionary<string, object>
+                {
+                    ["feed"] = Cnt(s, "feed"), ["treat"] = Cnt(s, "treat"), ["study"] = Cnt(s, "study"), ["gear"] = Cnt(s, "gear"), ["game"] = Cnt(s, "game"),
+                    ["gameWon"] = Economy.Fmt(Cnt(s, "gameWon")), ["gameLost"] = Economy.Fmt(Cnt(s, "gameLost")), ["achReward"] = Economy.Fmt(Cnt(s, "achReward")),
+                },
                 ["workBy"] = s.WorkBy.OrderByDescending(kv => kv.Value).Select(kv => new Dictionary<string, object> { ["name"] = NameOf(kv.Key), ["text"] = Economy.Fmt(kv.Value) }).ToArray(),
             };
             if (full)
@@ -124,6 +136,8 @@ namespace CrossPet
             }
             catch { return new string[0]; }
         }
+
+        static double Cnt(Economy.State s, string k) => s.Counts.TryGetValue(k, out var v) ? v : 0;
 
         void Run(string code) { try { web.CoreWebView2?.ExecuteScriptAsync(code); } catch { } }
 

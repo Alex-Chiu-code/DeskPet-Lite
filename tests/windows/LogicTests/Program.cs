@@ -787,6 +787,19 @@ static class Program
         double hilo = 0; int cnt = 0;
         for (int r = 1; r <= 13; r++) foreach (var k in new[] { 13 - r, r - 1 }) { var m = k > 0 ? 0.95 * 12 / k : 0; if (m >= 1.1) { hilo += m * k / 12.0; cnt++; } }
         Check("高低牌：猜一次期望拿回 0.95", Math.Abs(hilo / cnt - 0.95) < 1e-9);
+        // 成就：達成就發 20／100／500 BB，同一級只發一次；一次跨好幾級每級都發
+        var st = new Economy.State();
+        var bb = st.BB;
+        Check("成就：剛開始什麼都沒有", Economy.CheckAchievements(st).Count == 0);
+        st.Counts["feed"] = 10;
+        var before = st.Tokens;
+        var got = Economy.CheckAchievements(st);
+        Check("成就：餵 10 次拿到銅、+20 BB", got.Count == 1 && got[0].tier == 0 && Math.Abs(st.Tokens - before - 20 * bb) < 1e-6);
+        Check("成就：同一級不會再發", Economy.CheckAchievements(st).Count == 0);
+        st.Counts["feed"] = 500;
+        got = Economy.CheckAchievements(st);
+        Check("成就：一次跨兩級，銀、金都發", got.Count == 2 && Economy.AchClaimed(st, Economy.Achievements[0]) == 3);
+        Check("成就：獎勵總數記在 achReward", Math.Abs(st.Counts["achReward"] - 620 * bb) < 1e-6);
     }
 
     /// <summary>照 Play.cs 的瞄準方式、gear.json 的器材尺寸，模擬 400 次，回傳進球率</summary>

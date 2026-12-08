@@ -124,6 +124,50 @@ namespace CrossPet
             return true;
         }
 
+        // ---------------- 成就（2026-12-08 使用者確認的草案） ----------------
+        // 每種三級（銅、銀、金），達成就直接給 Token：20／100／500 BB（BB 跟著顯卡變大，後期也有意義）。
+        // 領到第幾級記在 Counts["ach.<id>"]（0～3）；拿了多少記在 Counts["achReward"]。不碰好感度、小本子。
+        public sealed class Achievement
+        {
+            public string Id, Name, Icon, Unit;
+            public double[] Goals;
+            public Func<State, double> Value;
+        }
+        public static readonly string[] AchTierNames = { "銅", "銀", "金" };
+        public static readonly double[] AchRewardBB = { 20, 100, 500 };
+        static double Cnt(State s, string k) => s.Counts.TryGetValue(k, out var v) ? v : 0;
+        public static readonly Achievement[] Achievements =
+        {
+            new Achievement { Id = "feed", Name = "餵食", Icon = "🍙", Unit = "次", Goals = new double[] { 10, 50, 200 }, Value = s => Cnt(s, "feed") },
+            new Achievement { Id = "treat", Name = "請客", Icon = "🎁", Unit = "次", Goals = new double[] { 5, 30, 100 }, Value = s => Cnt(s, "treat") },
+            new Achievement { Id = "study", Name = "陪讀", Icon = "📖", Unit = "次", Goals = new double[] { 5, 25, 100 }, Value = s => Cnt(s, "study") },
+            new Achievement { Id = "game", Name = "小遊戲", Icon = "🎲", Unit = "局", Goals = new double[] { 20, 100, 500 }, Value = s => Cnt(s, "game") },
+            new Achievement { Id = "gear", Name = "玩器材", Icon = "⚽", Unit = "次", Goals = new double[] { 20, 100, 500 }, Value = s => Cnt(s, "gear") },
+            new Achievement { Id = "gpu", Name = "顯卡", Icon = "💻", Unit = "張", Goals = new double[] { 5, 10, 15 }, Value = s => s.Tier + 1 },
+            new Achievement { Id = "cards", Name = "卡片收集", Icon = "🃏", Unit = "張", Goals = new double[] { 10, 30, 60 }, Value = s => s.Cards.Count },
+        };
+        public static int AchClaimed(State s, Achievement a) => (int)Math.Max(0, Math.Min(3, Cnt(s, "ach." + a.Id)));
+        public static int AchReached(State s, Achievement a) => a.Goals.Count(g => a.Value(s) >= g);
+
+        /// <summary>檢查成就：新達成的每一級都發獎勵、記下來。回傳 (成就, 第幾級 0～2, 給了多少)</summary>
+        public static List<(Achievement a, int tier, double reward)> CheckAchievements(State s)
+        {
+            var got = new List<(Achievement, int, double)>();
+            foreach (var a in Achievements)
+            {
+                var reached = AchReached(s, a);
+                for (int t = AchClaimed(s, a); t < reached; t++)
+                {
+                    var n = s.BB * AchRewardBB[t];
+                    s.Tokens += n;
+                    s.Counts["achReward"] = Cnt(s, "achReward") + n;
+                    s.Counts["ach." + a.Id] = t + 1;
+                    got.Add((a, t, n));
+                }
+            }
+            return got;
+        }
+
         // ---------------- 抽卡價目表 ----------------
 
         /// <summary>標準進度：收入的兩成拿去抽卡，其餘貪心買回本最快的（升級或超頻）。回傳每小時整點時的產出（到最後一張顯卡為止）</summary>

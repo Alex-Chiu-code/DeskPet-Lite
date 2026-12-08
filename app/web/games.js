@@ -390,3 +390,12 @@ function raceCue(what) {
   else if (what === 'done') { l.classList.remove('walking'); if (wandering === 'race') wandering = null }
 }
 function raceSay(line) { say(line) }
+
+// 成就（外殼 Economy.cs / Wallet.cs 判、獎勵已經入帳）：主桌寵說一句恭喜。正在玩小遊戲就等玩完再說
+function achievementUnlocked(text, tries = 0) {
+  if (gameOn() && tries < 60) { setTimeout(() => achievementUnlocked(text, tries + 1), 5000); return }
+  if (role !== 'main') return
+  show('happy', true)
+  say(text)
+  hop()
+}
