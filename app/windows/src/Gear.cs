@@ -6,6 +6,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 
 namespace CrossPet
@@ -70,12 +71,12 @@ namespace CrossPet
         readonly Dictionary<string, double> angles = new Dictionary<string, double>();   // 零件現在轉幾度（順時針為正）
         Bitmap scaled, baseScaled; int scaledW, scaledH;
         readonly Dictionary<string, Bitmap> partScaled = new Dictionary<string, Bitmap>();
-        Forms.Timer coast; string coastId; double coastA, coastT, coastStart;   // 人下來以後座位自己晃、慢慢停
+        DispatcherTimer coast; string coastId; double coastA, coastT, coastStart;   // 人下來以後座位自己晃、慢慢停
         double squash;                                   // 彈跳床被踩下去多少（0～1）
         // 拖、丟（使用者 2026-12-08：可以自由拖動；丟出去在空中翻滾，落地像不倒翁晃一晃站好）
         bool dragging; int grabX, grabY;
         readonly List<(double t, double x, double y)> trail = new List<(double, double, double)>();
-        Forms.Timer flyTimer; int flyPhase;              // 0 沒在飛、1 在空中、2 落地在晃
+        DispatcherTimer flyTimer; int flyPhase;              // 0 沒在飛、1 在空中、2 落地在晃
         double fx, fy, fvx, fvy, fAngle, fSpin, flyLast, wobbleStart, wobbleFrom, wobbleAmp;   // fx, fy：底邊中點（實體像素）
         Bitmap rotated; int rotatedD;
         /// <summary>正在被拖、在空中、在晃：不能玩</summary>
@@ -191,11 +192,11 @@ namespace CrossPet
             foreach (var p in Spec.Parts)
             {
                 var a = Angle(p.Id);
-                if (coast != null && coast.Enabled && coastId == p.Id) continue;   // 已經在自己晃了
+                if (coast != null && coast.IsEnabled && coastId == p.Id) continue;   // 已經在自己晃了
                 if (Spec.Id == "swing" && Math.Abs(a) > 0.5)
                 {
                     coastId = p.Id; coastA = a; coastT = 1.8; coastStart = Toss.Now;
-                    if (coast == null) { coast = new Forms.Timer { Interval = 30 }; coast.Tick += (_, __) => CoastTick(); }
+                    if (coast == null) { coast = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromMilliseconds(30) }; coast.Tick += (_, __) => CoastTick(); }
                     coast.Start();
                 }
                 else SetAngle(p.Id, 0);
@@ -258,7 +259,7 @@ namespace CrossPet
             fSpin = Math.Max(-720, Math.Min(720, vx / dpi * 0.35));   // 橫著丟得越快轉得越快（度／秒）
             if (Math.Abs(fSpin) < 60 && Math.Abs(vy) > 400 * dpi) fSpin = 120 * (vx >= 0 ? 1 : -1);   // 直直往上丟也轉一點
             flyPhase = 1; flyLast = Toss.Now;
-            if (flyTimer == null) { flyTimer = new Forms.Timer { Interval = 15 }; flyTimer.Tick += (_, __) => FlyTick(); }
+            if (flyTimer == null) { flyTimer = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromMilliseconds(15) }; flyTimer.Tick += (_, __) => FlyTick(); }
             flyTimer.Start();
         }
 
@@ -379,6 +380,7 @@ namespace CrossPet
         }
         protected override void Dispose(bool disposing)
         {
+            coast?.Stop(); flyTimer?.Stop();   // 收起來：晃、飛的計時器停掉（DispatcherTimer 不跟著視窗走）
             if (disposing) { front?.Dispose(); frontBmp?.Dispose(); }
             base.Dispose(disposing);
         }

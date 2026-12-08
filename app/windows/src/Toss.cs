@@ -184,7 +184,7 @@ namespace CrossPet
         {
             if (timer == null)
             {
-                timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(10) };
+                timer = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromMilliseconds(10) };
                 timer.Tick += (_, __) => Tick();
             }
             if (!timer.IsEnabled) { last = Now; timer.Start(); }

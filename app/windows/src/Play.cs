@@ -125,7 +125,7 @@ namespace CrossPet
             var job = jobs[b] = new Job { Gear = g, Segs = segs };
             if (timer == null)
             {
-                timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(15) };
+                timer = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromMilliseconds(15) };
                 timer.Tick += (_, __) => Tick();
             }
             if (!timer.IsEnabled) timer.Start();

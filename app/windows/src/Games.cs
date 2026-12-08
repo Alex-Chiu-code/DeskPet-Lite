@@ -202,7 +202,7 @@ namespace CrossPet
                 leader = -1;
                 if (t0 < 0) t0 = Toss.Now - tEnd - 0.05; else t0 = Toss.Now;   // 還沒開跑就按了跳過
                 nextCheer = Toss.Now + 1.5;
-                if (timer == null) { timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(15) }; timer.Tick += (_, __) => Tick(); }
+                if (timer == null) { timer = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromMilliseconds(15) }; timer.Tick += (_, __) => Tick(); }
                 timer.Start();
             });
             t0 = 0;

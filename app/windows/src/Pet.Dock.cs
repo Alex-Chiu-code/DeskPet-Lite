@@ -249,7 +249,7 @@ namespace CrossPet
             int x0 = r.Left, y0 = r.Top;
             var start = DateTime.UtcNow;
             slideTimer?.Stop();
-            slideTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(15) };
+            slideTimer = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromMilliseconds(15) };   // 動畫計時器用最高優先，不排在頁面消息後面（Hitch.cs）
             slideTimer.Tick += (_, __) =>
             {
                 var k = Math.Min(1, (DateTime.UtcNow - start).TotalSeconds / 0.35);

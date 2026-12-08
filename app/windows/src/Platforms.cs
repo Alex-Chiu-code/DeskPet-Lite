@@ -141,7 +141,7 @@ namespace CrossPet
             rides[b] = (h, f, m.Y - f.Top);
             if (timer == null)
             {
-                timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(20) };
+                timer = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromMilliseconds(20) };
                 timer.Tick += (_, __) => Tick();
             }
             if (!timer.IsEnabled) timer.Start();
