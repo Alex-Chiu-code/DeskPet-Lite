@@ -421,16 +421,18 @@ namespace CrossPet
             Restack();
         }
 
-        /// <summary>器材放在最下面那隻桌寵的正下面：桌寵一定站在器材前面，層級（置頂／普通）也跟著桌寵。主桌寵對層級時（每 0.3 秒）一起調</summary>
+        /// <summary>器材、點心放在最下面那隻桌寵的正下面（桌寵站在它們前面）；球放在最上面那隻桌寵的正上面（永遠在角色前面）。層級（置頂／普通）跟著桌寵。主桌寵對層級時（每 0.3 秒）一起調</summary>
         public static void Restack()
         {
             if (!shown || (placed.Count == 0 && !Balls.HasLoose && !Foods.Any)) return;
             var pets = new HashSet<IntPtr>(Toss.Bodies.Where(b => b.TossHandle != IntPtr.Zero).Select(b => b.TossHandle));
             var low = Native.Lowest(pets);
             if (low == IntPtr.Zero) return;
-            // 最下面的桌寵 → 點心 → 球 → 器材：點心、球在器材前面、桌寵後面
+            // 球永遠在角色前面（使用者 2026-12-08 要的）：放在最上面那隻桌寵的正上面
+            var high = Native.Highest(pets);
+            foreach (var b in Balls.All) if (b.Visible) { Native.PlaceAbove(b.Handle, high); high = b.Handle; }
+            // 最下面的桌寵 → 點心 → 器材：點心在器材前面、桌寵後面
             foreach (var f in Foods.All) if (f.Visible) { Native.PlaceBelow(f.Handle, low); low = f.Handle; }
-            foreach (var b in Balls.All) if (b.Visible) { Native.PlaceBelow(b.Handle, low); low = b.Handle; }
             foreach (var g in placed.Values) if (g.Visible) { Native.PlaceBelow(g.Handle, low); low = g.Handle; }
         }
 

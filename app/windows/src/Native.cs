@@ -105,6 +105,25 @@ namespace CrossPet
             return low;
         }
         [DllImport("user32.dll")] static extern IntPtr GetTopWindow(IntPtr parent);
+        /// <summary>這幾個視窗裡 Z 序最上面的那個；都找不到回 IntPtr.Zero</summary>
+        public static IntPtr Highest(System.Collections.Generic.ICollection<IntPtr> windows)
+        {
+            if (windows.Count == 0) return IntPtr.Zero;
+            for (var w = GetTopWindow(IntPtr.Zero); w != IntPtr.Zero; w = GetWindow(w, 2))
+                if (windows.Contains(w)) return w;
+            return IntPtr.Zero;
+        }
+        static bool IsTopmost(IntPtr h) => (GetWindowLong(h, GWL_EXSTYLE) & 0x8) != 0;   // WS_EX_TOPMOST
+        /// <summary>把 w 放到 target 正上面，置頂與否跟著 target，不搶焦點。已經在正上面就不動</summary>
+        public static void PlaceAbove(IntPtr w, IntPtr target)
+        {
+            var prev = GetWindow(target, 3);   // GW_HWNDPREV：Z 序裡在 target 正上面的
+            if (prev == w) return;
+            var top = IsTopmost(target);
+            if (prev == IntPtr.Zero) SetWindowPos(w, top ? HWND_TOPMOST : IntPtr.Zero, 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0010);   // target 已經在最上面
+            else if (!top && IsTopmost(prev)) SetWindowPos(w, HWND_NOTOPMOST, 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0010);   // target 是不置頂裡最上面的：w 放到不置頂的最上面
+            else PlaceBelow(w, prev);
+        }
         /// <summary>把 w 放到 after 正下面（after 置頂的話 w 也變置頂，不置頂的話 w 也不置頂），不搶焦點</summary>
         public static void PlaceBelow(IntPtr w, IntPtr after) => SetWindowPos(w, after, 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0010);   // NOMOVE、NOSIZE、NOACTIVATE
         /// <summary>看得見的視窗框（DWMWA_EXTENDED_FRAME_BOUNDS，不含 Windows 10/11 四周看不見的拖曳邊）；取不到就用 GetWindowRect</summary>
