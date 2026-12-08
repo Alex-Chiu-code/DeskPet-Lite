@@ -17,6 +17,12 @@ body { font: 13px/1.4 -apple-system, "Microsoft JhengHei UI", "PingFang TC", "Se
   border: 1px solid var(--sel-edge); }
 /* 整個播放器畫在 400px 寬的 #app 裡，視窗拉大拉小時用 zoom 一起縮放 */
 #app { width: 400px; display: flex; flex-direction: column; }
+/* 拉大小：右下角的拉把（看得到），左右兩邊也拉得動（游標變成左右箭頭）。按下去交給外殼（ToolWindow 的 resize） */
+.edge { position: fixed; top: 40px; bottom: 0; width: 6px; z-index: 50; cursor: ew-resize; }
+#e-left { left: 0; } #e-right { right: 0; }
+#grip { position: fixed; right: 2px; bottom: 2px; width: 18px; height: 18px; z-index: 51; cursor: nwse-resize; opacity: .55; }
+#grip:hover { opacity: 1; }
+#grip svg { width: 18px; height: 18px; stroke: var(--acc-d); stroke-width: 1.6; stroke-linecap: round; }
 #top { position: relative; width: 400px; height: 464px; flex: none; background: linear-gradient(var(--bg-top), var(--bg) 260px); overflow: hidden; }
 #dots { position: absolute; inset: 0; pointer-events: none; }
 #head { position: absolute; left: 12px; top: 8px; display: flex; align-items: center; gap: 6px; color: var(--acc-d); font-weight: 700; font-size: 13px; opacity: .92; }
@@ -153,6 +159,8 @@ body.open #drawer { height: 330px; }
 <div id="foot"><span id="dir"></span><button class="main" id="f-open">📂 打開資料夾</button><button id="f-pick">換資料夾</button><button id="f-scan">重新整理</button></div>
 </div>
 </div>
+<div class="edge" id="e-left"></div><div class="edge" id="e-right"></div>
+<div id="grip" title="拖這裡調大小"><svg viewBox="0 0 18 18"><path d="M16 6L6 16M16 10.5L10.5 16M16 15l-1 1"/></svg></div>
 <audio id="audio" preload="auto"></audio>
 <script>
 const $ = id => document.getElementById(id)
@@ -450,6 +458,9 @@ document.documentElement.addEventListener('mouseleave', () => {
 })
 document.documentElement.addEventListener('mouseenter', () => clearTimeout(closeTimer))
 $('drag').onpointerdown = e => { if (e.button === 0) post({ cmd: 'drag' }) }
+$('grip').onpointerdown = e => { if (e.button === 0) { e.preventDefault(); post({ cmd: 'resize', edge: 'bottomright' }) } }
+$('e-left').onpointerdown = e => { if (e.button === 0) { e.preventDefault(); post({ cmd: 'resize', edge: 'left' }) } }
+$('e-right').onpointerdown = e => { if (e.button === 0) { e.preventDefault(); post({ cmd: 'resize', edge: 'right' }) } }
 $('head').onpointerdown = e => { if (e.button === 0) post({ cmd: 'drag' }) }
 $('f-open').onclick = () => post({ cmd: 'openFolder' })
 $('f-pick').onclick = () => post({ cmd: 'pickFolder' })

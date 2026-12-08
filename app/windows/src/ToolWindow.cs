@@ -12,7 +12,7 @@ namespace CrossPet
     /// <summary>
     /// 「工具」類的小視窗（右鍵「工具 ▸」：音樂台、待辦……，使用者 2026-12-09）共用的外框：
     /// 沒有 Windows 標題列（頁面自己畫「－」「✕」，按住頁面上方拖著走），可以縮到工作列，記住位置。
-    /// 頁面用 chrome.webview.postMessage 發 { cmd: 'drag' | 'min' | 'close' | 'height', h, min }，其他 cmd 交給 onMessage。
+    /// 頁面用 chrome.webview.postMessage 發 { cmd: 'drag' | 'resize', edge | 'min' | 'close' | 'height', h, min }，其他 cmd 交給 onMessage。
     /// 新的工具視窗：建一個 ToolWindow、給頁面名字和自己的 onMessage 就好，外框、拖動、記位置都不用重寫。
     /// </summary>
     sealed class ToolWindow
@@ -94,6 +94,14 @@ namespace CrossPet
                     // 和桌寵視窗一樣：放開滑鼠捕捉、假裝按在標題列上，讓 Windows 自己拖（不會跟丟）
                     ReleaseCapture();
                     SendMessage(Hwnd, 0xA1 /* WM_NCLBUTTONDOWN */, (IntPtr)2 /* HTCAPTION */, IntPtr.Zero);
+                    return true;
+                case "resize":
+                    // 網頁蓋滿整個視窗，Windows 摸不到邊框：頁面上的拉把／左右邊按下時發 resize，這裡假裝按在那條邊上，讓 Windows 自己拉
+                    if (window.MinWidth >= window.MaxWidth) return true;
+                    var edge = m.TryGetValue("edge", out var ev) ? ev as string : "";
+                    var ht = edge == "left" ? 10 : edge == "right" ? 11 : edge == "bottomleft" ? 16 : 17;   // HTLEFT / HTRIGHT / HTBOTTOMLEFT / HTBOTTOMRIGHT
+                    ReleaseCapture();
+                    SendMessage(Hwnd, 0xA1 /* WM_NCLBUTTONDOWN */, (IntPtr)ht, IntPtr.Zero);
                     return true;
                 case "min": window.WindowState = WindowState.Minimized; return true;
                 case "close": window.Close(); return true;
