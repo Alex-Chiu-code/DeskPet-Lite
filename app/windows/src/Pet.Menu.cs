@@ -238,6 +238,8 @@ namespace CrossPet
                 yield return Item("丟一顆球下來", Balls.Drop);
                 if (Balls.HasLoose) yield return Item("收起球", Balls.RemoveLoose);
             }
+            // 逗貓棒（Teaser.cs）：不分模式（陪伴模式原地蹦、活潑模式撲上去）
+            yield return Item(Teaser.Out ? "收起逗貓棒" : "拿出逗貓棒", () => Teaser.Toggle(this));
             // 陽台（Balcony.cs）：不分模式
             var balcony = new Forms.ToolStripMenuItem("陽台");
             if (Balconies.Count < Balconies.Max) balcony.DropDownItems.Add(Item("擺一個陽台", Balconies.Add));

@@ -66,6 +66,13 @@ namespace CrossPet
                 b.TossJs("wanderDone('jumped')");
                 return;
             }
+            if (kind == "tease")
+            {
+                // 逗貓棒（Teaser.cs）：往羽毛那邊撲
+                if (!Teaser.Jump(b)) { b.TossJs("wanderDone('busy')"); return; }
+                b.TossJs("wanderDone('jumped')");
+                return;
+            }
             if (kind == "climb")
             {
                 // 自己跳上附近的視窗（設計第 6 項）：找不到夠得到的就算了

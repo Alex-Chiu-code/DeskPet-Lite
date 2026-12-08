@@ -3042,7 +3042,7 @@ setInterval(() => {
 function startWander(kind, what) {
   if (kind === 'jump' && !livelyGravity) { hop(); return }   // 沒重力：原地蹦一下就好
   wandering = kind
-  if (kind === 'jump' || kind === 'climb') { $('lean').classList.add('crouch'); setTimeout(() => { $('lean').classList.remove('crouch'); toShell({ wander: kind }) }, 140); return }
+  if (kind === 'jump' || kind === 'climb' || kind === 'tease') { $('lean').classList.add('crouch'); setTimeout(() => { $('lean').classList.remove('crouch'); toShell({ wander: kind }) }, 140); return }
   if (kind === 'play') { toShell(what === 'ball' ? { wander: 'play', ball: true } : { wander: 'play' }); return }   // 外殼挑器材、走過去，動作由 gearCue 演
   if (kind === 'cuddle') { $('lean').classList.add('walking'); toShell({ wander: 'cuddle', speed: livelySpeed }); return }   // 方向由外殼 wanderDir 給
   if (kind === 'food') { $('lean').classList.add('walking'); toShell({ wander: 'food', speed: livelySpeed }); return }   // 餵食：外殼找地上的點心、走過去（Food.cs）
@@ -3250,6 +3250,18 @@ function jealous(dir) { if (wanderFree() && !wandering) { wanderDir(dir); show('
 function hop() {
   const l = $('lean'); l.classList.remove('hop'); void l.offsetWidth; l.classList.add('hop')
   setTimeout(() => l.classList.remove('hop'), 600)
+}
+// 逗貓棒（外殼 Teaser.cs）：羽毛在她頭上晃夠了。dir：羽毛在她哪一邊。
+// 活潑模式閒著、有重力：撲上去（外殼照羽毛的位置跳）；不然原地蹦一下。表情開心／嚇一跳，偶爾說一句。忙著（AI 在跑、彩蛋、貼邊……）不理。
+// 不記小本子、不動好感度
+const TEASE_LINES = ['抓到了…才怪！', '喵！', '別跑～', '再晃一下！', '嘿！嘿！', '我一定抓得到']
+function teased(dir) {
+  if (director || !charId || egg || tucked || farewellLine !== null || updatingNow || aiActivity() || gameOn() || char()?.egg) return
+  lastActive = Date.now()
+  if (lively && livelyGravity && wanderFree() && !wandering) { wanderDir(dir); startWander('tease') }
+  else if (!wandering) hop()
+  show(Math.random() < .7 ? 'happy' : 'surprised', true)
+  if (Math.random() < .35) sayBrief(pick(linesOf('tease') || TEASE_LINES))
 }
 // 朋友走過來了、走路撞到她：她也跳一下回應
 function greeted() { if (wanderFree() && !wandering) hop() }
