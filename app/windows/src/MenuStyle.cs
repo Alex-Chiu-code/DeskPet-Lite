@@ -120,7 +120,10 @@ namespace CrossPet
             ["我們的小本子"] = '',   // ReadingMode（書）
             ["Token…"] = '',        // PaymentCard
             ["互動"] = '',          // Heart
-            ["夥伴"] = '',          // People
+            ["大家一起"] = '',          // People
+            ["跟她"] = '',        // Like
+            ["工具"] = '',        // Repair（工具箱）
+            ["秘書模式（演 AI 工作）"] = '',   // Work
             ["玩"] = '',            // Game
             ["換角色"] = '',        // Contact
             ["換衣服"] = '\uE790',        // Color（調色盤）
