@@ -60,11 +60,16 @@ namespace CrossPet
                 tokenWindow.Show();
             }));
 
+            // 餵食（Food.cs）：點的那隻吃；一份 60 Token
+            var feedWho = who != null ? (ITossBody)who : this;
+            var feed = new Forms.ToolStripMenuItem($"餵她吃點心（{Economy.Fmt(Economy.FeedCost)} Token）");
+            foreach (var k in Foods.Menu) { var fid = k.Id; var fi = Item(k.Name, () => Foods.Give(feedWho, fid)); fi.Image = Foods.Icon(fid); feed.DropDownItems.Add(fi); }
             var eggItem = Item("召喚彩蛋", () => Js("playEgg(true)"));
             eggItem.Enabled = eggAllowed && !mainAway;   // 有別的桌寵在場時不演彩蛋（頁面發 eggAllowed:false）；主桌寵在家也不演
             if (!(who == null && mainAway)) menu.Items.Add(Group("互動",
                 Item("摸摸頭", () => hers("handleClick('pat')")),
                 Item("戳一下", () => hers("handleClick('poke')")),
+                feed,
                 eggItem,   // 彩蛋只在主桌寵演
                 CodexResets && current == "gpt" && who == null ? Item("會重置嗎？", () => Js("askReset()")) : null));   // 只有 GPT 有這個需求
 

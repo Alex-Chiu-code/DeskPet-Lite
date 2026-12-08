@@ -57,6 +57,7 @@ namespace CrossPet
             public double EarnedIdle, EarnedWork, EarnedPlay, SpentGpu, SpentPull, SpentFood, Refunded;
             public HashSet<string> Cards = new HashSet<string>();
             public Dictionary<string, double> WorkBy = new Dictionary<string, double>();   // 秘書工作多賺的，記在誰名下（統計）
+            public Dictionary<string, double> Counts = new Dictionary<string, double>();   // 各種事做了幾次（成就與統計：feed、treat、study…）
 
             public double Production => Prod(Tier, Oc);
             public double BB => Math.Max(1, Math.Floor(Production * BbSeconds));

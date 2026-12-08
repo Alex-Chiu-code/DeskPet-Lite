@@ -326,9 +326,9 @@ const POSE_FALLBACK = { compact: 'writing', reset: 'happy', feast: 'eat', sorry:
   reset_check: 'thinking', reset_bell: 'reset', reset_hope: 'happy', reset_maybe: 'hum', reset_nope: 'sulk',   // Codex 重置提醒（見 codex-resets.js）
   busy_left: 'thinking', busy_right: 'thinking', swamped_left: 'busy_left', swamped_right: 'busy_right', edge_left: 'idle', edge_right: 'idle', edge_left_peek: 'edge_left', edge_right_peek: 'edge_right',
   annoyed: 'pout', puffed: 'pout', redhot: 'pout', sulk: 'pout', pout: 'surprised', dizzy: 'oops', coaxed: 'pat', forgiven: 'happy', friend_up: 'happy',
-  drink: 'happy' }   // 喝水提醒（還沒畫喝水的立繪）
+  drink: 'happy', eat: 'happy' }   // 喝水提醒（還沒畫喝水的立繪）；吃東西只有 DeepSeek 有專屬圖
 const TRANSIENT = { happy: 5000, proud: 6000, oops: 4000, surprised: 3000, pat: 4000, hum: 4000, stretch: 3200, yawn: 3000,
-  annoyed: 4500, puffed: 5000, dizzy: 3000, coaxed: 3500, forgiven: 5000, roll_call: 6000 }
+  annoyed: 4500, puffed: 5000, dizzy: 3000, coaxed: 3500, forgiven: 5000, roll_call: 6000, eat: 4500, feast: 5000, drink: 4000 }
 for (const p of Object.keys(MOTION)) if (p.startsWith('greet_')) TRANSIENT[p] = 5500; else if (p.startsWith('fest_')) TRANSIENT[p] = 6500
 const DWELL = 2500              // 每個狀態至少停留這麼久，太快的切換合併成最後一個
 const BACK_TO_THINKING = 1500   // 工具做完後等這麼久沒有新工具，才回到「思考」
@@ -2895,6 +2895,7 @@ function startWander(kind, what) {
   if (kind === 'jump' || kind === 'climb') { $('lean').classList.add('crouch'); setTimeout(() => { $('lean').classList.remove('crouch'); toShell({ wander: kind }) }, 140); return }
   if (kind === 'play') { toShell(what === 'ball' ? { wander: 'play', ball: true } : { wander: 'play' }); return }   // 外殼挑器材、走過去，動作由 gearCue 演
   if (kind === 'cuddle') { $('lean').classList.add('walking'); toShell({ wander: 'cuddle', speed: livelySpeed }); return }   // 方向由外殼 wanderDir 給
+  if (kind === 'food') { $('lean').classList.add('walking'); toShell({ wander: 'food', speed: livelySpeed }); return }   // 餵食：外殼找地上的點心、走過去（Food.cs）
   const dir = Math.random() < .5 ? -1 : 1
   wanderDir(dir)
   $('lean').classList.add('walking')
@@ -2937,6 +2938,52 @@ function gearCheer() { if (wanderFree() && !wandering) { show('happy', true); ho
 // 蹺蹺板上有人在等伴（外殼問閒著的同伴）：她閒著就去玩（外殼會讓她坐另一頭）
 function gearInvite(what) { if (!wandering && wanderFree()) startWander('play', what) }   // what = 'ball'：散球停下來叫她，先去踢球
 // 玩完一次（外殼發，只有主桌寵頁面收）：成就預留——發一個事件，現在沒有東西接，不碰小本子和好感度
+// ---- 餵食（DeskPet-Lite，外殼 Food.cs）：只有表情和臺詞，不碰小本子、好感度 ----
+const FOOD_LINES = {
+  food: ['好好吃！', '謝謝你的{n}～', '嗯～{n}好香', '還想再吃一口……', '{n}！我最喜歡了'],
+  drink: ['好喝！', '{n}，讚～', '咕嘟咕嘟……', '喝了精神都來了'],
+  feast: ['開動啦！再來一份！', '今天是吃到飽！', '吃不夠吃不夠～'],
+  full: ['吃、吃不下了啦……', '肚子好撐……等一下再吃', '飽了飽了，留著等一下吃'],
+  forgive: ['……看在{n}的份上，原諒你', '好吧，不氣了', '哼，這次就算了'],
+}
+const foodLine = (k, n) => pick(FOOD_LINES[k]).replace('{n}', n)
+// 地上有點心：閒著就走過去吃（外殼每隔一下問一次）
+function foodInvite() { if (!wandering && wanderFree()) startWander('food') }
+// 點心從頭上掉下來了：抬頭看一下
+function foodComing() { if (wanderFree() && !wandering) show('surprised', true) }
+function foodFull() { if (!egg && !tucked) { show('tired', true); say(foodLine('full')) } }
+function foodBroke(cost, have) { show('oops', true); say(`Token 不夠了……（一份 ${cost}，現在只有 ${have}）`) }
+function foodTooMany() { show('surprised', true); say('地上已經好多點心了，先吃完再說～') }
+// 吃掉了：kind 'food' | 'drink'；feast：DeepSeek 短時間吃第三份。生氣、賭氣時吃東西會消氣
+function eatFood(name, kind, url, feast) {
+  lastActive = Date.now()
+  holdSnack(url)
+  if (sulking) { forgive(); say(foodLine('forgive', name)); return }
+  if (angerNow() >= 20) { anger = Math.max(0, anger - 40); angerAt = Date.now(); show(angerLevel(anger) ? 'coaxed' : 'forgiven', true); say(foodLine('forgive', name)); return }
+  const p = kind === 'drink' ? 'drink' : feast && hasPose('feast') ? 'feast' : 'eat'
+  const was = pose
+  show(p, true)
+  const own = hasPose(p) && linesOf(p)   // DeepSeek 有自己吃東西的臺詞：一半用她的
+  if (!(own && was !== p && Math.random() < .5)) say(foodLine(p === 'feast' ? 'feast' : kind, name))
+  hop()
+}
+// 手上拿著點心（3.5 秒）：放在人物中間偏前面
+let snackTimer = null
+function holdSnack(url) {
+  let el = $('snack')
+  if (!el) { el = document.createElement('img'); el.id = 'snack'; el.alt = ''; document.body.appendChild(el) }
+  const a = artRect()
+  if (!a || !url) { el.style.display = 'none'; return }
+  const w = (a.right - a.left) * fit, h = (a.bottom - a.top) * fit
+  const size = Math.max(16, Math.min(w * .26, 44))
+  const dir = parseFloat(getComputedStyle($('lean')).getPropertyValue('--dir')) || 1
+  el.src = url
+  el.style.cssText = `display:block;position:fixed;z-index:30;pointer-events:none;width:${size}px;height:${size}px;` +
+    `left:${((a.left + a.right) / 2) * fit + fitX + dir * w * .2 - size / 2}px;top:${a.top * fit + fitY + h * .64 - size / 2}px;` +
+    `filter:drop-shadow(0 1px 1px rgba(0,0,0,.25));transition:opacity .4s;opacity:1`
+  clearTimeout(snackTimer)
+  snackTimer = setTimeout(() => { el.style.opacity = '0'; snackTimer = setTimeout(() => { el.style.display = 'none' }, 450) }, 3500)
+}
 function gearPlayed(e) { try { window.dispatchEvent(new CustomEvent('deskpet-gear', { detail: e })) } catch {} }
 function wanderDir(d) { $('lean').style.setProperty('--dir', d < 0 ? -1 : 1) }
 function wanderDone(why) {

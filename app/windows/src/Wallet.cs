@@ -68,6 +68,14 @@ namespace CrossPet
             if (Economy.Reward(S, kind, Toss.Now, cool) > 0) dirty = true;
         }
 
+        /// <summary>統計（成就用）：某件事又發生了一次。不碰好感度、小本子</summary>
+        public static void Count(string kind, double n = 1)
+        {
+            if (S == null) return;
+            S.Counts.TryGetValue(kind, out var v); S.Counts[kind] = v + n;
+            dirty = true;
+        }
+
         /// <summary>花錢、抽卡之後：馬上存</summary>
         public static void Changed() { dirty = true; Save(); }
 
@@ -128,7 +136,7 @@ namespace CrossPet
             ["ver"] = 1, ["tokens"] = s.Tokens, ["tier"] = s.Tier, ["oc"] = s.Oc, ["pulls"] = s.Pulls,
             ["earnedIdle"] = s.EarnedIdle, ["earnedWork"] = s.EarnedWork, ["earnedPlay"] = s.EarnedPlay,
             ["spentGpu"] = s.SpentGpu, ["spentPull"] = s.SpentPull, ["spentFood"] = s.SpentFood, ["refunded"] = s.Refunded,
-            ["cards"] = s.Cards.OrderBy(x => x).ToArray(), ["workBy"] = s.WorkBy,
+            ["cards"] = s.Cards.OrderBy(x => x).ToArray(), ["workBy"] = s.WorkBy, ["counts"] = s.Counts,
         };
 
         static Economy.State FromDict(Dictionary<string, object> d)
@@ -146,6 +154,8 @@ namespace CrossPet
                 foreach (var x in list) if (x is string id) s.Cards.Add(id);
             if (d.TryGetValue("workBy", out var w) && w is Dictionary<string, object> wd)
                 foreach (var kv in wd) s.WorkBy[kv.Key] = Convert.ToDouble(kv.Value);
+            if (d.TryGetValue("counts", out var cn) && cn is Dictionary<string, object> cd)
+                foreach (var kv in cd) s.Counts[kv.Key] = Convert.ToDouble(kv.Value);
             return s;
         }
     }

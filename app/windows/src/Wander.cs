@@ -33,7 +33,7 @@ namespace CrossPet
         const double FriendGap = 12;      // 走到朋友旁邊時留的空隙（DIP）
         const double JumpHeight = 70;     // 原地跳多高（DIP）
 
-        sealed class Walk { public double TargetX, Speed, Until; public int Dir; public ITossBody Friend; public bool Clearing, Cuddle; }
+        sealed class Walk { public double TargetX, Speed, Until; public int Dir; public ITossBody Friend; public bool Clearing, Cuddle; public FoodWindow Food; }
         const double MaxWalk = 15;        // 一趟最多走幾秒（兩隻互相找、目標一直動時也會停）
         static readonly Dictionary<ITossBody, Walk> walks = new Dictionary<ITossBody, Walk>();
         static DispatcherTimer timer;
@@ -75,6 +75,21 @@ namespace CrossPet
                 return;
             }
             var floor = Toss.FloorOf(me);
+            if (kind == "food")
+            {
+                // 餵食（Food.cs）：走到地上那份點心旁邊，到了就吃
+                var f = Foods.PickFor(b, me);
+                if (f == null) { b.TossJs("wanderDone('none')"); return; }
+                var mcx = (me.Left + me.Right) / 2;
+                var fdir = f.X >= mcx ? 1 : -1;
+                var fhalf = (me.Right - me.Left) / 2;
+                var ftarget = Math.Max(floor.L + fhalf, Math.Min(floor.R - fhalf, f.X - fdir * fhalf * 0.5));
+                if (fdir * (ftarget - mcx) < 1) { Foods.Eat(b, f.Kind, f); b.TossJs("wanderDone('food')"); return; }   // 已經在旁邊了
+                walks[b] = new Walk { Dir = fdir, Speed = speed, TargetX = ftarget, Until = Toss.Now + MaxWalk, Food = f };
+                b.TossJs($"wanderDir({fdir})");
+                Begin();
+                return;
+            }
             if (kind == "cuddle")
             {
                 // 撒嬌：走到滑鼠底下那塊地旁邊蹭蹭。滑鼠要在同一塊螢幕、左右離她 80～1000（太近不用走、太遠算了）
@@ -118,6 +133,15 @@ namespace CrossPet
 
         /// <summary>被抓起來、被丟出去：不演完，直接停（網頁收到 wanderDone('cancel')）</summary>
         public static void Cancel(ITossBody b) { if (walks.Remove(b)) b.TossJs("wanderDone('cancel')"); }
+
+        /// <summary>點心被拿走、被吃掉、收起來：正走過去的那隻停下</summary>
+        public static void FoodGone(FoodWindow f)
+        {
+            foreach (var kv in walks.Where(kv => kv.Value.Food == f).ToList()) Finish(kv.Key, "stop");
+        }
+
+        /// <summary>這份點心已經有別隻（不是 b）在走過去了</summary>
+        public static bool FoodTaken(FoodWindow f, ITossBody b) => walks.Any(kv => kv.Value.Food == f && kv.Key != b);
 
         static void Finish(ITossBody b, string why)
         {
@@ -203,7 +227,14 @@ namespace CrossPet
 
         static void Arrive(ITossBody b, Walk w)
         {
-            if (w.Cuddle) { Finish(b, "cuddle"); return; }   // 撒嬌：到滑鼠旁邊就好，疊到別隻也沒關係（蹭完她自己會再走開）
+            if (w.Cuddle) { Finish(b, "cuddle"); return; }
+            if (w.Food != null)
+            {
+                var f = w.Food;
+                Finish(b, "food");
+                if (!f.Eaten && f.Resting && !Foods.IsFull(b)) Foods.Eat(b, f.Kind, f);
+                return;
+            }   // 撒嬌：到滑鼠旁邊就好，疊到別隻也沒關係（蹭完她自己會再走開）
             // 停的地方跟別隻疊太多（超過身體寬的 1/3）：繼續往前（前面沒地方就往回）走到空位再停
             if (Toss.TryRead(b, out var m) && ClearSpot(b, m, w.Dir, out var x, out var d))
             {
