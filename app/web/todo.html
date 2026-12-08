@@ -73,6 +73,7 @@ body.picking #picker { display: flex; }
 
 /* 分頁 */
 #tabs { display: flex; gap: 4px; margin: 0 10px 8px; padding: 3px; border-radius: 10px; background: #2f2724; border: 1px solid #40352f; flex: none; }
+#tabs span svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; vertical-align: -2px; margin-right: 5px; }
 #tabs span { flex: 1; text-align: center; padding: 4px 0; border-radius: 7px; color: #a8998e; cursor: pointer; font-size: 12.5px; }
 #tabs span:hover { color: #fff; }
 #tabs span.on { background: var(--acc); color: #fff; font-weight: 700; }
@@ -135,7 +136,7 @@ body.t-timer #add, body.t-timer #list { display: none; }
 <div id="bar"><img id="ava" alt=""><b>待辦</b><span class="note" id="note"></span>
   <div class="wb" id="w-min" title="縮到工作列"><svg viewBox="0 0 10 10"><path d="M2 5h6"/></svg></div>
   <div class="wb" id="w-close" title="關掉（到點照樣提醒）"><svg viewBox="0 0 10 10"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5"/></svg></div></div>
-<div id="tabs"><span data-v="todo">✅ 待辦</span><span data-v="timer">⏱ 倒數計時</span></div>
+<div id="tabs"><span data-v="todo"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2"/><path d="M5.3 8.2l1.9 1.9 3.6-3.8"/></svg>待辦</span><span data-v="timer"><svg viewBox="0 0 16 16"><circle cx="8" cy="9" r="5.6"/><path d="M8 9V6.2M6.3 1.8h3.4M12.2 4.4l1-1"/></svg>倒數計時</span></div>
 <div id="add">
   <div class="row"><input id="text" maxlength="200" placeholder="要做什麼？（按下這裡挑時間）" autocomplete="off">
     <div id="who" title="由誰提醒你"><img alt=""><span></span></div><button id="go" disabled>新增</button></div>
