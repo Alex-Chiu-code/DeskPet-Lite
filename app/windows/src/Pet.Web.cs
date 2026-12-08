@@ -124,6 +124,7 @@ namespace CrossPet
             if (latestActive.id != null) _ = FollowEvent(latestActive.id);
             PollClientStates();   // 多桌寵：按客戶端的狀態（開關關著、沒在集合時直接返回，不讀 @ 文件）
             UpdateSpeaker();   // 說話的那隻（最近互動的那隻）換了沒有
+            PushIfLineupChanged();   // 畫面上誰在變了：開著的設置頁「畫面上的角色」跟著
             ApplyLayer();
             UpdateDock();
             foreach (var c in companions.Values) c.UpdateDock();

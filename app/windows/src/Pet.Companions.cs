@@ -528,8 +528,8 @@ namespace CrossPet
         internal void RaceCall(string id, IntPtr host) => CallCompanion(id, host, nearOnly: true);
         /// <summary>畫面上站著幾隻（不算正要走的）</summary>
         internal int PetsOnScreen => companions.Values.Count(c => c.IsOpen && !c.Leaving);
-        /// <summary>畫面上最多幾隻（同 Full 版 MAX_PETS）：賽跑請人來湊時不超過</summary>
-        internal const int MaxPets = 6;
+        /// <summary>畫面上最多幾隻：賽跑請人來湊時不超過</summary>
+        internal const int MaxPets = 9;   // 使用者 2026-12-08：最多就是全部角色，超過建議數量只提示
         /// <summary>臨時來的請回去（頁面從集合名單拿掉，外殼照新名單關窗口）</summary>
         internal void RaceSendHome(IEnumerable<string> ids) { if (ready) Js($"raceSendHome({Store.Json.Serialize(ids.ToArray())})"); }
     }

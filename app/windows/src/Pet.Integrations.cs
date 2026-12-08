@@ -151,7 +151,8 @@ namespace CrossPet
                 ["hideHotkey"] = HideHotkey, ["hotkeyFailed"] = hotkeyFailed,
                 // 多桌寵（設置頁「角色」頁）：開關、她們什麼時候去休息、固定主桌寵、友誼（主桌寵頁面最後一次發來的）
                 ["multiPets"] = MultiPetsOn, ["petsRest"] = PetsRest, ["mainPet"] = MainPet, ["friendship"] = friendshipRows ?? new object[0],
-                ["hotkeys"] = new[] { new Dictionary<string, object> { ["id"] = "off", ["label"] = "不用快捷鍵" } }.Concat(HotkeyChoices.Select(h => new Dictionary<string, object> { ["id"] = h.id, ["label"] = h.label })).ToList(), ["aiAutostart"] = AIAutostart, ["character"] = current, ["uiCharacter"] = UiCharacter, ["updating"] = updating,
+                ["hotkeys"] = new[] { new Dictionary<string, object> { ["id"] = "off", ["label"] = "不用快捷鍵" } }.Concat(HotkeyChoices.Select(h => new Dictionary<string, object> { ["id"] = h.id, ["label"] = h.label })).ToList(), ["aiAutostart"] = AIAutostart, ["character"] = UiCharacter, ["uiCharacter"] = UiCharacter,
+                ["onScreen"] = companions.Values.Where(c => c.IsOpen && !c.Leaving).Select(c => c.Character).Distinct().ToList(), ["recommendedPets"] = RecommendedCompanions, ["updating"] = updating,
                 ["characters"] = Characters().Select(c =>
                 {
                     var info = Store.ReadJson(Path.Combine(Store.Characters, c.id, "character.json"));
@@ -279,13 +280,21 @@ namespace CrossPet
                         case "tossSpin": if (value is string tsp && (tsp == "tumble" || tsp == "lean")) { Store.Settings["tossSpin"] = tsp; Store.SaveSettings(); } break;
                         case "tossEdge": if (value is string te && (te == "bounce" || te == "dock")) { Store.Settings["tossEdge"] = te; Store.SaveSettings(); } break;
                         case "login": if (on != LoginEnabled) ToggleLogin(); break;
-                        case "character": if (value is string id) SwitchTo(id, "manual", "settings"); break;
+                        case "character": if (value is string id) ShowCharacterFromWindow(id); break;
                     }
                     CompanionsSettingChanged(key);   // 共用的設置額外那幾只跟著
                     break;
-                case "skin":   // 換衣服：記下來，重新載入立繪，並換成這個角色
+                case "skin":   // 換衣服：記下來，重新載入立繪；她不在畫面上就把打開視窗的那隻換成她
                     if (msg.TryGetValue("id", out var kid) && kid is string skinId && Characters().Any(x => x.id == skinId) && msg.TryGetValue("skin", out var kv) && kv is string skinName)
-                    { Wear(skinId, skinName); SwitchTo(skinId, "skin", skinName); }
+                    { Wear(skinId, skinName); ShowCharacterFromWindow(skinId); }
+                    break;
+                case "onScreen":   // 設置「畫面上的角色」：勾了叫她出來，取消讓她回去
+                    if (msg.TryGetValue("id", out var oid) && oid is string onId && Characters().Any(x => x.id == onId) && msg.TryGetValue("on", out var ov) && ov is bool onWant)
+                    {
+                        EggUserLineup();
+                        if (onWant) CallCompanion(onId, FocusPet?.Hwnd ?? IntPtr.Zero);
+                        else foreach (var pc in companions.Values.Where(x => x.IsOpen && !x.Leaving && x.Character == onId).ToList()) Js($"sendHome({Q(pc.Id)})");
+                    }
                     break;
                 case "rename":
                     if (msg.TryGetValue("id", out var rid) && rid is string cid && Characters().Any(x => x.id == cid))

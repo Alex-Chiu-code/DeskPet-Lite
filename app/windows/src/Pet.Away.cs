@@ -73,6 +73,27 @@ namespace CrossPet
             foreach (var code in speakerQueue) speaker.Js(code);
             speakerQueue.Clear();
         }
+        /// <summary>換角色視窗選了角色（或某個角色的衣服）：她在畫面上就讓視窗改看她；不在就把打開視窗的那隻原地換成她；畫面上沒人就叫她出來</summary>
+        void ShowCharacterFromWindow(string id)
+        {
+            if (!companions.Values.Any(c => c.IsReady && c.Character == id))
+            {
+                var target = companions.Values.FirstOrDefault(c => c.IsReady && c.Character == UiCharacter);
+                if (target != null) Js($"recastCompanion({Q(target.Id)}, {Q(id)})");
+                else CallCompanion(id);
+            }
+            uiFor = id;
+            PushSettings();
+        }
+        string lineupSeen = "";
+        void PushIfLineupChanged()
+        {
+            if (settings == null && characterWindow == null) return;
+            var now = string.Join(",", companions.Values.Where(c => c.IsOpen && !c.Leaving).Select(c => c.Character).OrderBy(x => x, StringComparer.Ordinal));
+            if (now == lineupSeen) return;
+            lineupSeen = now;
+            PushSettings();
+        }
         /// <summary>夥伴頁面重載完（Companion 調）：她是說話的那隻就重新告訴她</summary>
         internal void CompanionReloaded(Companion c) { if (c == speaker) speaker = null; }
         /// <summary>夥伴頁面要開設置（新功能卡片「去看看」）：書跟著她</summary>
