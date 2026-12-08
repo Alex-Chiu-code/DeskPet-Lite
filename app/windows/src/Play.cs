@@ -57,7 +57,7 @@ namespace CrossPet
         {
             if (!Modes.IsLively || jobs.ContainsKey(b) || Platforms.IsRiding(b) || !Toss.TryRead(b, out var m)) return false;
             var feetX = (m.Left + m.Right) / 2;
-            var g = Gears.Visible.Where(x => (!IsBusy(x) || Joinable(x)) && Math.Abs(m.Bottom - x.YB) < 8 * b.TossDpi
+            var g = Gears.Visible.Where(x => !x.Flying && (!IsBusy(x) || Joinable(x)) && Math.Abs(m.Bottom - x.YB) < 8 * b.TossDpi
                     && (x.Spec.BallImage == null || BallReady(Balls.For(x), m, b.TossDpi)))
                 .OrderBy(x => Joinable(x) ? 0 : 1).ThenBy(x => Math.Abs((x.XL + x.XR) / 2.0 - feetX)).FirstOrDefault();
             // 天上掉下來的散球：比最近的器材還近（或沒器材）就去踢它（有人在等蹺蹺板的話先陪她）
@@ -79,7 +79,7 @@ namespace CrossPet
         {
             if (!Modes.IsLively || jobs.ContainsKey(b) || !Toss.TryRead(b, out var m)) return false;
             var feetX = (m.Left + m.Right) / 2;
-            var g = Gears.Visible.FirstOrDefault(x => (!IsBusy(x) || Joinable(x)) && feetX >= x.XL && feetX <= x.XR && m.Bottom <= x.YB + 4);
+            var g = Gears.Visible.FirstOrDefault(x => !x.Flying && (!IsBusy(x) || Joinable(x)) && feetX >= x.XL && feetX <= x.XR && m.Bottom <= x.YB + 4);
             if (g == null) return false;
             if (g.Spec.BallImage != null) { PlayAfterLanding(b); return false; }   // 籃框、球門站不上去：先掉到地上
             if (g.Spec.Id == "seesaw")
@@ -236,28 +236,29 @@ namespace CrossPet
         {
             var s = g.Spec;
             if (s.P("ladder") == null || s.P("top") == null || s.Path.Count < 2) return null;
+            var M = s.Mirror;   // 翻過來的滑梯往左滑
             var segs = new List<Seg>();
             var ladder = g.At(s.P("ladder")); ladder.y = floorY;
             var top = g.At(s.P("top"));
             var path = s.Path.Select(g.At).ToList();
-            (double x, double y) exit = s.P("exit") != null ? g.At(s.P("exit")) : (path[path.Count - 1].x + 40 * dpi, floorY);
+            (double x, double y) exit = s.P("exit") != null ? g.At(s.P("exit")) : (path[path.Count - 1].x + M * 40 * dpi, floorY);
             exit.y = floorY;
             if (walk)
             {
                 segs.Add(Walk(feet, ladder.x, speed, ladder.x >= feet.x ? 1 : -1));
                 segs.Add(Line(ladder, (ladder.x, top.y), (ladder.y - top.y) / (130 * dpi), "climb"));   // 爬梯子
-                segs.Add(Line((ladder.x, top.y), top, 0.3, "walk", 1));                                  // 走到平台上
+                segs.Add(Line((ladder.x, top.y), top, 0.3, "walk", top.x >= ladder.x ? 1 : -1));       // 走到平台上
             }
-            else segs.Add(Arc(feet, top, 30 * dpi, 0.45, "jump", 1));                                     // 放手在滑梯上：跳到平台上
-            segs.Add(Line(top, path[0], 0.35, "walk", 1));
-            segs.Add(new Seg { Dur = 0.25, At = t => path[0], Cue = "ready", Dir = 1 });
+            else segs.Add(Arc(feet, top, 30 * dpi, 0.45, "jump", top.x >= feet.x ? 1 : -1));                // 放手在滑梯上：跳到平台上
+            segs.Add(Line(top, path[0], 0.35, "walk", M));
+            segs.Add(new Seg { Dur = 0.25, At = t => path[0], Cue = "ready", Dir = M });
             // 滑下來：沿滑道等加速
             var len = new List<double> { 0 };
             for (int i = 1; i < path.Count; i++) len.Add(len[i - 1] + Math.Sqrt(Math.Pow(path[i].x - path[i - 1].x, 2) + Math.Pow(path[i].y - path[i - 1].y, 2)));
             var total = len[len.Count - 1];
             segs.Add(new Seg
             {
-                Dur = 0.95, Cue = "slide", Dir = 1,
+                Dur = 0.95, Cue = "slide", Dir = M,
                 At = t =>
                 {
                     var d = total * t * t;
@@ -266,8 +267,8 @@ namespace CrossPet
                     return (path[i - 1].x + (path[i].x - path[i - 1].x) * k, path[i - 1].y + (path[i].y - path[i - 1].y) * k);
                 }
             });
-            segs.Add(Arc(path[path.Count - 1], exit, 25 * dpi, 0.4, "land", 1));
-            segs.Add(new Seg { Dur = 0.6, At = t => exit, Cue = "cheer", Dir = 1 });
+            segs.Add(Arc(path[path.Count - 1], exit, 25 * dpi, 0.4, "land", M));
+            segs.Add(new Seg { Dur = 0.6, At = t => exit, Cue = "cheer", Dir = M });
             return segs;
         }
 
@@ -586,8 +587,9 @@ namespace CrossPet
             var l = line.Value;
             var rimHalf = Math.Abs(l.X2 - l.X1) / 2;
             var floorY = feet.y;
-            var spotX = rim.x - (150 + rnd.NextDouble() * 200) * k;
-            spotX = Math.Max(work.Left + o.Half * 2 + 10, spotX);
+            var M = g.Spec.Mirror;   // 翻過來：籃框開口朝右，站右邊投
+            var spotX = rim.x - M * (150 + rnd.NextDouble() * 200) * k;
+            spotX = Math.Max(work.Left + o.Half * 2 + 10, Math.Min(work.Right - o.Half * 2 - 10, spotX));
             var segs = new List<Seg>();
             var bx = ball.X;
             var toBall = bx >= feet.x ? 1 : -1;
@@ -636,8 +638,9 @@ namespace CrossPet
             var r = ball.R;
             var ballY = ball.Y;
             var off = o.Half + r;   // 腳到球心
-            var spotX = mouth.x - (130 + rnd.NextDouble() * 230) * k;   // 從這裡踢（球的位置）
-            spotX = Math.Max(work.Left + off * 2 + 10, spotX);
+            var M = g.Spec.Mirror;   // 翻過來：門口朝右，從右邊往左踢
+            var spotX = mouth.x - M * (130 + rnd.NextDouble() * 230) * k;   // 從這裡踢（球的位置）
+            spotX = Math.Max(work.Left + off * 2 + 10, Math.Min(work.Right - off * 2 - 10, spotX));
             var segs = new List<Seg>();
             var bx = ball.X;
             var dir = spotX >= bx ? 1 : -1;   // 盤球往哪邊
@@ -646,26 +649,26 @@ namespace CrossPet
             var drib = Walk((behind, floorY), spotX - dir * off, speed * 0.8, dir);
             drib.Also = t => { var p = drib.At(t); var x = p.x + dir * off; ball.Hold(b, x, ballY, x / r); };
             segs.Add(drib);
-            var kickFrom = (spotX - off, floorY);
-            if (dir < 0)   // 她在球的右邊：跳過球到左邊（門口朝左，要往右踢）
-                segs.Add(Arc((spotX + off, floorY), kickFrom, 40 * k, 0.45, "jump", -1));
-            segs.Add(new Seg { Dur = 0.3, Cue = "aim", Dir = 1, At = t => kickFrom });
-            segs.Add(new Seg { Dur = 0.15, Cue = "crouch", Dir = 1, At = t => kickFrom });
-            var kick = new Seg { Dur = 0.3, Cue = "kick", Dir = 1, At = t => (kickFrom.Item1 + 10 * k * Math.Sin(t * Math.PI), floorY) };
+            var kickFrom = (spotX - M * off, floorY);   // 站在球離門遠的那一邊
+            if (dir != M)   // 盤完球她站在門那一邊：跳過球換邊
+                segs.Add(Arc((spotX + M * off, floorY), kickFrom, 40 * k, 0.45, "jump", -M));
+            segs.Add(new Seg { Dur = 0.3, Cue = "aim", Dir = M, At = t => kickFrom });
+            segs.Add(new Seg { Dur = 0.15, Cue = "crouch", Dir = M, At = t => kickFrom });
+            var kick = new Seg { Dur = 0.3, Cue = "kick", Dir = M, At = t => (kickFrom.Item1 + M * 10 * k * Math.Sin(t * Math.PI), floorY) };
             kick.Also = t =>
             {
                 var j = job();
                 if (j == null || j.Launched) return;
                 // 踢出去：瞄門裡面一點，高度隨機（太高會撞到橫桿、網子頂，就沒進）
                 j.Launched = true;
-                var (tx, ty) = BallPhysics.GoalTarget(mouth.x, g.PW, g.YT, g.PH, floorY, r, rnd.NextDouble());
+                var (tx, ty) = BallPhysics.GoalTarget(mouth.x, g.PW, g.YT, g.PH, floorY, r, rnd.NextDouble(), M);
                 var T = BallPhysics.GoalFlight(tx - ball.X, k);
                 var (vx, vy) = BallPhysics.Aim(ball.X, ball.Y, tx, ty, T, dpi);
                 ball.Launch(vx, vy, b);
             };
             segs.Add(kick);
-            segs.Add(new Seg { Dur = 1.3, Dir = 1, At = t => kickFrom });
-            segs.Add(new Seg { Dur = 0.6, Dir = 1, At = t => kickFrom, CueF = () => ScoredBy(job(), b) ? "cheer" : "miss" });
+            segs.Add(new Seg { Dur = 1.3, Dir = M, At = t => kickFrom });
+            segs.Add(new Seg { Dur = 0.6, Dir = M, At = t => kickFrom, CueF = () => ScoredBy(job(), b) ? "cheer" : "miss" });
             return segs;
         }
     }

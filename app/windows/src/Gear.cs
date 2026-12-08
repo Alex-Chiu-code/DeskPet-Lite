@@ -28,6 +28,25 @@ namespace CrossPet
         public string BallImage; public double BallRadius, BallBounce = 0.7;               // 附的球（籃框、足球門）；半徑是人物大小 100% 時的 DIP
         public double[] P(string key) => Points.TryGetValue(key, out var v) ? v : null;
         public GearPart Part(string id) => Parts.FirstOrDefault(p => p.Id == id);
+        /// <summary>1 = 原樣，-1 = 水平翻轉過（劇本裡寫死方向的地方乘上它：溜下來面向哪邊、從哪邊投籃射門）</summary>
+        public int Mirror = 1;
+
+        /// <summary>水平翻轉的版本：x 都換成 1 - x；left／right 兩個點對調（左邊還是左邊）；得分線的方向左右相反</summary>
+        public GearSpec Mirrored()
+        {
+            double[] M(double[] p) => new[] { 1 - p[0], p[1] };
+            var m = new GearSpec
+            {
+                Id = Id, Name = Name, Image = Image, Height = Height, BallImage = BallImage, BallRadius = BallRadius, BallBounce = BallBounce,
+                Mirror = -Mirror,
+                Score = Score == null ? null : new[] { 1 - Score[0], Score[1], 1 - Score[2], Score[3], -Score[4], Score[5] },
+            };
+            foreach (var kv in Points) m.Points[kv.Key == "left" ? "right" : kv.Key == "right" ? "left" : kv.Key] = M(kv.Value);
+            m.Path.AddRange(Path.Select(M));
+            m.Walls.AddRange(Walls.Select(w => new[] { 1 - w[0], w[1], 1 - w[2], w[3] }.Concat(w.Skip(4)).ToArray()));
+            m.Parts.AddRange(Parts.Select(p => new GearPart { Id = p.Id, Image = p.Image, Pivot = M(p.Pivot), At = M(p.At), Width = p.Width }));
+            return m;
+        }
     }
 
     /// <summary>會轉的零件：另一張圖，繞著自己的 pivot（零件圖的比例）轉，pivot 釘在底圖的 at（底圖的比例）；width = 零件寬 / 底圖寬</summary>
@@ -40,15 +59,25 @@ namespace CrossPet
 
     sealed class GearWindow : Forms.Form
     {
-        public readonly GearSpec Spec;
-        readonly Image source;
-        readonly Dictionary<string, Image> partSrc;
+        readonly GearSpec baseSpec; GearSpec mirrorSpec;
+        /// <summary>器材的設定；水平翻轉時是鏡像過的那一份（座標、牆、得分線都翻好了）</summary>
+        public GearSpec Spec => Flipped ? (mirrorSpec ?? (mirrorSpec = baseSpec.Mirrored())) : baseSpec;
+        public bool Flipped { get; private set; }
+        readonly Image sourceBase; Image source;
+        readonly Dictionary<string, Image> partBase; Dictionary<string, Image> partSrc;
         readonly Dictionary<string, double> angles = new Dictionary<string, double>();   // 零件現在轉幾度（順時針為正）
         Bitmap scaled, baseScaled; int scaledW, scaledH;
         readonly Dictionary<string, Bitmap> partScaled = new Dictionary<string, Bitmap>();
         Forms.Timer coast; string coastId; double coastA, coastT, coastStart;   // 人下來以後座位自己晃、慢慢停
         double squash;                                   // 彈跳床被踩下去多少（0～1）
-        int dragOffset = int.MinValue;
+        // 拖、丟（使用者 2026-12-08：可以自由拖動；丟出去在空中翻滾，落地像不倒翁晃一晃站好）
+        bool dragging; int grabX, grabY;
+        readonly List<(double t, double x, double y)> trail = new List<(double, double, double)>();
+        Forms.Timer flyTimer; int flyPhase;              // 0 沒在飛、1 在空中、2 落地在晃
+        double fx, fy, fvx, fvy, fAngle, fSpin, flyLast, wobbleStart, wobbleFrom, wobbleAmp;   // fx, fy：底邊中點（實體像素）
+        Bitmap rotated; int rotatedD;
+        /// <summary>正在被拖、在空中、在晃：不能玩</summary>
+        public bool Flying => dragging || flyPhase != 0;
         // 現在的位置和大小（實體像素）。圖是用 UpdateLayeredWindow 直接貼的，Form 的 Left／Top／Width 不會跟著更新，一律看這幾個
         public int XL { get; private set; }
         public int YT { get; private set; }
@@ -59,17 +88,45 @@ namespace CrossPet
 
         public GearWindow(GearSpec spec, Image img, Dictionary<string, Image> parts)
         {
-            Spec = spec; source = img; partSrc = parts ?? new Dictionary<string, Image>();
+            baseSpec = spec; sourceBase = source = img; partBase = partSrc = parts ?? new Dictionary<string, Image>();
             FormBorderStyle = Forms.FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = Forms.FormStartPosition.Manual;
             TopMost = true;
             Text = spec.Name;
-            MouseDown += (_, e) => { if (e.Button == Forms.MouseButtons.Left) { dragOffset = Forms.Cursor.Position.X - XL; Capture = true; Play.CancelOn(this); } };
-            MouseMove += (_, __) => { if (dragOffset != int.MinValue) PlaceAt(Forms.Cursor.Position.X - dragOffset, Forms.Screen.FromPoint(Forms.Cursor.Position)); };
+            MouseDown += (_, e) =>
+            {
+                if (e.Button != Forms.MouseButtons.Left) return;
+                StopFlying();
+                var c = Forms.Cursor.Position;
+                dragging = true; grabX = c.X - XL; grabY = c.Y - YT; Capture = true;
+                Play.CancelOn(this);
+                trail.Clear(); trail.Add((Toss.Now, c.X, c.Y));
+            };
+            MouseMove += (_, __) =>
+            {
+                if (!dragging) return;
+                var c = Forms.Cursor.Position;
+                var s = Forms.Screen.FromPoint(c);
+                var (w, h) = SizeOn(s);
+                var work = s.WorkingArea;
+                var x = Math.Max(work.Left, Math.Min(work.Right - w, c.X - grabX));
+                var y = Math.Max(s.Bounds.Top - h / 2, Math.Min(FloorY(s) - h, c.Y - grabY));   // 往上隨便拖，不能拖到地面下
+                trail.Add((Toss.Now, c.X, c.Y));
+                if (trail.Count > 64) trail.RemoveAll(p => Toss.Now - p.t > TossPhysics.SampleWindow * 2);
+                Render(x, y, w, h);
+            };
             MouseUp += (_, e) =>
             {
-                if (e.Button == Forms.MouseButtons.Left && dragOffset != int.MinValue) { dragOffset = int.MinValue; Capture = false; Gears.Save(this); }
+                if (e.Button == Forms.MouseButtons.Left && dragging)
+                {
+                    dragging = false; Capture = false;
+                    var s = Forms.Screen.FromPoint(new Point(XL + PW / 2, YB - 2));
+                    var dpi = Native.MonitorScale(s.Bounds);
+                    var (vx, vy) = TossPhysics.ReleaseVelocity(trail, Toss.Now, TossPhysics.MaxSpeed * dpi);
+                    if (YB >= FloorY(s) - 1 && Math.Abs(vx) < 150 * dpi && Math.Abs(vy) < 150 * dpi) Gears.Save(this);   // 放在地上、沒丟：就放這裡
+                    else Launch(vx, vy);
+                }
                 if (e.Button == Forms.MouseButtons.Right) Gears.ShowMenu(this);
             };
         }
@@ -179,10 +236,116 @@ namespace CrossPet
         /// <summary>腳踩的點換成螢幕上的實體像素（squash：彈跳床壓下去時床面跟著低一點）</summary>
         public (double x, double y) At(double[] p) => (XL + p[0] * PW, YT + p[1] * PH + (Spec.Id == "trampoline" ? squash * PH * 0.12 : 0));
 
+        /// <summary>水平翻轉（右鍵）：圖鏡像、座標換成鏡像的那一份</summary>
+        public void SetFlip(bool on)
+        {
+            if (on == Flipped) return;
+            Flipped = on;
+            source = on ? FlipX(sourceBase) : sourceBase;
+            partSrc = on ? partBase.ToDictionary(kv => kv.Key, kv => FlipX(kv.Value)) : partBase;
+            scaled?.Dispose(); scaled = null; scaledW = scaledH = 0;   // 重新縮
+            if (PW > 0) Render(XL, YT, PW, PH);
+        }
+        static Image FlipX(Image img) { var c = (Image)img.Clone(); c.RotateFlip(RotateFlipType.RotateNoneFlipX); return c; }
+
+        // ---------------- 丟出去：空中翻滾，落地不倒翁 ----------------
+        void Launch(double vx, double vy)
+        {
+            var dpi = Native.MonitorScale(Forms.Screen.FromPoint(new Point(XL + PW / 2, YB)).Bounds);
+            fx = XL + PW / 2.0; fy = YB; fvx = vx; fvy = vy; fAngle = 0;
+            fSpin = Math.Max(-720, Math.Min(720, vx / dpi * 0.35));   // 橫著丟得越快轉得越快（度／秒）
+            if (Math.Abs(fSpin) < 60 && Math.Abs(vy) > 400 * dpi) fSpin = 120 * (vx >= 0 ? 1 : -1);   // 直直往上丟也轉一點
+            flyPhase = 1; flyLast = Toss.Now;
+            if (flyTimer == null) { flyTimer = new Forms.Timer { Interval = 15 }; flyTimer.Tick += (_, __) => FlyTick(); }
+            flyTimer.Start();
+        }
+
+        void StopFlying()
+        {
+            if (flyPhase == 0) return;
+            flyTimer?.Stop();
+            flyPhase = 0;
+            Render((int)Math.Round(fx - PW / 2.0), (int)Math.Round(fy - PH), PW, PH);
+        }
+
+        void FlyTick()
+        {
+            var now = Toss.Now;
+            var dt = Math.Min(0.05, now - flyLast); flyLast = now;
+            var s = Forms.Screen.FromPoint(new Point((int)fx, (int)Math.Min(fy, Forms.Screen.FromPoint(new Point((int)fx, 0)).Bounds.Bottom - 1)));
+            var dpi = Native.MonitorScale(s.Bounds);
+            var work = s.WorkingArea;
+            var floor = FloorY(s);
+            if (flyPhase == 1)
+            {
+                fvy += TossPhysics.Gravity * dpi * dt;
+                fx += fvx * dt; fy += fvy * dt;
+                fAngle += fSpin * dt;
+                var half = PW / 2.0;
+                if (fx - half < work.Left) { fx = work.Left + half; fvx = Math.Abs(fvx) * 0.5; fSpin = -fSpin * 0.6; }
+                if (fx + half > work.Right) { fx = work.Right - half; fvx = -Math.Abs(fvx) * 0.5; fSpin = -fSpin * 0.6; }
+                if (fy >= floor)
+                {
+                    // 落地：角度換成 -180～180；不倒翁——先轉回到 ±35 度以內，再越晃越小
+                    fy = floor;
+                    var a = ((fAngle % 360) + 540) % 360 - 180;
+                    wobbleFrom = a;
+                    wobbleAmp = Math.Max(-35, Math.Min(35, a == 0 ? 20 * Math.Sign(fSpin) : a));
+                    if (Math.Abs(wobbleAmp) < 12) wobbleAmp = 12 * (wobbleAmp >= 0 ? 1 : -1);
+                    wobbleStart = now; flyPhase = 2;
+                }
+                RenderRotated(fx, fy - PH / 2.0, PW / 2.0, PH / 2.0, fAngle);   // 空中：繞中心轉
+                return;
+            }
+            // 落地在晃：0.22 秒內從落地的角度轉回 wobbleAmp，之後衰減擺動
+            var t = now - wobbleStart;
+            const double Right = 0.22, Period = 0.55, Decay = 0.45, Total = 2.2;
+            double ang;
+            if (t < Right) ang = wobbleFrom + (wobbleAmp - wobbleFrom) * (1 - Math.Pow(1 - t / Right, 2));
+            else ang = wobbleAmp * Math.Exp(-(t - Right) / Decay) * Math.Cos(2 * Math.PI * (t - Right) / Period);
+            if (t > Total || (t > Right + Period && Math.Abs(ang) < 0.3))
+            {
+                flyTimer.Stop(); flyPhase = 0;
+                Render((int)Math.Round(Math.Max(work.Left, Math.Min(work.Right - PW, fx - PW / 2.0))), floor - PH, PW, PH);
+                Gears.Save(this);
+                Gears.Restack();
+                return;
+            }
+            RenderRotated(fx, fy, PW / 2.0, PH, ang);   // 地上：繞底邊中點晃
+        }
+
+        /// <summary>轉著畫：器材上的 (px, py)（未轉時離左上角多遠）釘在螢幕的 (sx, sy)，繞它轉 deg 度</summary>
+        void RenderRotated(double sx, double sy, double px, double py, double deg)
+        {
+            var w = PW; var h = PH;
+            XL = (int)Math.Round(sx - px); YT = (int)Math.Round(sy - py);   // 未轉時的框（別的地方看位置用）
+            Compose(w, h);
+            var r = Math.Sqrt(Math.Max(px * px, (w - px) * (w - px)) + Math.Max(py * py, (h - py) * (h - py)));
+            var d = (int)Math.Ceiling(r * 2) + 4;
+            if (rotated == null || rotatedD != d) { rotated?.Dispose(); rotated = new Bitmap(d, d, PixelFormat.Format32bppPArgb); rotatedD = d; }
+            using (var g = Graphics.FromImage(rotated))
+            {
+                g.Clear(Color.Transparent);
+                g.InterpolationMode = InterpolationMode.Bilinear;
+                g.TranslateTransform(d / 2f, d / 2f);
+                g.RotateTransform((float)deg);
+                g.DrawImageUnscaled(scaled, (int)Math.Round(-px), (int)Math.Round(-py));
+            }
+            Layered.Update(this, rotated, (int)Math.Round(sx - d / 2.0), (int)Math.Round(sy - d / 2.0));
+        }
+
         void Render(int x, int y, int w, int h)
         {
             if (w <= 0 || h <= 0) return;
-            XL = x; YT = y; PW = w; PH = h;
+            XL = x; YT = y;
+            Compose(w, h);
+            Layered.Update(this, scaled, x, y);
+        }
+
+        /// <summary>把底圖和零件畫進 scaled（w×h）</summary>
+        void Compose(int w, int h)
+        {
+            PW = w; PH = h;
             if (scaled == null || scaledW != w || scaledH != h)
             {
                 // 大小變了：底圖和零件先縮好存著（動的時候每一格只貼現成的圖，不重新縮）
@@ -221,7 +384,6 @@ namespace CrossPet
                     g.Restore(st);
                 }
             }
-            Layered.Update(this, scaled, x, y);
         }
 
         static Bitmap Scale(Image img, int w, int h)
@@ -374,7 +536,7 @@ namespace CrossPet
 
         public static void Save(GearWindow g)
         {
-            Saved()[g.Spec.Id] = new Dictionary<string, object> { ["x"] = g.XL, ["b"] = g.YB };
+            Saved()[g.Spec.Id] = new Dictionary<string, object> { ["x"] = g.XL, ["b"] = g.YB, ["flip"] = g.Flipped };
             Store.SaveSettings();
         }
 
@@ -411,9 +573,10 @@ namespace CrossPet
                 var d = kv.Value as Dictionary<string, object>;
                 int x = d != null && d.TryGetValue("x", out var xv) ? Convert.ToInt32(xv) : 0;
                 int b = d != null && d.TryGetValue("b", out var bv) ? Convert.ToInt32(bv) : 0;
+                g.SetFlip(d != null && d.TryGetValue("flip", out var fv) && fv is bool fb && fb);
                 var s = Forms.Screen.AllScreens.FirstOrDefault(sc => sc.Bounds.Contains(x + 10, b - 2)) ?? Forms.Screen.FromHandle(pet.Handle);
                 if (!g.Visible) { g.Show(); }
-                if (!(Play.IsBusy(g))) g.PlaceAt(x, s);
+                if (!Play.IsBusy(g) && !g.Flying) g.PlaceAt(x, s);
                 if (spec.BallImage != null) Balls.Show(g);
             }
             Balls.ShowLoose();
@@ -444,6 +607,9 @@ namespace CrossPet
             one.Click += (_, __) => Remove(g.Spec.Id);
             var all = new Forms.ToolStripMenuItem("全部收起");
             all.Click += (_, __) => RemoveAll();
+            var flip = new Forms.ToolStripMenuItem("水平翻轉") { Checked = g.Flipped };
+            flip.Click += (_, __) => { Play.CancelOn(g); g.SetFlip(!g.Flipped); Save(g); if (g.Spec.BallImage != null) Balls.Show(g); };
+            menu.Items.Add(flip); menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add(one); menu.Items.Add(all);
             MenuStyle.Apply(menu, UiTheme.For(MainCharacter));
             Lang.Apply(menu.Items);

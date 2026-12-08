@@ -128,8 +128,8 @@ namespace CrossPet
         public static double GoalLow = -0.25, GoalHigh = 0.95; // 球門：瞄的高度（器材高度的比例，負的 = 比器材還高）
         public static (double x, double y) HoopTarget(double rimX, double rimY, double rimHalf, double u) =>
             (rimX + (u * 2 - 1) * rimHalf * HoopSpread, rimY - 2);
-        public static (double x, double y) GoalTarget(double mouthX, double gearW, double top, double gearH, double floor, double r, double u) =>
-            (mouthX + 0.25 * gearW, Math.Min(floor - r, top + gearH * (GoalLow + u * (GoalHigh - GoalLow))));
+        public static (double x, double y) GoalTarget(double mouthX, double gearW, double top, double gearH, double floor, double r, double u, int mirror = 1) =>
+            (mouthX + mirror * 0.25 * gearW, Math.Min(floor - r, top + gearH * (GoalLow + u * (GoalHigh - GoalLow))));
         /// <summary>飛多久：投籃慢一點（拋高），射門快一點</summary>
         public static double HoopFlight(double dx, double k) => 0.6 + Math.Abs(dx) / (900 * k);
         public static double GoalT0 = 0.18, GoalTk = 2200;
