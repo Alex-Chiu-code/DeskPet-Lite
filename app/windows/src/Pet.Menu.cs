@@ -69,9 +69,9 @@ namespace CrossPet
             var feedWho = who;
             var feed = new Forms.ToolStripMenuItem($"餵她吃點心（{Economy.Fmt(Economy.FeedCost)} Token）");
             foreach (var k in Foods.Menu) { var fid = k.Id; var fi = Item(k.Name, () => Foods.Give(feedWho, fid)); fi.Image = Foods.Icon(fid); feed.DropDownItems.Add(fi); }
-            // 彩蛋：以前只在主桌寵身上演。大家平級後要重新設計（要先和使用者討論，彩蛋規則不自己改），先灰掉
-            var eggItem = Item("召喚彩蛋", () => { });
-            eggItem.Enabled = false; eggItem.ToolTipText = "大家平級後彩蛋要重新安排，之後再開";
+            // 彩蛋（Pet.Egg.cs）：主角隨機挑，大家先冒煙藏起來，演完再回來。正在演、賽跑中時灰掉
+            var eggItem = Item("召喚彩蛋", () => StartEgg("menu"));
+            if (EggRunning || RaceTrack.Running || RaceTrack.Gathering) eggItem.Enabled = false;
             if (who != null) menu.Items.Add(Group("互動",
                 Item("摸摸頭", () => hers("handleClick('pat')")),
                 Item("戳一下", () => hers("handleClick('poke')")),
@@ -96,14 +96,14 @@ namespace CrossPet
                 {
                     var cid = id;
                     var near = who?.Hwnd ?? IntPtr.Zero;
-                    var item = Item(name, () => CallCompanion(cid, near));
+                    var item = Item(name, () => { EggUserLineup(); CallCompanion(cid, near); });
                     if (standing.Contains(id)) { item.Checked = true; item.Enabled = false; }
                     call.DropDownItems.Add(item);
                 }
             }
-            var gatherAll = Item("集合！", GatherCompanions);
+            var gatherAll = Item("集合！", () => { EggUserLineup(); GatherCompanions(); });
             if (others.Count > RecommendedCompanions) gatherAll.ToolTipText = $"會叫出 {others.Count} 隻，超過建議的 {RecommendedCompanions} 隻（打遊戲時較吃資源）";
-            menu.Items.Add(Group("夥伴", call, gatherAll, pageGathering ? Item("解散", DismissCompanions) : null));
+            menu.Items.Add(Group("夥伴", call, gatherAll, pageGathering ? Item("解散", () => { EggUserLineup(); DismissCompanions(); }) : null));
             // 玩：要有一隻來玩（who）。擺出器材（擺著的打勾，再點一下收起）、丟一顆球下來（在場時多一個「收起球」）只在活潑模式；陪讀兩種模式都有
             if (who != null)
             {
@@ -176,7 +176,7 @@ namespace CrossPet
                 menu.Items.Add(switchTo);
             }
             // 讓她先回去（同伴才有，放最上層好找）：交給主桌寵頁面判（她這個客戶端開始新的一輪活之前不再出現），頁面再發 companionLeave 讓她走
-            if (who != null) menu.Items.Add(Item("讓她先回去", () => Js($"sendHome({Q(who.Id)})")));
+            if (who != null) menu.Items.Add(Item("讓她先回去", () => { EggUserLineup(); Js($"sendHome({Q(who.Id)})"); }));
             Sep();
 
             menu.Items.Add(Group("模式",

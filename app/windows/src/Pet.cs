@@ -228,6 +228,7 @@ namespace CrossPet
                         if (m.TryGetValue("aiWorking", out var aw) && aw is bool awb) { Wallet.SetWorking(this, m.TryGetValue("char", out var ac) ? ac as string : null, awb); return; }   // 演 AI 工作：Token 兩倍
    // 活潑模式走動（Wander.cs）
                         HandleCompanionMessage(m);   // 多桌寵：companions / companionLeave / companionCall / eggAllowed / friendship
+                        if (m.TryGetValue("eggWanted", out var ew) && ew is string eggWhy) { StartEgg(eggWhy); return; }   // 每分鐘的隨機彩蛋（Pet.Egg.cs）
                         // 「新功能」卡片點了「去看看」：打開設置停在「新功能」頁
                         if (m.TryGetValue("openSettings", out var tab) && tab is string t) { if (t == "character") OpenCharacterWindow(); else OpenSettings(t); return; }
                         // 按時段換衣服（網頁層判斷好了時段）：只換這個角色已有的衣服，不切換當前角色（和 macOS 的 handlePet 一致）

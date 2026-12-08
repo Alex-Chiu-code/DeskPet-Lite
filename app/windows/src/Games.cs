@@ -25,7 +25,7 @@ namespace CrossPet
         /// <summary>右鍵「玩 ▸ 小遊戲」</summary>
         public static void Start(ITossBody b, string kind)
         {
-            if (Wallet.S == null || !b.TossReady || RaceTrack.Running || RaceTrack.Gathering) return;
+            if (Wallet.S == null || !b.TossReady || RaceTrack.Running || RaceTrack.Gathering || Pet.Main?.EggRunning == true) return;   // 彩蛋演著（Pet.Egg.cs）
             if (kind == "race")
             {
                 // 選手到齊（臨時請來的也站好了）才開始下注

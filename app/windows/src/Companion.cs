@@ -256,6 +256,9 @@ namespace CrossPet
                 else if (pointer == "menu") ui.BeginInvoke(new Action(ShowMenu));
                 return;
             }
+            // 彩蛋（Pet.Egg.cs）：摸頭時抽中了 / 她演完了
+            if (m.TryGetValue("eggWanted", out var ew) && ew is string eggWhy) { pet.StartEgg(eggWhy); return; }
+            if (m.ContainsKey("eggDone")) { pet.EggDone(this); return; }
             // 「新功能」卡片點了「去看看」（卡片在說話的那隻身上）：打開設置，書跟著她
             if (m.TryGetValue("openSettings", out var st) && st is string tab) { pet.OpenSettingsFor(this, tab); return; }
             if (m.TryGetValue("patted", out var p) && p is bool pb && pb) pet.Js($"notePat({Pet.Q(Character)})");
@@ -414,7 +417,7 @@ namespace CrossPet
             if (dock != null) ApplyDock(); else SaveOrigin();
         }
 
-        public void UpdatePageHidden() => Js($"setPageHidden({(pet.Concealed || pet.SessionLocked ? "true" : "false")})");
+        public void UpdatePageHidden() => Js($"setPageHidden({(pet.Concealed || pet.SessionLocked || pet.EggHides(this) ? "true" : "false")})");
 
         /// <summary>跑到螢幕外的拉回來（雙擊托盤）；貼著邊的不動</summary>
         public void Rescue() { if (IsOpen && body.Dock == null && !body.Dragging && !Toss.IsMoving(this)) body.SnapIntoScreen(); }
@@ -443,7 +446,7 @@ namespace CrossPet
         public void SyncWithMain()
         {
             if (closed || hwnd == IntPtr.Zero) return;
-            var hidden = pet.Concealed;
+            var hidden = pet.Concealed || pet.EggHides(this);   // 彩蛋時別隻在演：暫時藏著（Pet.Egg.cs）
             if (hidden != concealedShown)
             {
                 concealedShown = hidden;

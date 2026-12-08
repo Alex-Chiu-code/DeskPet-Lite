@@ -2780,7 +2780,10 @@ function handleClick(kind, x, y) {
   if (kind === 'pat' && lively) toShell({ beingPet: true })   // 心情：別隻可能吃醋（外殼 Mood.cs 判，只有表情；不碰小本子）
   // 戳一下記進小本子：同摸頭，額外那隻交給外殼轉給主桌寵（notePoke）
   if (kind === 'poke') { if (role === 'main') notePoke(mainCharacter()); else toShell({ poked: true }) }
-  if (kind === 'pat' && Math.random() < EGG_CLICK_CHANCE && playEgg(true)) return
+  if (kind === 'pat' && Math.random() < EGG_CLICK_CHANCE) {
+    if (role === 'companion') { toShell({ eggWanted: 'pat' }); return }   // 大家平級：交給外殼（主角隨機挑，見 Pet.Egg.cs）
+    if (playEgg(true)) return
+  }
   if (pose === 'sleeping') { show('yawn', true); say('唔…你回來啦'); return }
   if (kind === 'pat' && (sulking || angerNow() >= 20)) { coaxHer(); return }   // 生著氣的時候摸她 = 哄她
   const pokePose = char()?.pokePose && hasPose(char().pokePose) ? char().pokePose : 'surprised'
@@ -3396,10 +3399,26 @@ function eggStep(step) {
   setPose(step)
   document.documentElement.style.setProperty('--aura', char().aura || '#bcd4ff')
 }
+// 大家平級（Pet.Egg.cs）：總管挑主角（有彩蛋的角色裡隨機，按她現在穿的衣服挑），外殼請她來、別隻先藏起來，再調她的 eggShow()
+let eggInvited = false
+function eggPick() {
+  if (!director) return null
+  const ids = Object.keys(manifest.characters || {}).filter(id => !manifest.characters[id].egg && eggFor(id))
+  return ids.length ? pick(ids) : null
+}
+function eggShow() { eggInvited = true; const ok = playEgg(true); if (!ok) eggInvited = false; return ok }
+// 彩蛋時別隻在演：冒一團煙消失（外殼接著藏視窗）／回來時再冒一團
+function eggAway(on) {
+  const p = $('poof'); p.classList.remove('go'); void p.offsetWidth; p.classList.add('go')
+  $('stage').classList.toggle('swap', !!on)
+  if (on) say('')
+}
+// 演完了（收場 / 立刻收場都算）：告訴外殼，大家回來
+function eggFinished() { if (eggInvited) { eggInvited = false; toShell({ eggDone: true }) } }
 function playEgg(force) {
-  if (role !== 'main') return false
+  if (director || (role !== 'main' && !eggInvited)) return false   // 總管看不見；夥伴只在外殼請她演時演
   if (egg || tucked || !charId || char()?.egg || $('stage').classList.contains('swap')) return false   // 縮在邊上、正在換角色時不演：彩蛋角色沒有貼邊立繪
-  if (companionsAround()) return false   // 有別的桌寵在場時不演（幾隻同框時彩蛋出戏）
+  if (role === 'main' && companionsAround()) return false   // 有別的桌寵在場時不演（幾隻同框時彩蛋出戏；大家平級後由外殼先把別隻藏起來）
   const eggId = eggFor(charId)
   if (!eggId) return false
   if (!force && pose !== 'idle') return false
@@ -3453,6 +3472,7 @@ function quitEggNow() {
   $('caption').textContent = c.name
   say('')
   renderQuota()
+  eggFinished()
 }
 function endEgg() {
   if (!egg) return
@@ -3467,12 +3487,19 @@ function endEgg() {
     $('caption').textContent = c.name
     setPose(restPose(), true); say('')
     renderQuota()
+    eggFinished()
   })
 }
 // 設置裡可以關掉隨機彩蛋；右鍵「召喚彩蛋」不受影響
 let eggsEnabled = true
 function setEggsEnabled(on) { eggsEnabled = !!on }
-setInterval(() => { if (eggsEnabled && !devHeld() && !devActive && !egg && Math.random() < EGG_CHANCE_PER_MIN) playEgg(false) }, 60000)
+// 總管（大家平級）：抽中了交給外殼（Pet.Egg.cs）；有 AI 在幹活時不觸發（使用者 2026-12-08：避開忙碌的時候）
+const anyAiWorking = () => Object.keys(charState).some(stateBusy)
+setInterval(() => {
+  if (!eggsEnabled || devHeld() || devActive || egg || Math.random() >= EGG_CHANCE_PER_MIN) return
+  if (director) { if (!anyAiWorking()) toShell({ eggWanted: 'random' }) }
+  else playEgg(false)
+}, 60000)
 
 // ---- 生動一點：同一狀態有多張圖時停留久了換一張；有眨眼幀就偶爾眨眼 ----
 setInterval(() => {
