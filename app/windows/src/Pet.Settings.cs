@@ -173,6 +173,9 @@ namespace CrossPet
         }
 
         /// <summary>tab：停在哪個標籤頁（null = 上次看的那頁）；窗口已經開著就切過去</summary>
+        /// <summary>設置、Token 視窗用誰的書（UI 改版 4）：從誰的右鍵選單開的就是誰；她不在畫面上了就跟主桌寵</summary>
+        string uiFor;
+        internal string UiCharacter => uiFor != null && (uiFor == current || companions.Values.Any(c => c.IsOpen && c.Character == uiFor)) ? uiFor : current;
         void OpenSettings(string tab = null)
         {
             if (settings == null) { settings = new SettingsWindow(this, env); settings.Closed += () => settings = null; }

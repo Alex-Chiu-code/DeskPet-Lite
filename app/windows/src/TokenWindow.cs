@@ -30,7 +30,8 @@ namespace CrossPet
         {
             this.character = character;
             web = new WebView2();
-            window = new Window { Title = Lang.T("DeskPet-Lite Token"), Width = 620, Height = WindowSize.FitHeight(720), MinWidth = 460, Content = web, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            web.ZoomFactor = WindowSize.UiZoom;   // 整頁放大（字、卡片一起），窗口跟著放大
+            window = new Window { Title = Lang.T("DeskPet-Lite Token"), Width = 620 * WindowSize.UiZoom, Height = WindowSize.FitHeight(720 * 1.08), MinWidth = 460 * WindowSize.UiZoom, Content = web, WindowStartupLocation = WindowStartupLocation.CenterScreen };
             tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             tick.Tick += (_, __) => Push(false);
             window.Closed += (_, __) => { tick.Stop(); Closed?.Invoke(); };

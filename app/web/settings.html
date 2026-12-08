@@ -362,10 +362,10 @@ function renderLinks() {
 function setState(s) {
   state = s
   queueMicrotask(foldTips)   // 有些說明是畫出來的（接入 AI、連線）：畫完再收一次
-  { const me = s.characters?.find(c => c.id === s.character), src = me?.images?.avatar || me?.images?.idle || ''
+  { const me = s.characters?.find(c => c.id === (s.uiCharacter || s.character)), src = me?.images?.avatar || me?.images?.idle || ''
     if ($('headAvatar').getAttribute('src') !== src) $('headAvatar').src = src }
-  { const me = s.characters?.find(c => c.id === s.character), sk = me?.skin ? me.skins?.find(k => k.id === me.skin) : null   // 視窗配色、紋理、立繪跟著角色（穿著的衣服；theme.js）
-    applyTheme(s.uiTheme === 'classic' ? null : me?.accent, { id: sk?.id || s.character, figure: (sk?.images || me?.images)?.idle }) }
+  { const me = s.characters?.find(c => c.id === (s.uiCharacter || s.character)), sk = me?.skin ? me.skins?.find(k => k.id === me.skin) : null   // 視窗配色、紋理、立繪跟著角色（穿著的衣服；theme.js）
+    applyTheme(s.uiTheme === 'classic' ? null : me?.accent, { id: sk?.id || me?.id || s.character, figure: (sk?.images || me?.images)?.idle }) }
   renderLinks()
   if (s.appVersion) { renderNews(); if (document.querySelector('#tabs [data-tab="news"]').classList.contains('on')) markNewsSeen(); renderNewsDot() }
   $('version').textContent = `版本 ${s.version}`

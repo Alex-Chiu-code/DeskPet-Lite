@@ -13,6 +13,8 @@ namespace CrossPet
     static class WindowSize
     {
         public static double FitHeight(double h) => Math.Min(h, SystemParameters.WorkArea.Height - 40);
+        /// <summary>設置、Token 視窗整頁放大多少</summary>
+        public const double UiZoom = 1.15;
     }
 
     /// <summary>
@@ -99,7 +101,10 @@ namespace CrossPet
         {
             this.pet = pet;
             web = new WebView2();
-            window = new Window { Title = Lang.T(title), Width = width, Height = WindowSize.FitHeight(height), MinWidth = 420, Content = web, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+            // 設置頁整頁放大 1.15 倍（字、版面、圖一起；使用者 2026-12-08 嫌字小），窗口跟著放大
+            var zoom = page == "settings.html" ? WindowSize.UiZoom : 1.0;
+            if (zoom != 1.0) web.ZoomFactor = zoom;
+            window = new Window { Title = Lang.T(title), Width = width * zoom, Height = WindowSize.FitHeight(height * Math.Min(zoom, 1.08)), MinWidth = 420 * zoom, Content = web, WindowStartupLocation = WindowStartupLocation.CenterScreen };
             window.Closed += (_, __) => Closed?.Invoke();
             window.Loaded += async (_, __) =>
             {
