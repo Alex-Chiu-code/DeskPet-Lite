@@ -123,11 +123,9 @@ namespace CrossPet
         {
             try
             {
-                var tw = Hitch.Now;
                 Hitch.Mark("夥伴：開瀏覽器元件 " + Character);
                 await web.EnsureCoreWebView2Async(env);
                 Hitch.Mark("夥伴：瀏覽器元件好了 " + Character);
-                Store.Log($"  步驟：夥伴瀏覽器元件 {Character} 等了 {Hitch.Now - tw} 毫秒（非同步，不一定卡）");
                 if (closed) return;
                 var core = web.CoreWebView2;
                 Pet.Map(core);
