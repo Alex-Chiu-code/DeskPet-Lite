@@ -152,10 +152,21 @@ namespace CrossPet
             return (poses, blink, blinkBase);
         }
 
+        static double OrderOf(string dir)
+        {
+            var info = ReadJson(Path.Combine(dir, "character.json"));
+            if (info != null && info.TryGetValue("order", out var o) && o != null)
+                try { return Convert.ToDouble(o, System.Globalization.CultureInfo.InvariantCulture); } catch { }
+            return double.MaxValue;
+        }
+
         public static Dictionary<string, object> Manifest()
         {
             var chars = new Dictionary<string, object>();
-            var dirs = Directory.GetDirectories(Characters).OrderBy(d => d, StringComparer.Ordinal).ToList();
+            // 排序（使用者 2026-12-09：常用的在前）：character.json 的 "order" 小的在前，沒寫的排在後面、照資料夾名。
+            // 叫她出來、換角色、設定的角色頁、集合都照這個順序
+            var dirs = Directory.GetDirectories(Characters).Select(d => (d, o: OrderOf(d)))
+                                .OrderBy(x => x.o).ThenBy(x => x.d, StringComparer.Ordinal).Select(x => x.d).ToList();
             SkinChoices = new Dictionary<string, List<(string, string)>>();
             var skinSprites = new Dictionary<string, (Dictionary<string, List<string>>, string, string)>();
             var skinInfo = new Dictionary<string, Dictionary<string, object>>();

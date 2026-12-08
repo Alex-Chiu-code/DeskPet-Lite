@@ -66,6 +66,7 @@ namespace CrossPet
         public void Drag()
         {
             if (o.Gone) return;
+            var caught = Toss.Airborne(o);   // 還在半空中就被你抓住 = 接住
             Toss.Stop(o);   // 還在滑的時候又被抓起來
             o.TossMeasure();   // 放手時可能丟出去：先量看得見的範圍（拖的時候就量好了）
             Undock();
@@ -74,11 +75,15 @@ namespace CrossPet
             bool shook = false; double swingX = Host.Left, swingDir = 0; var swings = new List<DateTime>(); var lastShake = DateTime.MinValue;
             var trail = new List<(double t, double x, double y)>();   // 丟出去：記最近的移動，放手時算速度
             var grab = Pet.GrabOffset(hwnd);   // 位置按滑鼠算（系統放手時會推窗口，見 GrabOffset）
+            // 被拎著的反應（網頁 grabbed / dragAt / dropped，使用者 2026-12-09 照 AIC）：網頁照窗口的移動算鐘擺。位置換成 DIP，最多約 80 次/秒
+            var dpi = Host.DpiScale; double sentAt = -1;
+            o.Js($"grabbed({(caught ? "true" : "false")})");
             EventHandler onMove = (_, __) =>
             {
                 double x = Host.Left;
                 var now = Toss.Now;
                 var at = Pet.DraggedTo(grab);
+                if (now - sentAt >= 0.012) { sentAt = now; o.Js($"dragAt({Pet.Num(Math.Round(at.x / dpi, 1))}, {Pet.Num(Math.Round(at.y / dpi, 1))})"); }
                 trail.Add((now, at.x, at.y));
                 if (trail.Count > 64) trail.RemoveAll(p => now - p.t > TossPhysics.SampleWindow * 2);
                 if (swingDir == 0) { if (Math.Abs(x - swingX) > turn) { swingDir = x > swingX ? 1 : -1; swingX = x; } }
@@ -97,6 +102,7 @@ namespace CrossPet
             Dragging = false;
             Host.LocationChanged -= onMove;
             if (o.Gone) return;
+            o.Js("dropped()");   // 先停鐘擺，丟出去的翻滾接著演
             // 放手時夠快：丟出去（滑到停才存位置；丟出去不走「拖到邊貼邊」，撞到左右邊照「丟出去」的設定）
             Pet.UndoSystemNudge(hwnd, grab);
             var end = Pet.DraggedTo(grab);

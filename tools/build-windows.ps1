@@ -48,13 +48,21 @@ Copy-Item -Path (Join-Path $bin 'Microsoft.Web.WebView2.*.dll') -Destination $ou
 Copy-Item -LiteralPath (Join-Path $bin 'runtimes') -Destination $out -Recurse
 Copy-Item -LiteralPath 'app\web' -Destination (Join-Path $out 'web') -Recurse
 
-function Copy-Tree([string]$src, [string]$dst) {
-    # robocopy：排除 raw、__pycache__、.DS_Store；回傳碼 0–7 都算成功
-    & robocopy $src $dst /E /XD raw __pycache__ /XF .DS_Store /NFL /NDL /NJH /NJS /NP | Out-Null
+function Copy-Tree([string]$src, [string]$dst, [string[]]$skip = @()) {
+    # robocopy：排除 raw、__pycache__、.DS_Store（和 $skip 裡的資料夾）；回傳碼 0–7 都算成功
+    & robocopy $src $dst /E /XD raw __pycache__ @skip /XF .DS_Store /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "複製 $src 失敗（robocopy $LASTEXITCODE）" }
     $global:LASTEXITCODE = 0
 }
-Copy-Tree (Join-Path $root 'characters') (Join-Path $out 'characters')
+# 私人角色不打包：git 忽略的角色資料夾（寫在 .git/info/exclude 或 .gitignore）只留在本機，不進安裝包
+$private = @()
+if (Get-Command git -ErrorAction SilentlyContinue) {
+    $dirs = Get-ChildItem -LiteralPath (Join-Path $root 'characters') -Directory | ForEach-Object { "characters/$($_.Name)/" }
+    $private = @(& git -C $root check-ignore $dirs 2>$null | ForEach-Object { ($_.Trim() -replace '^characters/', '').TrimEnd('/') })
+    $global:LASTEXITCODE = 0
+}
+if ($private.Count) { Write-Host "不打包的私人角色：$($private -join '、')" }
+Copy-Tree (Join-Path $root 'characters') (Join-Path $out 'characters') $private
 Copy-Tree (Join-Path $root 'integrations') (Join-Path $out 'integrations')
 Copy-Item -LiteralPath 'tools\integrate.py' -Destination (Join-Path $out 'tools')
 foreach ($f in 'VERSION', 'LICENSE', 'app\windows\apps.json', 'app\windows\install.cmd', 'app\windows\install.ps1',

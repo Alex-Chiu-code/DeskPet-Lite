@@ -22,8 +22,10 @@ namespace CrossPet
         const double FleeFar = 420;                       // 離鬼這麼遠就照原方向跑，不必一直轉頭
         const double Margin = 70;                         // 離螢幕邊多近就折回來（DIP）
         const double StartPause = 1.5, CaughtPause = 1.2;
+        // 被逼到螢幕邊（使用者 2026-12-09：以前在邊上左右來回抽搐）：愣住喊一聲「糟了、沒路了」，再從鬼旁邊衝過去
+        const double CornerPause = 0.7, DashTime = 1.1, DashSpeed = 270;
 
-        sealed class P { public double X, Y, Floor, Pause; public int Dir; }
+        sealed class P { public double X, Y, Floor, Pause, Dash; public int Dir; public bool Cornered; }
         static readonly Dictionary<ITossBody, P> players = new Dictionary<ITossBody, P>();
         static ITossBody it;
         static TossPhysics.Rect field;
@@ -114,22 +116,35 @@ namespace CrossPet
                         it.TossJs("tagCaught()");
                         it = target.Key;
                         target.Value.Pause = CaughtPause;
+                        target.Value.Cornered = false; target.Value.Dash = 0;
                         it.TossJs("tagGot()");
                         p.Pause = 0.4;
                         Move(b, p);
                         return;
                     }
                 }
+                else if (p.Dash > 0) { p.Dash -= dt; want = p.Dir; }   // 正在從鬼旁邊衝過去：不回頭
                 else
                 {
                     want = itC > cx ? -1 : 1;
-                    if (Math.Abs(itC - cx) > FleeFar * dpi) want = p.Dir;
+                    var near = Math.Abs(itC - cx) <= FleeFar * dpi;
+                    if (!near) want = p.Dir;
+                    var edge = Margin * dpi * 0.3;
+                    var blocked = (want < 0 && cx - halfW < field.L + edge) || (want > 0 && cx + halfW > field.R - edge);
+                    if (blocked && near)
+                    {
+                        if (!p.Cornered) { p.Cornered = true; p.Pause = CornerPause; b.TossJs($"tagCornered({-want})"); Move(b, p); continue; }   // 先愣一下（面向鬼）
+                        p.Cornered = false; p.Dash = DashTime; p.Dir = -want;
+                        b.TossJs($"tagDash({p.Dir})");
+                        want = p.Dir;
+                    }
+                    else if (!blocked) p.Cornered = false;
                 }
                 // 碰到螢幕邊就折回來
                 if (cx - halfW < field.L + Margin * dpi * 0.3 && want < 0) want = 1;
                 if (cx + halfW > field.R - Margin * dpi * 0.3 && want > 0) want = -1;
                 if (want != p.Dir) { p.Dir = want; b.TossJs($"wanderDir({want})"); }
-                p.X += p.Dir * (b == it ? ItSpeed : RunSpeed) * dpi * dt;
+                p.X += p.Dir * (b == it ? ItSpeed : p.Dash > 0 ? DashSpeed : RunSpeed) * dpi * dt;
                 // 夾在螢幕裡
                 if (cx - halfW < field.L) p.X += field.L - (cx - halfW);
                 if (cx + halfW > field.R) p.X -= (cx + halfW) - field.R;

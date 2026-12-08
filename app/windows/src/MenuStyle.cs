@@ -148,6 +148,7 @@ namespace CrossPet
             ["換角色"] = '',        // Contact
             ["換衣服"] = '\uE790',        // Color（調色盤）
             ["讓她先回去"] = '',    // Home
+            ["叫她出來"] = '',      // AddFriend
             ["模式"] = '',          // Brightness
             ["顯示"] = '',          // RedEye（看）
             ["設置…"] = '',         // Setting

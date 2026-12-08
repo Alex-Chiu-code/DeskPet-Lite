@@ -565,8 +565,15 @@ Object.assign(AURA, {
   fest_lantern: ['#ffcf8a', 0.55], fest_dragonboat: ['#a8e0b8', 0.5], fest_midautumn: ['#ffe7a3', 0.55], fest_national: ['#bfe0ff', 0.5],
 })
 
-// 每個姿態周圍的細節
-const surroundings = (p      )         => {
+// 工作道具（使用者 2026-12-09，照 AIC）：只有 AI 在工作時才擺。被摸、玩遊戲、集合、吃東西時開心 / 出錯不帶主控台、清單這些
+const WORK_PROPS = new Set(['listening', 'reading', 'writing', 'running', 'searching', 'delegating', 'drawing', 'oops'])
+
+// 每個姿態周圍的細節。work = false：這個姿態不是 AI 工作帶出來的，不擺工作道具（開心只留彩紙和星星）
+const surroundings = (p      , work = true)         => {
+  if (!work) {
+    if (p === 'happy') return confetti + star(500, 170, 1, '0.5s') + star(548, 392, 0.9, '0.3s')
+    if (WORK_PROPS.has(p)) return ''
+  }
   switch (p) {
     case 'idle': return star(80, 180, 0.6, '0s', '#ffc58a', '3s') + star(500, 260, 0.5, '1.5s', '#ffc58a', '3s')
     case 'listening': return chatCard

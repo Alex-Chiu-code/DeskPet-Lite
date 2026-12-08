@@ -51,7 +51,7 @@ namespace CrossPet
                 Sep();
             }
             // 右鍵選單分段（使用者 2026-12-09）：
-            //   工具（小本子、Token、工具 ▸、秘書模式）→ 跟她（互動 ▸、換衣服、換角色、讓她先回去）→ 設定（模式、顯示、設置、退出）。
+            //   工具（小本子、Token、工具 ▸、秘書模式）→ 跟她（互動 ▸、換衣服、叫她出來 ▸、換角色、讓她先回去）→ 設定（模式、顯示、設置、退出）。
             //   互動 ▸ 再折成「跟她 / 大家一起 / 玩」三個子選單。新功能掛進對應的那一段（下面的 MenuXxx），不要再加最上層的項目。
             //   「活潑模式才有」的項目只在活潑模式出現
             // 大家平級：who 是點的那隻（托盤是最近互動的那隻）。畫面上一隻都沒有時 who = null，跟「這一隻」有關的項目都不列
@@ -89,6 +89,8 @@ namespace CrossPet
                 foreach (var (sid, sname) in new[] { ("", baseOutfit) }.Concat(outfits)) { var k = sid; outfit.DropDownItems.Add(Item(sname, () => Wear(target, k), wornNow == k)); }
                 menu.Items.Add(outfit);
             }
+
+            AddIf(MenuCall(who, Item));
 
             // 換角色（使用者 2026-12-08：不分主次）：每一隻都一樣，換掉被點的那隻、原地換。
             // 畫面上已經有的角色（主桌寵、夥伴都算）灰掉。主桌寵在家時她的角色不算在畫面上。
@@ -180,30 +182,34 @@ namespace CrossPet
             // 「會重置嗎？」：Lite 關掉了查 Codex 重置的功能（index.html RESETS_URL），點了沒反應，不列
         }
 
-        /// <summary>互動 ▸ 大家一起 ▸：叫人、集合解散、彩蛋（之後的排排站、開派對、一起睡、鬼抓人也放這裡）</summary>
+        /// <summary>叫她出來 ▸：每個角色都能叫（大家平級）。已經站著的打勾、點不了（送走用她的「讓她先回去」）。
+        /// 放最上層、和「讓她先回去」同一段（使用者 2026-12-09：收在 互動 ▸ 大家一起 裡找不到）</summary>
+        Forms.ToolStripMenuItem MenuCall(Companion who, MenuItemMaker Item)
+        {
+            var all = Characters().ToList();
+            if (all.Count == 0) return null;
+            var standing = new HashSet<string>(companions.Values.Select(c => c.Character));
+            var call = new Forms.ToolStripMenuItem("叫她出來");
+            // 數量不設上限，只提示建議數量（打遊戲時較省資源；超過只提示、不擋）
+            var many = standing.Count >= RecommendedCompanions;
+            call.DropDownItems.Add(new Forms.ToolStripMenuItem(many ? $"⚠ 已經 {standing.Count} 隻了，建議 {RecommendedCompanions} 隻以內（打遊戲時較省資源）"
+                                                                  : $"現在 {standing.Count} 隻・建議 {RecommendedCompanions} 隻以內") { Enabled = false });
+            call.DropDownItems.Add(new Forms.ToolStripSeparator());
+            var near = who?.Hwnd ?? IntPtr.Zero;
+            foreach (var (id, name) in all)
+            {
+                var cid = id;
+                var item = Item(name, () => { EggUserLineup(); CallCompanion(cid, near); });
+                if (standing.Contains(id)) { item.Checked = true; item.Enabled = false; }
+                call.DropDownItems.Add(item);
+            }
+            return call;
+        }
+
+        /// <summary>互動 ▸ 大家一起 ▸：集合解散、彩蛋（叫她出來在最上層，見 MenuCall）（之後的排排站、開派對、一起睡、鬼抓人也放這裡）</summary>
         IEnumerable<Forms.ToolStripItem> MenuTogether(Companion who, MenuItemMaker Item)
         {
-            // 叫她出來：每個角色都能叫（大家平級）。已經站著的打勾、點不了（送走用她的「讓她先回去」）
             var all = Characters().ToList();
-            if (all.Count > 0)
-            {
-                var standing = new HashSet<string>(companions.Values.Select(c => c.Character));
-                var call = new Forms.ToolStripMenuItem("叫她出來");
-                // 數量不設上限，只提示建議數量（打遊戲時較省資源；超過只提示、不擋）
-                var many = standing.Count >= RecommendedCompanions;
-                call.DropDownItems.Add(new Forms.ToolStripMenuItem(many ? $"⚠ 已經 {standing.Count} 隻了，建議 {RecommendedCompanions} 隻以內（打遊戲時較省資源）"
-                                                                      : $"現在 {standing.Count} 隻・建議 {RecommendedCompanions} 隻以內") { Enabled = false });
-                call.DropDownItems.Add(new Forms.ToolStripSeparator());
-                var near = who?.Hwnd ?? IntPtr.Zero;
-                foreach (var (id, name) in all)
-                {
-                    var cid = id;
-                    var item = Item(name, () => { EggUserLineup(); CallCompanion(cid, near); });
-                    if (standing.Contains(id)) { item.Checked = true; item.Enabled = false; }
-                    call.DropDownItems.Add(item);
-                }
-                yield return call;
-            }
             // 集合不受限制，一直在；正集合著時多一項「解散」
             var gatherAll = Item("集合！", () => { EggUserLineup(); GatherCompanions(); });
             if (all.Count > RecommendedCompanions) gatherAll.ToolTipText = $"會叫出 {all.Count} 隻，超過建議的 {RecommendedCompanions} 隻（打遊戲時較吃資源）";
@@ -230,6 +236,16 @@ namespace CrossPet
                     tag.ShortcutKeyDisplayString = "活潑";
                     if (!Modes.IsLively || companions.Values.Count(c => c.IsReady) < 2 || EggRunning || RaceTrack.Running || RaceTrack.Gathering) tag.Enabled = false;
                     yield return tag;
+                }
+                // 鬥牛（Play.cs，使用者 2026-12-09：和鬼抓人放一起）：要擺籃框、兩隻站在籃框那塊地上；不能玩時點的那隻說為什麼。玩著時變成「結束鬥牛」
+                if (Play.DuelRunning) yield return Item("結束鬥牛", Play.StopDuel);
+                else
+                {
+                    var near = (ITossBody)who ?? OnScreen().Cast<ITossBody>().FirstOrDefault();
+                    var duelItem = Item("鬥牛", () => { var why = Play.StartDuel(OnScreen().Cast<ITossBody>().ToList(), near); if (why != null) near?.TossJs($"duelSay({Q(why)})"); });
+                    duelItem.ShortcutKeyDisplayString = "活潑";
+                    if (!Modes.IsLively || companions.Values.Count(c => c.IsReady) < 2 || EggRunning || RaceTrack.Running || RaceTrack.Gathering || TagGame.Running) duelItem.Enabled = false;
+                    yield return duelItem;
                 }
             }
             // 彩蛋（Pet.Egg.cs）：主角隨機挑，大家先冒煙藏起來，演完再回來。正在演、賽跑中時灰掉

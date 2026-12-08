@@ -182,7 +182,9 @@ namespace CrossPet
             {
                 if (Play.DropOn(b)) return true;
                 if (!Gravity) { Platforms.TryRide(b); return false; }   // 沒重力：放在陽台上就站上去（Balcony.cs）
-                return Settle(b);
+                var fell = Settle(b);
+                if (fell) Released(b, false);   // 從高處放手掉下去：落地太重也會暈
+                return fell;
             }
             if (!Read(b, out var m)) return false;
             m.Vx = vx; m.Vy = vy;
@@ -193,7 +195,10 @@ namespace CrossPet
                 if (o != b && o.TossReady && Read(o, out var om) && TossPhysics.Overlap(TossPhysics.BodyBox(m), TossPhysics.BodyBox(om))) overlapping.Add(Pair(b, o));
             var decel = TossPhysics.Friction(Floor) * dpi;
             var hard = speed / dpi >= TossPhysics.HardThrow;
-            b.TossJs($"tossed({Pet.Num(Math.Round(TossPhysics.Lean(vx, dpi), 2))}, {Pet.Num(Math.Round(TossPhysics.StopTime(speed, decel), 2))}, {(hard ? "true" : "false")}, {Pet.Num(Math.Round(vx / dpi))}, {TumbleJs})");
+            var up = Gravity && -vy / dpi >= FlyUp;
+            Released(b, up);
+            var rise = up ? -vy / G(b) : 0;   // 往上飛到最高點要幾秒（網頁照這個轉一圈）
+            b.TossJs($"tossed({Pet.Num(Math.Round(TossPhysics.Lean(vx, dpi), 2))}, {Pet.Num(Math.Round(TossPhysics.StopTime(speed, decel), 2))}, {(hard ? "true" : "false")}, {Pet.Num(Math.Round(vx / dpi))}, {TumbleJs}, {Pet.Num(Math.Round(rise, 2))})");
             Start();
             return true;
         }
@@ -201,7 +206,24 @@ namespace CrossPet
         /// <summary>又被抓起來（開始拖）：停下，不存位置（拖完會存）</summary>
         public static void Stop(ITossBody b) => Motion.Take(b, Motion.By.None);
         /// <summary>只停丟出去這一段（Motion.Take 用）</summary>
-        internal static void Halt(ITossBody b) { if (moving.Remove(b)) b.TossJs("tossEnd()"); }
+        internal static void Halt(ITossBody b) { Forget(b); if (moving.Remove(b)) b.TossJs("tossEnd()"); }
+
+        // ---- 被你放手之後（使用者 2026-12-09 照 AIC 加的反應；只在活潑模式有重力時）----
+        // 往上甩夠快 = 飛高高：網頁演開心、轉一圈，到最高點（flyTop）、落地（landed）各說一句。
+        // 從高處掉下來、丟出去落地太重：landed 帶著落地的速度，網頁決定要不要暈。還在空中被抓住 = 接住（Airborne，Body.Drag 問）。
+        // 只演表情和台詞，不動好感度、不記小本子
+        const double FlyUp = 1200;   // 往上的速度（DIP/秒）超過這個算飛高高（重力 3000：飛約 240 DIP 高）
+        static readonly HashSet<ITossBody> released = new HashSet<ITossBody>(), flyUp = new HashSet<ITossBody>();
+        static readonly Dictionary<ITossBody, double> impact = new Dictionary<ITossBody, double>();   // 這一趟落地（撞到地、視窗頂）最重的那下，DIP/秒
+        static void Released(ITossBody b, bool up)
+        {
+            released.Add(b); impact[b] = 0;
+            if (up) flyUp.Add(b); else flyUp.Remove(b);
+        }
+        static void Forget(ITossBody b) { released.Remove(b); flyUp.Remove(b); impact.Remove(b); }
+        /// <summary>被你丟出去、滾輪拍起來，現在還在半空中（沒站在地上、視窗頂上）</summary>
+        public static bool Airborne(ITossBody b) =>
+            Gravity && moving.TryGetValue(b, out var m) && (released.Contains(b) || wheelFly.Contains(b)) && !TossPhysics.Standing(m, screens, Platforms.Ledges);
 
         static void Start()
         {
@@ -263,9 +285,14 @@ namespace CrossPet
                     m.W = cur.W; m.H = cur.H; m.IL = cur.IL; m.IT = cur.IT; m.IR = cur.IR; m.IB = cur.IB;
                     if (Math.Abs(cur.X - Math.Round(m.X)) > 2 || Math.Abs(cur.Y - Math.Round(m.Y)) > 2) { m.X = cur.X; m.Y = cur.Y; }
                 }
-                var vx0 = m.Vx;
+                var vx0 = m.Vx; var vy0 = m.Vy;
                 var side = TossPhysics.Advance(ref m, dt, floor * b.TossDpi, screens, dockSides, G(b), SettleOf(b), ledges);
                 moving[b] = m;
+                if (released.Contains(b))
+                {
+                    if (vy0 > 0 && m.Vy <= 0) impact[b] = Math.Max(impact.TryGetValue(b, out var im) ? im : 0, vy0 / b.TossDpi);   // 往下掉時被地面、視窗頂擋住
+                    if (vy0 < 0 && m.Vy >= 0 && flyUp.Remove(b)) b.TossJs("flyTop()");   // 飛到最高點
+                }
                 if (side == null && Math.Sign(m.Vx) == -Math.Sign(vx0) && vx0 != 0) Kick(b, m);   // 撞左右牆反彈：網頁跟著反方向轉
                 Native.MoveTo(b.TossHandle, (int)Math.Round(m.X), (int)Math.Round(m.Y));
                 if (side != null) stopped.Add((b, side));
@@ -313,6 +340,7 @@ namespace CrossPet
                 if (!moving.Remove(b)) continue;
                 overlapping.RemoveWhere(p => p.Item1 == b || p.Item2 == b);
                 b.TossJs("tossEnd()");
+                if (released.Contains(b)) { var hit = impact.TryGetValue(b, out var im) ? im : 0; Forget(b); b.TossJs($"landed({Pet.Num(Math.Round(hit))})"); }
                 wheelFly.Remove(b);
                 if (slamming.Remove(b)) b.TossJs("slammed()");   // 被滾輪壓下去、落地了：頭暈
                 Platforms.TryRide(b);   // 落在視窗頂上、陽台上：之後跟著它動（沒重力時只看陽台）

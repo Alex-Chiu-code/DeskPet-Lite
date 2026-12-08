@@ -98,6 +98,7 @@ namespace CrossPet
         /// <summary>停下（被抓、被丟、AI 開始工作）：器材放開；在半空中的話交給重力</summary>
         public static void Cancel(ITossBody b, string why = "cancel")
         {
+            if (InDuel(b)) EndDuel(null, b);   // 鬥牛中被抓走、AI 開始工作：整場結束（另一隻收場，她照下面停下）
             if (!jobs.TryGetValue(b, out var j)) return;
             jobs.Remove(b);
             tilts.Remove(b);
@@ -168,6 +169,7 @@ namespace CrossPet
 
         static void Done(ITossBody b, Job j)
         {
+            if (InDuel(b)) { jobs.Remove(b); tilts.Remove(b); DuelPartDone(b); return; }   // 鬥牛的一輪演完：原地等下一輪，不算玩完
             jobs.Remove(b);
             tilts.Remove(b);
             endedAt[b] = Toss.Now;
@@ -616,8 +618,9 @@ namespace CrossPet
         static (double x, double y) Overhead((double x, double y) f, int dir, Body o) => (f.x + dir * o.Half * 0.3, f.y - o.H * 0.95);
 
         /// <summary>投籃：走去撿球、走到籃框前面（開口那邊）一段距離、舉起來、跳起來投；看進了沒</summary>
+        // d：鬥牛的這一輪（記下站哪投、幾秒後起跳，給防守的對時間；被蓋的話出手時球被拍開）
         static List<Seg> Shoot(ITossBody b, GearWindow g, BallWindow ball, Func<Job> job, (double x, double y) feet,
-            double speed, double k, double dpi, System.Drawing.Rectangle work, Body o)
+            double speed, double k, double dpi, System.Drawing.Rectangle work, Body o, Duel d = null)
         {
             var rimP = g.Spec.P("rim");
             var line = g.ScoreLine();
@@ -644,6 +647,7 @@ namespace CrossPet
             segs.Add(new Seg { Dur = 0.35, Cue = "aim", Dir = face, At = t => spot, Also = t => { var h = Overhead(spot, face, o); ball.Hold(b, h.x, h.y); } });
             var sink = 8 * k;
             segs.Add(new Seg { Dur = 0.15, Cue = "crouch", Dir = face, At = t => spot, Also = t => { var h = Overhead(spot, face, o); ball.Hold(b, h.x, h.y + sink * Math.Sin(t * Math.PI)); } });
+            if (d != null) { d.SpotX = spotX; d.Face = face; d.JumpAt = segs.Sum(s => s.Dur); d.Half = o.Half; }
             var jump = Arc(spot, spot, 45 * k, 0.55, "shoot", face);
             jump.Also = t =>
             {
@@ -652,8 +656,10 @@ namespace CrossPet
                 var hand = Overhead(jump.At(t), face, o);
                 ball.Hold(b, hand.x, hand.y);
                 if (t < 0.4) return;
-                // 出手：瞄準籃框中間，左右有點誤差（差不多一半會進）
                 j.Launched = true;
+                // 鬥牛被蓋火鍋：球被拍回來，往後彈出去
+                if (d != null && d.Blocked) { ball.Launch(-face * (250 + rnd.NextDouble() * 250) * k, -(200 + rnd.NextDouble() * 250) * k, null); return; }
+                // 出手：瞄準籃框中間，左右有點誤差（差不多一半會進）
                 var (tx, ty) = BallPhysics.HoopTarget(rim.x, rim.y, rimHalf, rnd.NextDouble());
                 var T = BallPhysics.HoopFlight(tx - hand.x, k);
                 var (vx, vy) = BallPhysics.Aim(hand.x, hand.y, tx, ty, T, dpi);
@@ -662,7 +668,7 @@ namespace CrossPet
             segs.Add(jump);
             segs.Add(new Seg { Dur = 0.25, Cue = "land", Dir = face, At = t => spot });
             segs.Add(new Seg { Dur = 1.3, Dir = face, At = t => spot });   // 看球
-            segs.Add(new Seg { Dur = 0.6, Dir = face, At = t => spot, CueF = () => Result(job(), b) });
+            segs.Add(new Seg { Dur = d != null ? 1.0 : 0.6, Dir = face, At = t => spot, CueF = () => d != null ? DuelShot(d, b, job()) : Result(job(), b) });
             return segs;
         }
 
@@ -709,6 +715,164 @@ namespace CrossPet
             segs.Add(new Seg { Dur = 1.3, Dir = M, At = t => kickFrom });
             segs.Add(new Seg { Dur = 0.6, Dir = M, At = t => kickFrom, CueF = () => Result(job(), b) });
             return segs;
+        }
+
+        // ---------------- 鬥牛（右鍵「大家一起 ▸ 鬥牛」，使用者 2026-12-09 照 AIC 加的，和鬼抓人放一起）----------------
+        // 兩隻在籃框前一對一：輪流投（照投籃的劇本 Shoot），另一隻站到投的人和籃框中間，對準時間跳起來蓋火鍋（大約四分之一蓋得到；
+        // 走不過去就來不及蓋）。先進 3 球的贏，最多投 10 球（比分一樣就平手）。每輪投完網頁的投的人報比分。
+        // 一輪演完兩隻原地等（Hold：還算在玩器材，不會被叫去散步、玩別的），等球停下再下一輪。
+        // 你抓走其中一隻、器材收起來、AI 開始工作（網頁叫停）、離開活潑模式：整場結束。只在你叫的時候開始。
+        // 台詞照抄 AIC（網頁 DUEL_LINES）。不給金幣、不動好感度、不記小本子
+        const int DuelWin = 3, DuelMaxShots = 10;
+        const double DuelBlock = 0.25;
+        sealed class Duel
+        {
+            public ITossBody A, B, Shooter; public GearWindow Hoop; public BallWindow Ball;
+            public int ScoreA, ScoreB, Shots; public bool Blocked;
+            public double SpotX, JumpAt, Half; public int Face;   // 這一輪投的人站哪、面向哪、幾秒後起跳（Shoot 填）
+            public readonly HashSet<ITossBody> Waiting = new HashSet<ITossBody>();
+            public ITossBody Other(ITossBody b) => b == A ? B : A;
+            public int ScoreOf(ITossBody b) => b == A ? ScoreA : ScoreB;
+        }
+        static Duel duel;
+        public static bool DuelRunning => duel != null;
+        public static bool InDuel(ITossBody b) => duel != null && (duel.A == b || duel.B == b);
+
+        /// <summary>開始鬥牛：near 是你點的那隻，再找一隻腳在同一個籃框那塊地上的。
+        /// 回傳 null = 開始了；不然是不能玩的原因（noHoop 沒擺籃框、alone 不到兩隻、noRoom 沒有兩隻站在籃框那塊地上），交給網頁說</summary>
+        public static string StartDuel(IList<ITossBody> pets, ITossBody near)
+        {
+            if (duel != null || !Modes.IsLively) return null;
+            var hoops = Gears.Visible.Where(g => g.Spec.Id == "hoop" && !g.Flying && Balls.For(g) != null).ToList();
+            if (hoops.Count == 0) return "noHoop";
+            var free = pets.Where(b => b.TossReady && !RaceTrack.Runs(b) && !TagGame.Plays(b) && !Games.Busy(b) && Toss.TryRead(b, out _)).ToList();
+            if (free.Count < 2) return "alone";
+            double Cx(ITossBody b) => Toss.TryRead(b, out var m) ? (m.Left + m.Right) / 2 : 0;
+            string Scr(double x, double y) => Forms.Screen.FromPoint(new System.Drawing.Point((int)x, (int)y)).DeviceName;
+            foreach (var g in hoops.OrderBy(g => near != null ? Math.Abs((g.XL + g.XR) / 2.0 - Cx(near)) : 0))
+            {
+                var scr = Scr((g.XL + g.XR) / 2.0, g.YB - 2);
+                var on = free.Where(b => Toss.TryRead(b, out var m) && !Platforms.IsRiding(b) && Math.Abs(m.Bottom - g.YB) < 8 * b.TossDpi && Scr(Cx(b), m.Bottom - 2) == scr).ToList();
+                if (on.Count < 2) continue;
+                var a = near != null && on.Contains(near) ? near : on[0];
+                var b2 = on.Where(x => x != a).OrderBy(x => Math.Abs(Cx(x) - Cx(a))).First();
+                var ball = Balls.For(g);
+                CancelOn(g); CancelBall(ball); Cancel(a); Cancel(b2);   // 有人在玩這個籃框、這顆球：先停下
+                duel = new Duel { A = a, B = b2, Hoop = g, Ball = ball, Shooter = rnd.Next(2) == 0 ? a : b2 };
+                Hold(a); Hold(b2);
+                a.TossJs("duelSay('start')");      // 下戰帖
+                b2.TossJs("duelSay('accept')");    // 應戰
+                AfterDuel(duel, 1.8, NextTurn);
+                return null;
+            }
+            return "noRoom";
+        }
+        public static void StopDuel() { if (duel != null) EndDuel(null, null); }
+
+        /// <summary>原地站著、面向籃框，等下一輪（一個很長的段落；下一輪開始時換掉）</summary>
+        static void Hold(ITossBody b)
+        {
+            if (!Toss.TryRead(b, out var m)) return;
+            var feet = ((m.Left + m.Right) / 2, m.Bottom);
+            var rp = duel.Hoop.Spec.P("rim");
+            var rim = rp != null ? duel.Hoop.At(rp).x : (duel.Hoop.XL + duel.Hoop.XR) / 2.0;
+            Begin(b, duel.Hoop, new List<Seg> { new Seg { Dur = 3600, Cue = "wait", Dir = rim >= feet.Item1 ? 1 : -1, At = t => feet } });
+        }
+
+        static void AfterDuel(Duel d, double sec, Action then)
+        {
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(sec) };
+            t.Tick += (_, __) => { t.Stop(); if (duel == d) then(); };
+            t.Start();
+        }
+
+        static int ballWaits;
+        static void NextTurn()
+        {
+            var d = duel;
+            if (!d.Ball.Visible || !d.Hoop.Visible) { EndDuel(null, null); return; }
+            if (!d.Ball.Free) { if (++ballWaits > 30) EndDuel(null, null); else AfterDuel(d, 0.2, NextTurn); return; }   // 球還在滾、在你手上：等它停（最多 6 秒）
+            ballWaits = 0;
+            var s = d.Shooter; var df = d.Other(s);
+            if (!Toss.TryRead(s, out var sm) || !Toss.TryRead(df, out var dm)) { EndDuel(null, null); return; }
+            var dpi = s.TossDpi; var k = dpi * Pet.Scale;
+            var speed = Wander.SpeedOf(Modes.Get<string>(Modes.Lively, "walkSpeed") ?? "mid") * dpi;
+            var sFeet = ((sm.Left + sm.Right) / 2, sm.Bottom);
+            var work = Forms.Screen.FromPoint(new System.Drawing.Point((int)sFeet.Item1, (int)sFeet.Item2 - 2)).WorkingArea;
+            d.Blocked = rnd.NextDouble() < DuelBlock;
+            Job sJob = null;
+            var sSegs = Shoot(s, d.Hoop, d.Ball, () => sJob, sFeet, speed, k, dpi, work, new Body { H = sm.Bottom - sm.Top, Half = (sm.Right - sm.Left) * 0.3 }, d);
+            if (sSegs == null) { EndDuel(null, null); return; }
+            // 防守：站到投的人前面（籃框那邊），面向她；走得到就對準她起跳的時間一起跳
+            var dFeet = ((dm.Left + dm.Right) / 2, dm.Bottom);
+            var dHalf = (dm.Right - dm.Left) * 0.3;
+            var defX = d.SpotX + d.Face * (d.Half + dHalf + 24 * k);
+            defX = Math.Max(work.Left + dHalf + 10, Math.Min(work.Right - dHalf - 10, defX));
+            var spot = (defX, dFeet.Item2);
+            var faceS = -d.Face;
+            var dSegs = new List<Seg> { Walk(dFeet, defX, speed * 1.3, defX >= dFeet.Item1 ? 1 : -1) };
+            var wait = d.JumpAt - dSegs[0].Dur - 0.12;
+            if (wait >= 0)
+            {
+                dSegs.Add(new Seg { Dur = wait, Cue = "guard", Dir = faceS, At = t => spot });
+                dSegs.Add(new Seg { Dur = 0.12, Cue = "crouch", Dir = faceS, At = t => spot });
+                var blocked = d.Blocked;
+                dSegs.Add(Arc(spot, spot, 60 * k, 0.55, blocked ? "block" : "jump", faceS));
+                dSegs.Add(new Seg { Dur = 0.25, Cue = "land", Dir = faceS, At = t => spot });
+            }
+            else d.Blocked = false;   // 走不過去：來不及蓋
+            dSegs.Add(new Seg { Dur = 1.6, Dir = faceS, At = t => spot });
+            sJob = Begin(s, d.Hoop, sSegs);
+            sJob.Ball = d.Ball;
+            Begin(df, d.Hoop, dSegs);
+        }
+
+        /// <summary>投的人看完結果（Shoot 最後一段）：記分，回傳給她演的 cue</summary>
+        static string DuelShot(Duel d, ITossBody b, Job j)
+        {
+            if (duel != d) return null;
+            d.Shots++;
+            if (d.Blocked || j == null) return "blocked";
+            var cue = Result(j, b);   // 旁邊閒著的照常歡呼、安慰
+            if (cue == "score") { if (b == d.A) d.ScoreA++; else d.ScoreB++; }
+            return cue;
+        }
+
+        /// <summary>一輪裡有一隻演完了：原地等；兩隻都演完，投的人報比分，再下一輪（或結束）</summary>
+        static void DuelPartDone(ITossBody b)
+        {
+            var d = duel;
+            d.Waiting.Add(b);
+            Hold(b);
+            if (d.Waiting.Count < 2) return;
+            d.Waiting.Clear();
+            var s = d.Shooter;
+            s.TossJs($"duelScore({d.ScoreOf(s)}, {d.ScoreOf(d.Other(s))})");
+            if (d.ScoreA >= DuelWin || d.ScoreB >= DuelWin || d.Shots >= DuelMaxShots) { AfterDuel(d, 1.6, () => EndDuel(d.ScoreA == d.ScoreB ? null : d.ScoreA > d.ScoreB ? d.A : d.B, null)); return; }
+            d.Shooter = d.Other(s);
+            AfterDuel(d, 1.2, NextTurn);
+        }
+
+        /// <summary>結束：winner 贏的（null 且比完 = 平手）；quit 是被抓走／不玩的那隻（她由 Cancel 照常停下，這裡只收另一隻）</summary>
+        static void EndDuel(ITossBody winner, ITossBody quit)
+        {
+            var d = duel;
+            if (d == null) return;
+            duel = null;
+            var finished = quit == null && (d.ScoreA >= DuelWin || d.ScoreB >= DuelWin || d.Shots >= DuelMaxShots);
+            foreach (var x in new[] { d.A, d.B })
+            {
+                if (x == quit) continue;
+                if (jobs.ContainsKey(x))
+                {
+                    jobs.Remove(x); tilts.Remove(x); endedAt[x] = Toss.Now;
+                    if (d.Ball.HeldBy == x) d.Ball.Launch(0, 0, null);
+                    x.TossJs("gearCue('done')");
+                    x.TossStopped();
+                }
+                if (finished) x.TossJs($"duelSay({Pet.Q(winner == null ? "tie" : winner == x ? "win" : "lose")})");
+            }
+            if (!IsBusy(d.Hoop)) d.Hoop.Release();
         }
     }
 }
