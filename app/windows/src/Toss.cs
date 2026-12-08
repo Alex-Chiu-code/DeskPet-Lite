@@ -103,6 +103,7 @@ namespace CrossPet
             if (!b.TossReady || moving.ContainsKey(b) || Wander.IsWalking(b) || !Read(b, out var m)) return false;
             var floor = FloorOf(m);
             var dy = floor.B - m.Bottom;
+            if (Gravity && dy > 0) return true;   // 活潑模式：在地面上方的不瞬移，讓 Settle 自由落體掉下去（使用者 2026-12-08）；陷到地下的照樣拉上來
             if (Math.Abs(dy) >= 1) Native.MoveTo(b.TossHandle, (int)Math.Round(m.X), (int)Math.Round(m.Y + dy));
             b.TossStopped();
             return true;

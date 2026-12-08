@@ -90,7 +90,7 @@ namespace CrossPet
                 _ = UpdateHitRects();
                 if (++measureTick % 4 == 0 && !Toss.IsMoving(this) && !Play.Holds(this)) _ = MeasureToss();   // 每秒量一次看得見的人物
                 if (IsOpen && !parked && !leaving) WatchFloor();
-                if (!dragging && slideTimer?.IsEnabled != true) { RegroundIfPending(); Toss.Settle(this); Toss.KeepAboveFloor(this); }   // 有重力（活潑模式）：停在半空中的掉下來；陷到地面下的拉上來
+                if (!dragging && slideTimer?.IsEnabled != true && (!Modes.Gravity || DateTime.Now >= fallAfter)) { RegroundIfPending(); Toss.Settle(this); Toss.KeepAboveFloor(this); }   // 剛登場：出場動畫（噗＋招呼）演完才掉   // 有重力（活潑模式）：停在半空中的掉下來；陷到地面下的拉上來
                 if (IsOpen && !concealedShown) Native.TuckUnderTaskbar(hwnd);   // 站到工作列那裡：放到工作列下面
                 if (ready && !closed && !concealedShown) { var js = Pet.VisibleAreaJs(hwnd, tossInsets, pageW); if (js != null && js != lastVisibleJs) { lastVisibleJs = js; Js(js); } }   // 對話框縮進螢幕裡
             });
@@ -214,8 +214,10 @@ namespace CrossPet
         }
 
         /// <summary>站到桌面上以後：上次貼著邊的接著貼</summary>
+        DateTime fallAfter;
         void Arrived()
         {
+            fallAfter = DateTime.Now.AddMilliseconds(900);   // 噗一下（0.33 秒）出來站穩了再開始掉
             if (Store.Settings.TryGetValue(DockKey, out var dk) && dk is string side && Pet.EdgeDockEnabled)
                 Pet.After(1500, () => { if (!closed && dock == null) SetDock(side); });
         }
