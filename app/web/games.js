@@ -373,12 +373,21 @@ function gameRace() {
   const g = game, names = raceNames(), m = g.runners.length * RACE_EDGE
   gameAsk(`選手：${names.join('、')}\n押誰第一？（押中 ×${m.toFixed(2)}）`, g.runners.map((id, i) => ({ k: String(i), e: '🏃', t: names[i] })), k => {
     g.pick = Number(k); g.racing = true
-    gameAsk(`你押 ${names[g.pick]}！\n各就各位……`, [{ k: 'skip', e: '⏩', t: '跳過' }], () => { toShell({ game: 'raceSkip' }); gameInfo('跳過～') }, 0)
+    gameInfo(`你押 ${names[g.pick]}！\n各就各位……`)   // 跳過在終點那裡（外殼的小按鈕，RaceSkip.cs）
     toShell({ game: 'race' })
   })
 }
 // 外殼回：跑的狀態（預備、開跑）
-function raceStatus(text) { const g = game; if (g?.kind === 'race' && g.racing) { g.text = text; gameRender() } }
+// 開跑後頭上不放卡片（使用者 2026-12-08），可以講話；跑完 raceResult 的 gameInfo 會再把卡片拿出來
+function raceStatus(text) {
+  const g = game
+  if (g?.kind !== 'race' || !g.racing) return
+  if (text !== '開跑！') { g.text = text; gameRender(); return }
+  $('gameCard')?.classList.add('hidden')
+  document.body.classList.remove('gaming')
+  say(text)
+  setTimeout(() => { if ($('bubble').textContent === text) say('') }, 1500)
+}
 // 外殼回：誰第一（-1＝跑不成，例如選手不見了）
 function raceResult(win) {
   const g = game

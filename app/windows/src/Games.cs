@@ -104,6 +104,8 @@ namespace CrossPet
 
         public static bool Running => timer != null && timer.IsEnabled;
         public static bool Runs(ITossBody b) => runners.Contains(b);
+        static RaceSkipButton skipBtn;   // 終點的「跳過」（RaceSkip.cs）
+        static int finishR, laneTop;     // 終點右邊、最上面那條跑道人物的頭頂（實體像素）
         static bool live;   // 排好跑道到跑完（使用者 2026-12-08：這段時間不能抓、不受別的事打斷）
         /// <summary>正在比（排好跑道到跑完）：拖不動</summary>
         public static bool Locked(ITossBody b) => live && runners.Contains(b);
@@ -115,6 +117,21 @@ namespace CrossPet
             if (!live) return;
             for (int i = runners.Count - 2; i >= 0; i--)
                 if (runners[i].TossReady && runners[i + 1].TossReady) Native.KeepBelow(runners[i].TossHandle, runners[i + 1].TossHandle);
+            if (skipBtn != null && !skipBtn.IsDisposed) Native.BringToTop(skipBtn.Handle);   // 按鈕在最上面
+        }
+
+        static void ShowSkip(double dpi)
+        {
+            HideSkip();
+            skipBtn = new RaceSkipButton(dpi);
+            skipBtn.Clicked += () => { Skip(); HideSkip(); };
+            skipBtn.ShowAt(finishR - skipBtn.Width, laneTop - skipBtn.Height - (int)Math.Round(10 * dpi));
+        }
+        static void HideSkip()
+        {
+            var b = skipBtn;
+            skipBtn = null;
+            if (b != null && !b.IsDisposed) b.Close();
         }
 
         static bool Free(ITossBody b) =>
@@ -172,6 +189,7 @@ namespace CrossPet
             tEnd = ends.Max();
             LineUp(hm);
             live = true;
+            ShowSkip(h.TossDpi);
             Restack();
             foreach (var r in runners) r.TossJs("raceCue('line')");
             h.TossJs("raceStatus('預備……')");
@@ -209,6 +227,8 @@ namespace CrossPet
             }
             x0 = floor.L + 8;
             x1 = Math.Max(x0 + 100, floor.R - 8 - widest);
+            finishR = (int)Math.Round(floor.R - 8);
+            laneTop = (int)Math.Round(Enumerable.Range(0, n).Min(i => laneY[i] + (ms[i].Top - ms[i].Y)));
             for (int i = 0; i < n; i++)
             {
                 Toss.Stop(runners[i]);
@@ -250,6 +270,7 @@ namespace CrossPet
         {
             timer.Stop();
             live = false;
+            HideSkip();
             foreach (var r in runners) r.TossJs("raceCue('stop')");
             var w = runners[winner];
             if (w != host) w.TossJs($"raceSay({Pet.Q(Won[rnd.Next(Won.Length)])})");
@@ -261,6 +282,7 @@ namespace CrossPet
         {
             timer?.Stop();
             live = false;
+            HideSkip();
             host?.TossJs("raceResult(-1)");
         }
 
@@ -270,6 +292,7 @@ namespace CrossPet
             if (h != host) return;
             timer?.Stop();
             live = false;
+            HideSkip();
             foreach (var r in runners)
             {
                 r.TossJs("raceCue('done')");
@@ -291,7 +314,7 @@ namespace CrossPet
 
         public static void Forget(ITossBody b)
         {
-            if (b == host) { timer?.Stop(); live = false; foreach (var r in runners.Where(r => r != b)) { r.TossJs("raceCue('done')"); if (home.TryGetValue(r, out var p)) Native.MoveTo(r.TossHandle, p.x, p.y); } runners = new List<ITossBody>(); home.Clear(); host = null; SendGuestsHome(); return; }
+            if (b == host) { timer?.Stop(); live = false; HideSkip(); foreach (var r in runners.Where(r => r != b)) { r.TossJs("raceCue('done')"); if (home.TryGetValue(r, out var p)) Native.MoveTo(r.TossHandle, p.x, p.y); } runners = new List<ITossBody>(); home.Clear(); host = null; SendGuestsHome(); return; }
             if (runners.Contains(b) && Running) Abort();
         }
     }
