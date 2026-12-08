@@ -300,8 +300,12 @@ namespace CrossPet
         {
             ++followEventGeneration;
             Hitch.Mark("讀角色清單");
+            var t0 = Hitch.Now;
             var m = Store.Manifest();
+            Hitch.Took("讀角色清單（掃資料夾）", t0);
+            t0 = Hitch.Now;
             ManifestJson = Store.Json.Serialize(m);
+            Hitch.Took($"角色清單轉成文字（{ManifestJson.Length / 1024} KB）", t0);
             var chars = (Dictionary<string, object>)m["characters"];
             characters = chars.Where(kv => !IsEgg(kv.Value))
                               .Select(kv => (kv.Key, (kv.Value as Dictionary<string, object>)?["name"] as string ?? kv.Key)).ToList();

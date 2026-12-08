@@ -97,8 +97,10 @@ namespace CrossPet
         {
             Hitch.Mark("開右鍵選單");
             openMenu?.Close();
+            var t0 = Hitch.Now;
             var menu = new Forms.ContextMenuStrip();
             FillMenu(menu, shift);
+            Hitch.Took("做右鍵選單", t0);
             // 菜單靠「程序失去焦點」來關，可桌寵窗口從不拿焦點（WS_EX_NOACTIVATE），點別的程序它收不到，菜單一直掛著。
             // 開著時自己看：鼠標在菜單（含展開的子菜單）外面按下就關
             var watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
@@ -116,7 +118,9 @@ namespace CrossPet
                 ui.BeginInvoke(new Action(menu.Dispose));
             };
             openMenu = menu;
+            var t1 = Hitch.Now;
             menu.Show(Forms.Cursor.Position);
+            Hitch.Took("顯示右鍵選單", t1);
         }
 
         /// <summary>開著的右鍵菜單：藏起來（全屏、快捷鍵）時一起關掉，不然桌寵藏了、菜單還單獨掛在屏幕上</summary>

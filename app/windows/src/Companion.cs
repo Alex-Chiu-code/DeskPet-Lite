@@ -58,6 +58,7 @@ namespace CrossPet
         /// parked：先在屏幕外開好、頁面藏著，等列表裡真有她了再 Adopt（見 Pet.PrepareCompanions）</summary>
         public Companion(Pet pet, CoreWebView2Environment env, IDictionary<string, object> info, bool parked = false)
         {
+            var t0 = Hitch.Now;
             this.pet = pet;
             this.parked = parked;
             Id = Str(info, "id") ?? "";
@@ -70,6 +71,7 @@ namespace CrossPet
 
             // 備著的整個窗口透明、鼠標穿過（網頁剛加載、還沒藏起來的那一下會漏出光圈，1.3.9-test.12 看到的）
             Host = new DirectHost(!parked) { Topmost = pet.Topmost, ForcePassThrough = parked };
+            Hitch.Took("夥伴：建視窗", t0);
             web = Host.Web;
             Host.HandleCreated += (_, __) =>
             {
@@ -99,7 +101,10 @@ namespace CrossPet
             Every(80, () => mouseWatch.Tick(dragging));   // 活潑模式：看滑鼠、在頭上來回摸＝摸頭
             Host.DpiChanged += (_, __) => ui.BeginInvoke(DispatcherPriority.Loaded, new Action(() => { lastHitRects = null; dockCut.Clear(); ApplySizes(Pet.Anchor.Feet); }));
             Host.Load += async (_, __) => await InitWeb(env);
+            var t1 = Hitch.Now;
             Host.Show();
+            Hitch.Took("夥伴：顯示視窗", t1);
+            Hitch.Took("夥伴：整個建立", t0);
         }
 
         static string Str(IDictionary<string, object> d, string k) => d.TryGetValue(k, out var v) ? v as string : null;
@@ -118,7 +123,11 @@ namespace CrossPet
         {
             try
             {
+                var tw = Hitch.Now;
+                Hitch.Mark("夥伴：開瀏覽器元件 " + Character);
                 await web.EnsureCoreWebView2Async(env);
+                Hitch.Mark("夥伴：瀏覽器元件好了 " + Character);
+                Store.Log($"  步驟：夥伴瀏覽器元件 {Character} 等了 {Hitch.Now - tw} 毫秒（非同步，不一定卡）");
                 if (closed) return;
                 var core = web.CoreWebView2;
                 Pet.Map(core);
@@ -135,6 +144,8 @@ namespace CrossPet
                     if (closed) return;
                     if (!a.IsSuccess) { Store.Log("額外桌寵頁面加載失敗: " + a.WebErrorStatus); return; }
                     ready = true;
+                    var tn = Hitch.Now;
+                    Hitch.Mark("夥伴：頁面載好、送清單 " + Character);
                     // 一定先 setRole 再 init / setCharacter（同一段腳本里按順序跑）：不然頁面按主桌寵演登場招呼，會寫共用的 deskpet-lite-greeted
                     // setCharacter 不 quiet：「噗」一下出現，說一句登場招呼
                     // 備著的：init 按 roleInfo.parked 悄悄換上、整頁藏著（不發 setCharacter，不然會噗一下說話）
@@ -145,6 +156,7 @@ namespace CrossPet
                     pet.FeedCompanion(this);
                     if (leaving) Js("leaveNow()");
                     Arrived();
+                    Hitch.Took("夥伴：頁面載好後的設定", tn);
                 };
                 core.WebMessageReceived += (_, a) =>
                 {
