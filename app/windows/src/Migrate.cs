@@ -8,27 +8,45 @@ using System.Windows;
 namespace CrossPet
 {
     /// <summary>
-    /// 設定搬家：把設定、待辦、好感度、小本子、Token 錢包打包成一個 .json，到新電腦（或重灌後）匯入。
+    /// 設定搬家：把設定、待辦、好感度、小本子、Token 錢包打包成一個 .deskpet 檔（MoveFile 加密，哪台電腦都打得開），到新電腦（或重灌後）匯入。
     /// 不帶：自訂角色和音樂（大，自己複製資料夾）、日誌、WebView2 快取、狀態檔。
-    /// 匯入不在跑著的時候直接蓋檔：先存成 import-pending.json → 重開 → 新進程等舊的退出後、讀設定之前才套用，
+    /// 匯入不在跑著的時候直接蓋檔：先存成 import-pending.deskpet → 重開 → 新進程等舊的退出後、讀設定之前才套用，
     /// 這樣舊進程退出時存檔不會把剛匯入的蓋掉。套用前把現在的檔案備份到 backups\before-import-時間\。
     /// 好感度、小本子套用後由網頁的 restoreFriendship / restoreNotebook 跟網頁存儲合併（各取多的），規則不變。
+    /// 測試／進階：DeskPet-Lite.exe --export-data 檔案路徑 → 不開畫面直接匯出（Program.Main）。
     /// </summary>
     static class Migrate
     {
         const string Format = "deskpet-lite-move";
         const int FormatVersion = 1;
-        const string Arg = "--after-import";
+        const string Arg = "--after-import", Ext = ".deskpet";
+        public const string ExportArg = "--export-data";
         static readonly string[] Files = { "settings.json", "todos.json", "friendship.json", "notebook.json", "windows-apps.json" };
-        static string Pending => Path.Combine(Store.Data, "import-pending.json");
+        static string Pending => Path.Combine(Store.Data, "import-pending" + Ext);
+        static string Filter => Lang.T("DeskPet-Lite 搬家檔") + $" (*{Ext})|*{Ext}";
+
+        /// <summary>打包成加密後的位元組</summary>
+        public static byte[] Build()
+        {
+            var files = new Dictionary<string, object>();
+            foreach (var f in Files)
+                if (Store.ReadJson(Path.Combine(Store.Data, f)) is Dictionary<string, object> d) files[f] = d;
+            var pack = new Dictionary<string, object>
+            {
+                ["format"] = Format, ["version"] = FormatVersion, ["app"] = Store.Version,
+                ["exportedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+                ["files"] = files, ["wallet"] = Wallet.Export(),
+            };
+            return MoveFile.Seal(Store.Json.Serialize(pack));
+        }
 
         public static void Export()
         {
             var dlg = new Microsoft.Win32.SaveFileDialog
             {
                 Title = Lang.T("匯出 DeskPet-Lite 資料"),
-                FileName = $"DeskPet-Lite-{Lang.T("搬家")}-{DateTime.Now:yyyyMMdd}.json",
-                Filter = Lang.T("DeskPet-Lite 搬家檔") + " (*.json)|*.json",
+                FileName = $"DeskPet-Lite-{Lang.T("搬家")}-{DateTime.Now:yyyyMMdd}{Ext}",
+                Filter = Filter, DefaultExt = Ext,
                 InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
             };
             if (dlg.ShowDialog() != true) return;
@@ -36,17 +54,7 @@ namespace CrossPet
             {
                 Store.SaveSettings();
                 Wallet.Save();
-                var files = new Dictionary<string, object>();
-                foreach (var f in Files)
-                    if (Store.ReadJson(Path.Combine(Store.Data, f)) is Dictionary<string, object> d) files[f] = d;
-                var (json, sig) = Wallet.Export();
-                var pack = new Dictionary<string, object>
-                {
-                    ["format"] = Format, ["version"] = FormatVersion, ["app"] = Store.Version,
-                    ["exportedAt"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
-                    ["files"] = files, ["wallet"] = new Dictionary<string, object> { ["json"] = json, ["sig"] = sig },
-                };
-                File.WriteAllText(dlg.FileName, Store.Json.Serialize(pack));
+                File.WriteAllBytes(dlg.FileName, Build());
                 Store.Log("設定搬家：匯出到 " + dlg.FileName);
                 Lang.Box("匯出好了。\n\n把這個檔案帶到新電腦，在「設定 → 進階 → 設定搬家」按「匯入」。\n（自訂角色、音樂不在裡面，要的話另外複製資料夾。）", "DeskPet-Lite");
             }
@@ -57,12 +65,18 @@ namespace CrossPet
             }
         }
 
+        /// <summary>命令列匯出（不開畫面）：成功回傳 0</summary>
+        public static int ExportTo(string path)
+        {
+            try { File.WriteAllBytes(path, Build()); Store.Log("設定搬家：命令列匯出到 " + path); return 0; }
+            catch (Exception e) { Store.Log("設定搬家：命令列匯出失敗 " + e); return 1; }
+        }
+
         public static void Import(Pet pet)
         {
             var dlg = new Microsoft.Win32.OpenFileDialog
             {
-                Title = Lang.T("匯入 DeskPet-Lite 資料"),
-                Filter = Lang.T("DeskPet-Lite 搬家檔") + " (*.json)|*.json",
+                Title = Lang.T("匯入 DeskPet-Lite 資料"), Filter = Filter,
                 InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
             };
             if (dlg.ShowDialog() != true) return;
@@ -91,7 +105,11 @@ namespace CrossPet
 
         static Dictionary<string, object> Read(string path)
         {
-            var d = Store.ReadJson(path);
+            string json;
+            try { json = MoveFile.Open(File.ReadAllBytes(path)); } catch { return null; }
+            if (json == null) return null;
+            Dictionary<string, object> d;
+            try { d = Store.Json.DeserializeObject(json) as Dictionary<string, object>; } catch { return null; }
             if (d == null || !(d.TryGetValue("format", out var f) && f as string == Format)) return null;
             if (!(d.TryGetValue("version", out var v) && v is int n && n <= FormatVersion)) return null;
             return d.TryGetValue("files", out var fs) && fs is Dictionary<string, object> ? d : null;
@@ -130,11 +148,9 @@ namespace CrossPet
                 var files = (Dictionary<string, object>)pack["files"];
                 foreach (var f in Files)
                     if (files.TryGetValue(f, out var d) && d is Dictionary<string, object>) Store.WriteJson(Path.Combine(Store.Data, f), d);
-                var walletOk = pack.TryGetValue("wallet", out var w) && w is Dictionary<string, object> wd
-                    && Wallet.Import(wd.TryGetValue("json", out var j) ? j as string : null, wd.TryGetValue("sig", out var s) ? s as string : null);
+                var walletOk = Wallet.Import(pack.TryGetValue("wallet", out var w) ? w as Dictionary<string, object> : null);
                 File.Delete(Pending);
-                Store.Log($"設定搬家：已匯入（{string.Join("、", files.Keys)}，錢包 {(walletOk ? "有" : "沒帶或簽名不對")}），舊的備份在 {backup}");
-                if (!walletOk) Lang.Box("資料匯入好了，但 Token 錢包沒有匯入（檔案裡沒有，或被改過）。錢包維持原本的。", "DeskPet-Lite");
+                Store.Log($"設定搬家：已匯入（{string.Join("、", files.Keys)}，錢包 {(walletOk ? "有" : "沒帶")}），舊的備份在 {backup}");
             }
             catch (Exception e)
             {

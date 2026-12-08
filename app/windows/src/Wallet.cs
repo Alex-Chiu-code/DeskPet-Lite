@@ -35,6 +35,7 @@ namespace CrossPet
         {
             if (S != null) return;
             S = Load();
+            RefreshCollection();
             last = lastSave = Toss.Now;
             timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(2) };
             timer.Tick += (_, __) => Tick();
@@ -79,7 +80,13 @@ namespace CrossPet
         }
 
         /// <summary>花錢、抽卡之後：馬上存（換了顯卡、抽到新卡也可能達成成就）</summary>
-        public static void Changed() { dirty = true; CheckAchievements(); Save(); }
+        public static void Changed() { dirty = true; RefreshCollection(); CheckAchievements(); Save(); }
+
+        /// <summary>圖鑑加成（Economy.CollectionOf）：卡片清單在 TokenWindow 讀一次就留著</summary>
+        static void RefreshCollection()
+        {
+            try { S.Collection = Economy.CollectionOf(TokenWindow.Cards, S.Cards); } catch (Exception e) { Store.Log("圖鑑加成算不了: " + e.Message); }
+        }
 
         /// <summary>達成成就時（獎勵已經入帳）：主桌寵說一句恭喜（Pet.cs 接）。參數是要說的話</summary>
         public static event Action<string> Unlocked;
@@ -119,19 +126,13 @@ namespace CrossPet
             if (File.Exists(FilePath)) File.Replace(tmp, FilePath, BakPath); else File.Move(tmp, FilePath);
         }
 
-        // ---- 設定搬家（Migrate.cs）：wallet.dat 綁這個 Windows 帳號搬不走；改成帶簽名的明文，到新電腦驗過簽名再重新加密 ----
-        public static (string json, string sig) Export()
-        {
-            var js = Store.Json.Serialize(ToDict(S ?? Load()));
-            return (js, Sign(Encoding.UTF8.GetBytes(js)));
-        }
+        // ---- 設定搬家（Migrate.cs）：wallet.dat 綁這個 Windows 帳號搬不走；搬家檔裡放內容本身（整個搬家檔由 MoveFile 加密），到新電腦重新存成 wallet.dat ----
+        public static Dictionary<string, object> Export() => ToDict(S ?? Load());
 
-        /// <summary>啟動時、Init 之前調。簽名對不上（被改過）就不收。</summary>
-        public static bool Import(string json, string sig)
+        /// <summary>啟動時、Init 之前調</summary>
+        public static bool Import(Dictionary<string, object> d)
         {
-            if (S != null || json == null || sig == null) return false;
-            if (!FixedEquals(sig, Sign(Encoding.UTF8.GetBytes(json)))) return false;
-            if (!(Store.Json.DeserializeObject(json) is Dictionary<string, object> d)) return false;
+            if (S != null || d == null) return false;
             Write(FromDict(d));
             return true;
         }

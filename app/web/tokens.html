@@ -178,6 +178,7 @@ body.cardback .flip .back { background: var(--panel) url(token/card-back.png) ce
 
 <section class="page book" id="book">
   <h2>圖鑑</h2>
+  <p class="muted" id="bookBonus" style="font-size:12px;margin:-4px 0 8px"></p>
   <div class="filter" id="filter">
     <button data-f="all" class="on">全部</button><button data-f="mine">已收集</button><button data-f="SR">SR</button><button data-f="SSR">SSR</button>
   </div>
@@ -247,6 +248,8 @@ function setState(s) {
   $('pull10').textContent = s.free >= 10 ? '免費抽十次' : '抽十次'
   if (!pulling) { $('pull1').disabled = $('pull10').disabled = !(s.free > 0) && s.tokens < s.pullCost }
   $('bookCount').textContent = `${s.owned}/${s.total}`
+  const pct = Math.floor((s.collection || 0) * 100)
+  $('bookBonus').textContent = `收集度 ${pct}% → Token 獲取 +${pct}%（越稀有的卡佔越多，收齊 ×2）`
   renderAch(s)
 }
 // 成就與統計（外殼 Economy.Achievements）：達成時外殼已經發好獎勵，這裡只顯示

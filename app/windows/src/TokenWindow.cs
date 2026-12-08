@@ -68,7 +68,7 @@ namespace CrossPet
                     var got = new List<object>();
                     for (int i = 0; i < n; i++)
                     {
-                        var r = Economy.Pull(s, Cards, rnd);
+                        var r = Economy.Pull(s, Cards, rnd);   // 抽完 Wallet.Changed 會重算圖鑑加成
                         if (r == null) break;
                         var (card, isNew, refund) = r.Value;
                         got.Add(CardJs(card, isNew, refund));
@@ -105,7 +105,7 @@ namespace CrossPet
                 ["accent"] = UiTheme.For(character?.Invoke()),
                 ["character"] = Worn(), ["figure"] = Figure(Worn()),   // 紋理、立繪跟著她（穿著的衣服）
                 ["tokens"] = s.Tokens, ["tokensText"] = Economy.Fmt(Math.Floor(s.Tokens)),
-                ["prod"] = s.Production, ["prodText"] = Economy.Fmt(s.Production), ["working"] = Wallet.WorkingNow,
+                ["prod"] = s.Earning, ["prodText"] = Economy.Fmt(s.Earning), ["collection"] = s.Collection,   // 每秒：已含圖鑑加成 ["working"] = Wallet.WorkingNow,
                 ["gpu"] = Economy.Gpus[s.Tier], ["gpuKind"] = Economy.GpuKind(s.Tier), ["tier"] = s.Tier, ["tiers"] = Economy.Gpus.Length, ["oc"] = s.Oc, ["ocMax"] = Economy.OcMax,
                 ["next"] = s.Tier + 1 < Economy.Gpus.Length ? Economy.Gpus[s.Tier + 1] : null,
                 ["nextCost"] = s.NextCost, ["nextCostText"] = s.NextCost is double nc ? Economy.Fmt(nc) : null,
@@ -168,7 +168,7 @@ namespace CrossPet
         }
 
         /// <summary>圖鑑：數據目錄 characters 裡每個角色（含衣服）的姿態圖，彩蛋角色、貼邊、眨眼、頭像不算（Economy.CardOf）。開視窗時讀一次</summary>
-        static List<Economy.Card> Cards
+        internal static List<Economy.Card> Cards
         {
             get
             {

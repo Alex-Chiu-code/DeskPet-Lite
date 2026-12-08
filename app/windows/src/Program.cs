@@ -101,6 +101,7 @@ namespace CrossPet
         {
             if (!RenderRecovery.WaitForParent(args)) return;
             if (!Migrate.WaitForParent(args)) return;   // 設定搬家：匯入後重開
+            if (args.Length == 2 && args[0] == Migrate.ExportArg) { Environment.ExitCode = Migrate.ExportTo(args[1]); return; }   // 命令列匯出（測試／進階）
             if (SelfInstall && args.Length == 0 && !FromInstallDir()) return;   // 放在「只開一個」前面：已裝的舊版開著時，雙擊新版的安裝包也要能裝
             // 只開一個：再次打開時讓已經在跑的那個回到右下角
             // 用 DESKPET_LITE_DATA_DIR 指定另一個數據資料夾（測試用）時算另一份：不會把正在用的那隻叫回右下角

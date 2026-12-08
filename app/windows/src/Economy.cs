@@ -61,6 +61,10 @@ namespace CrossPet
             public Dictionary<string, double> Counts = new Dictionary<string, double>();   // 各種事做了幾次（成就與統計：feed、treat、study…）
 
             public double Production => Prod(Tier, Oc);
+            /// <summary>圖鑑收集度 0~1（照稀有度加權，見 CollectionOf）。不存檔：Wallet 開始時、抽卡後重算</summary>
+            public double Collection;
+            /// <summary>實際每秒賺多少：產出 ×（1 + 收集度），圖鑑全滿兩倍。掛機、秘書工作、互動獎勵都吃這個</summary>
+            public double Earning => Production * (1 + Collection);
             public double BB => Math.Max(1, Math.Floor(Production * BbSeconds));
             public double? NextCost => Tier + 1 >= Gpus.Length ? (double?)null : Price(Tier + 1);
             public double? OcCost => Oc >= OcMax ? (double?)null : OcPrice(Tier, Oc);
@@ -70,7 +74,7 @@ namespace CrossPet
         public static double Accrue(State s, double dt, IList<string> working)
         {
             dt = Math.Max(0, Math.Min(MaxTick, dt));
-            var basic = s.Production * dt;
+            var basic = s.Earning * dt;
             s.Tokens += basic; s.EarnedIdle += basic;
             var n = basic;
             if (working != null && working.Count > 0)
@@ -89,7 +93,7 @@ namespace CrossPet
             if (!Rewards.TryGetValue(kind, out var r)) return 0;
             if (cool.TryGetValue(kind, out var next) && now < next) return 0;
             cool[kind] = now + r.cool;
-            var n = Math.Max(1, s.Production * r.secs);
+            var n = Math.Max(1, s.Earning * r.secs);
             s.Tokens += n; s.EarnedPlay += n;
             return n;
         }
@@ -238,6 +242,23 @@ namespace CrossPet
             if (NotCard.IsMatch(pose)) return null;
             var r = pose.StartsWith("fest_") ? Rarity.SSR : pose.StartsWith("greet_") ? Rarity.SR : Rarity.N;
             return new Card { Id = character + "/" + pose, Character = character, Pose = pose, Rarity = r };
+        }
+
+        /// <summary>
+        /// 圖鑑收集度（0~1）：每張卡的份量 = 抽到它有多難（1 / 單張機率 = 這個稀有度的張數 / 這個稀有度的機率），
+        /// 所以一張 SSR 比一張 N 重得多；全部收齊 = 1（產出兩倍）
+        /// </summary>
+        public static double CollectionOf(IList<Card> all, ICollection<string> owned)
+        {
+            if (all == null || all.Count == 0) return 0;
+            double have = 0, total = 0;
+            foreach (var g in all.GroupBy(c => c.Rarity))
+            {
+                var p = RarityOdds.First(x => x.r == g.Key).p;
+                var w = g.Count() / p;
+                foreach (var c in g) { total += w; if (owned.Contains(c.Id)) have += w; }
+            }
+            return total > 0 ? Math.Min(1, have / total) : 0;
         }
 
         /// <summary>抽一張：先抽稀有度，再 50% 保證是這個稀有度裡還沒有的，否則隨機</summary>

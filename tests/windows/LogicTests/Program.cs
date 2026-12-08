@@ -385,6 +385,7 @@ static class Program
         BallTests();
         EconomyTests();
         TodoTests();
+        MoveFileTests();
         GameChecks();
         Console.WriteLine(fails == 0 ? "全部通過" : $"{fails} 項失敗");
         return fails == 0 ? 0 : 1;
@@ -618,6 +619,17 @@ static class Program
         Check("待辦：完成超過三天清掉", TodoRule.Prune(list, now.AddDays(4)) && !list.Contains(once));
     }
 
+    static void MoveFileTests()
+    {
+        var js = "{\"format\":\"deskpet-lite-move\",\"名字\":\"小克\",\"tokens\":12345}";
+        var a = MoveFile.Seal(js); var b = MoveFile.Seal(js);
+        Check("搬家檔：加密後解得回來（含中文）", MoveFile.Open(a) == js);
+        Check("搬家檔：看不到明文、每次加密不一樣", !System.Text.Encoding.UTF8.GetString(a).Contains("tokens") && !a.SequenceEqual(b));
+        Check("搬家檔：不是搬家檔回傳 null", MoveFile.Open(System.Text.Encoding.UTF8.GetBytes("{\"a\":1}")) == null && MoveFile.Open(new byte[0]) == null);
+        var bad = (byte[])a.Clone(); bad[bad.Length - 1] ^= 0x55;
+        Check("搬家檔：壞掉的不會當掉", MoveFile.Open(bad) == null || MoveFile.Open(bad) != js);
+    }
+
     static void EconomyTests()
     {
         // 曲線
@@ -637,6 +649,22 @@ static class Program
         var a = Economy.Reward(s, "pat", 100, cool); var b = Economy.Reward(s, "pat", 101, cool); var c = Economy.Reward(s, "pat", 103.1, cool);
         Check("Token：摸頭 2 秒產出、3 秒冷卻", a == 2 && b == 0 && c == 2);
         Check("Token：不認得的獎勵不給", Economy.Reward(s, "hug", 200, cool) == 0);
+
+        // 圖鑑加成：每張卡的份量 = 張數 / 稀有度機率；收齊兩倍
+        Economy.Card K(string id, Economy.Rarity r) => new Economy.Card { Id = id, Rarity = r };
+        var deck = new List<Economy.Card>();
+        for (int i = 0; i < 17; i++) deck.Add(K("n" + i, Economy.Rarity.N));
+        for (int i = 0; i < 2; i++) deck.Add(K("sr" + i, Economy.Rarity.SR));
+        deck.Add(K("ssr0", Economy.Rarity.SSR));
+        // N 每張 17/0.85=20、SR 每張 2/0.1=20、SSR 1/0.05=20：剛好一樣重
+        Check("圖鑑加成：沒卡 0、收齊 1", Economy.CollectionOf(deck, new HashSet<string>()) == 0 && Math.Abs(Economy.CollectionOf(deck, new HashSet<string>(deck.Select(x => x.Id))) - 1) < 1e-9);
+        Check("圖鑑加成：照抽到的難度加權", Math.Abs(Economy.CollectionOf(deck, new HashSet<string> { "ssr0" }) - 0.05) < 1e-9);
+        deck.Add(K("ssr1", Economy.Rarity.SSR));   // 2 張 SSR：每張 40，比一張 N（20）重一倍
+        var ssr = Economy.CollectionOf(deck, new HashSet<string> { "ssr1" }); var n0 = Economy.CollectionOf(deck, new HashSet<string> { "n0" });
+        Check("圖鑑加成：一張 SSR 比一張 N 值得多", ssr > n0 && Math.Abs(ssr / n0 - 2) < 1e-9);
+        var full = new Economy.State { Collection = 1 }; var half = new Economy.State { Collection = 0.5 };
+        Check("圖鑑加成：收齊掛機兩倍、一半 1.5 倍", Math.Abs(Economy.Accrue(full, 1, null) - 2) < 1e-9 && Math.Abs(Economy.Accrue(half, 1, null) - 1.5) < 1e-9);
+        Check("圖鑑加成：互動獎勵也吃", Economy.Reward(full, "play", 0, new Dictionary<string, double>()) == 10);
 
         // 升級、超頻、餵食
         var w = new Economy.State { Tokens = 1600 };
