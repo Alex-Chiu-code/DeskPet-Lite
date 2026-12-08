@@ -33,7 +33,7 @@ namespace CrossPet
         const double FriendGap = 12;      // 走到朋友旁邊時留的空隙（DIP）
         const double JumpHeight = 70;     // 原地跳多高（DIP）
 
-        sealed class Walk { public double TargetX, Speed, Until; public int Dir; public ITossBody Friend; public bool Clearing, Cuddle; public FoodWindow Food; }
+        sealed class Walk { public double TargetX, Speed, Until; public int Dir; public ITossBody Friend; public bool Clearing, Cuddle, Treat; public FoodWindow Food; }
         const double MaxWalk = 15;        // 一趟最多走幾秒（兩隻互相找、目標一直動時也會停）
         static readonly Dictionary<ITossBody, Walk> walks = new Dictionary<ITossBody, Walk>();
         static DispatcherTimer timer;
@@ -103,6 +103,17 @@ namespace CrossPet
                 var target = Math.Max(floor.L + half, Math.Min(floor.R - half, c.X - cdir * half * 0.6));
                 walks[b] = new Walk { Dir = cdir, Speed = speed, TargetX = target, Until = Toss.Now + MaxWalk, Cuddle = true };
                 b.TossJs($"wanderDir({cdir})");
+                Begin();
+                return;
+            }
+            if (kind == "treat")
+            {
+                // 請客（Food.cs）：走到要送的那隻旁邊，到了把點心放下
+                var t = Foods.TreatFor(b);
+                if (t == null) { b.TossJs("wanderDone('none')"); return; }
+                walks[b] = new Walk { Friend = t.Value.taker, Speed = speed, Until = Toss.Now + MaxWalk, Treat = true };
+                if (!Retarget(b, me, walks[b])) { walks.Remove(b); b.TossJs("wanderDone('none')"); return; }
+                b.TossJs($"wanderDir({walks[b].Dir})");
                 Begin();
                 return;
             }
@@ -228,6 +239,7 @@ namespace CrossPet
         static void Arrive(ITossBody b, Walk w)
         {
             if (w.Cuddle) { Finish(b, "cuddle"); return; }
+            if (w.Treat) { Finish(b, "treat"); Foods.TreatArrived(b); return; }   // 請客：到了就放下，不用找空位
             if (w.Food != null)
             {
                 var f = w.Food;

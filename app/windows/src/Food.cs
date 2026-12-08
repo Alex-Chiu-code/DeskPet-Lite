@@ -94,7 +94,7 @@ namespace CrossPet
         static bool OnFloor(TossPhysics.Mover m, double dpi) =>
             Math.Abs(m.Bottom - GearWindow.FloorY(Forms.Screen.FromPoint(new Point((int)((m.Left + m.Right) / 2), (int)m.Bottom - 2)))) < 14 * dpi;
 
-        static FoodWindow Spawn(Kind k, double x, double y, Forms.Screen s)
+        static FoodWindow Spawn(Kind k, double x, double y, Forms.Screen s, bool toss = true)
         {
             Image img;
             try { img = Image.FromFile(Path.Combine(Dir, k.Id + ".png")); } catch (Exception e) { Store.Log("點心的圖讀不到: " + e.Message); return null; }
@@ -106,7 +106,7 @@ namespace CrossPet
             items.Add(f);
             f.Show();
             f.Render();
-            f.Launch((rnd.NextDouble() * 2 - 1) * 60 * dpi, -120 * dpi);
+            f.Launch(toss ? (rnd.NextDouble() * 2 - 1) * 60 * dpi : 0, toss ? -120 * dpi : 0);
             Gears.Restack();
             if (inviteTimer == null)
             {
@@ -126,8 +126,11 @@ namespace CrossPet
             if (!recent.TryGetValue(b, out var r)) recent[b] = r = new List<double>();
             r.RemoveAll(t => now - t > FeastWindow);
             r.Add(now);
-            Wallet.Count("feed");
-            b.TossJs($"eatFood({Pet.Q(k.Name)}, {Pet.Q(k.Drink ? "drink" : "food")}, {Pet.Q(Url(k))}, {(r.Count >= 3 && !k.Drink ? "true" : "false")})");
+            var giver = item?.TreatBy;
+            Wallet.Count(giver != null ? "treat" : "feed");
+            var from = giver != null ? CharOf(giver) : null;
+            b.TossJs($"eatFood({Pet.Q(k.Name)}, {Pet.Q(k.Drink ? "drink" : "food")}, {Pet.Q(Url(k))}, {(r.Count >= 3 && !k.Drink ? "true" : "false")}, {Pet.Q(from ?? "")})");
+            if (giver != null && giver.TossReady) giver.TossJs("treatThanked()");
         }
 
         public static void Remove(FoodWindow f)
@@ -209,6 +212,78 @@ namespace CrossPet
             }
         }
 
+        // ---------------- 請客（AIC）：活潑模式偶爾一隻帶點心走去送朋友，放在朋友旁邊，朋友走過來吃。不花 Token ----------------
+
+        const double TreatMin = 360, TreatMax = 600;   // 隔多久一次（秒），隨機
+        static DispatcherTimer treatTimer;
+        static double nextTreat;
+        static readonly Dictionary<ITossBody, (ITossBody taker, Kind kind, double until)> treats = new Dictionary<ITossBody, (ITossBody, Kind, double)>();
+        /// <summary>各角色愛吃的（請客時六成帶對方愛吃的，不然帶自己愛吃的）</summary>
+        static readonly Dictionary<string, string[]> Likes = new Dictionary<string, string[]>
+        {
+            ["claude"] = new[] { "tea", "cake", "strawberry" }, ["deepseek"] = new[] { "rice", "onigiri", "dango" },
+            ["gemini"] = new[] { "banana", "strawberry", "dango" }, ["glm"] = new[] { "cake", "donut", "boba" },
+            ["gpt"] = new[] { "strawberry", "cake", "tea" }, ["qwen"] = new[] { "boba", "dango", "donut" },
+            ["kimi"] = new[] { "candy", "strawberry", "tea" }, ["grok"] = new[] { "donut", "boba", "cake" },
+            ["doubao"] = new[] { "bento", "onigiri", "boba" },
+        };
+
+        public static string CharOf(ITossBody b) => b is Pet p ? p.CurrentCharacter : b is Companion c ? c.Character : null;
+        static string BaseOf(ITossBody b) => (CharOf(b) ?? "").Replace("egg-", "").Split('-')[0];
+        public static bool TreatsOn => !(Store.Settings.TryGetValue("treats", out var v) && v is bool on && !on);
+
+        /// <summary>主桌寵起來時開一次（之後自己排）</summary>
+        public static void StartTreats()
+        {
+            if (treatTimer != null) return;
+            nextTreat = Toss.Now + TreatMin / 3 + rnd.NextDouble() * (TreatMax - TreatMin) / 3;   // 第一次早一點（2～3 分鐘），看得到
+            treatTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(10) };
+            treatTimer.Tick += (_, __) => TreatTick();
+            treatTimer.Start();
+        }
+
+        static void TreatTick()
+        {
+            var now = Toss.Now;
+            foreach (var g in treats.Keys.ToList()) if (now > treats[g].until) treats.Remove(g);
+            if (now < nextTreat || !Modes.IsLively || !TreatsOn) return;
+            var free = Toss.Bodies.Where(b => b.TossReady && !Play.IsPlaying(b) && !Wander.IsWalking(b) && !Toss.IsMoving(b)
+                && Toss.TryRead(b, out var m) && OnFloor(m, b.TossDpi)).ToList();
+            if (free.Count < 2) return;
+            nextTreat = now + TreatMin + rnd.NextDouble() * (TreatMax - TreatMin);
+            var giver = free[rnd.Next(free.Count)];
+            Toss.TryRead(giver, out var gm);
+            var floor = GearWindow.FloorY(Forms.Screen.FromPoint(new Point((int)((gm.Left + gm.Right) / 2), (int)gm.Bottom - 2)));
+            var taker = free.Where(b => b != giver && !IsFull(b) && Toss.TryRead(b, out var tm) && Math.Abs(tm.Bottom - floor) < 14 * b.TossDpi)
+                .OrderBy(b => { Toss.TryRead(b, out var tm); return Math.Abs((tm.Left + tm.Right) / 2 - (gm.Left + gm.Right) / 2); }).FirstOrDefault();
+            if (taker == null) return;
+            var pool = rnd.NextDouble() < 0.6 && Likes.TryGetValue(BaseOf(taker), out var tl) ? tl : Likes.TryGetValue(BaseOf(giver), out var gl) ? gl : null;
+            var kind = pool != null ? Of(pool[rnd.Next(pool.Length)]) : Menu[rnd.Next(Menu.Length)];
+            treats[giver] = (taker, kind, now + 30);
+            giver.TossJs($"treatGo({Pet.Q(kind.Name)}, {Pet.Q(Url(kind))})");   // 她閒著就發 wander:'treat' 回來
+        }
+
+        /// <summary>Wander 的 treat：她要送給誰、送什麼（沒有就 null）</summary>
+        public static (ITossBody taker, Kind kind)? TreatFor(ITossBody giver)
+        {
+            if (!treats.TryGetValue(giver, out var t) || !t.taker.TossReady) return null;
+            return (t.taker, t.kind);
+        }
+
+        /// <summary>走到朋友旁邊了：點心放在兩隻中間的地上（只給她），叫她來吃</summary>
+        public static void TreatArrived(ITossBody giver)
+        {
+            if (!treats.TryGetValue(giver, out var t)) return;
+            treats.Remove(giver);
+            if (!t.taker.TossReady || !Toss.TryRead(giver, out var gm) || !Toss.TryRead(t.taker, out var tm) || IsFull(t.taker)) { giver.TossJs("treatMissed()"); return; }
+            var x = ((gm.Left + gm.Right) / 2 + (tm.Left + tm.Right) / 2) / 2;
+            var f = Spawn(t.kind, x, gm.Top + (gm.Bottom - gm.Top) * 0.5, Forms.Screen.FromPoint(new Point((int)x, (int)gm.Bottom - 2)), false);
+            if (f == null) return;
+            f.ClaimedBy = t.taker; f.ClaimUntil = Toss.Now + ClaimSecs; f.TreatBy = giver;
+            invited.Remove(t.taker);
+            giver.TossJs("treatGive()");
+        }
+
         // ---------------- 掉落（很簡單的重力：落在那塊螢幕的地面，彈一下就停） ----------------
 
         public static void Wake()
@@ -244,6 +319,7 @@ namespace CrossPet
         public bool Eaten;
         public double RestSince;
         public ITossBody ClaimedBy; public double ClaimUntil;
+        public ITossBody TreatBy;   // 請客：誰送的
         readonly List<(double t, double x, double y)> trail = new List<(double, double, double)>();
         double grabDx, grabDy;
 

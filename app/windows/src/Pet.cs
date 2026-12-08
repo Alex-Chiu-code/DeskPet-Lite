@@ -197,6 +197,7 @@ namespace CrossPet
                     ready = true;
                     if (mainAway) { UpdatePageHidden(); Js("setMainAway(true)"); }
                     Wallet.Init();   // Token 錢包（Wallet.cs）：開始掛機
+                    Foods.StartTreats();   // 活潑模式偶爾互相請客（Food.cs）
                     Gears.Init(this);   // 遊樂器材：擺著的擺回去（活潑模式才出現）   // 主桌寵在家：頁面照常跑，但當成藏著（不演動畫）、不算在場
                     // 多桌寵：開關關著時頁面不會再發列表，額外的窗口直接關掉；開著時等頁面熱身完發完整列表再對齊（崩潰恢復、渲染出錯重啟後也一樣）
                     CompanionsMainReloaded();
