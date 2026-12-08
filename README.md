@@ -98,7 +98,7 @@ DeskPet-Lite 新增的美術都是同一套畫風「星月公主風」：象牙�
 
 ## 安裝
 
-需要 Windows 10 或 11。
+需要 Windows 10 或 11。不用另外裝 Python 或其他套件，需要的都在壓縮檔裡。畫面用的是系統的「Microsoft Edge WebView2 執行環境」：Windows 11 內建，大多數 Windows 10 也已經有；如果缺，打開時會提示並帶你到微軟官網下載，裝完再開就好。
 
 1. 到 [Releases](../../releases/latest) 下載 `DeskPet-Lite-Windows.zip`，解壓縮。
 2. 點兩下 `DeskPet-Lite.exe` 就能用。想開機自動啟動，就點兩下 `install.cmd`。
