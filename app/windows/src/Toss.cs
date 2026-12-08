@@ -77,6 +77,7 @@ namespace CrossPet
         public static void KeepAboveFloor(ITossBody b)
         {
             if (!b.TossReady || moving.ContainsKey(b) || Wander.IsWalking(b) || Play.IsPlaying(b) || RaceTrack.Runs(b) || !Read(b, out var m)) return;
+            if (Gravity && b.TossInsets == null) return;   // 活潑模式：剛出來還沒量到人物範圍，照預設範圍拉會一下跳到地上（使用者 2026-12-08）；陪伴模式照舊
             RefreshScreensSoon();
             var floor = TossPhysics.Nearest(screens, (m.Left + m.Right) / 2, (m.Top + m.Bottom) / 2).Work;
             if (!TossPhysics.Grounded(m, screens) || m.Bottom <= floor.B + 1) return;
@@ -128,6 +129,7 @@ namespace CrossPet
         public static bool Settle(ITossBody b)
         {
             if (!Gravity || !b.TossReady || moving.ContainsKey(b) || Platforms.IsRiding(b) || Play.IsPlaying(b) || RaceTrack.Runs(b) || !Read(b, out var m)) return false;   // 賽跑中：跑道錯開懸在半空，不掉
+            if (b.TossInsets == null) return false;   // 剛出來還沒量到人物範圍：先別掉（照預設範圍算會掉錯高度，量好後又一下跳到地上）
             RefreshScreensSoon();
             if (TossPhysics.Grounded(m, screens)) return false;
             if (TossPhysics.OnLedge(m, Platforms.Ledges) >= 0) { Platforms.TryRide(b); return false; }   // 站在視窗頂上（例如重開後）：跟著那個視窗
