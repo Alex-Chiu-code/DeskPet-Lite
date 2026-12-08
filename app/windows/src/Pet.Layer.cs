@@ -27,7 +27,7 @@ namespace CrossPet
         static string LayerMode => Store.Settings.TryGetValue("layer", out var v) && v is string s && (s == "ai" || s == "normal") ? s : "always";
         static bool HideFullscreen => !(Store.Settings.TryGetValue("hideFullscreen", out var v) && v is bool b && !b);
         readonly Dictionary<string, (string pose, DateTime at)> lastPose = new Dictionary<string, (string, DateTime)>();
-        bool frontIsAI, frontIsShell, hiddenForFullscreen;
+        bool frontIsAI, frontIsShell, hiddenForFullscreen, fullscreenFront;
 
         bool AIActive()
         {
@@ -81,13 +81,17 @@ namespace CrossPet
             if (Host == null || hwnd == IntPtr.Zero) return;
             if (userHidden) return;   // 你用快捷鍵藏起來了：什麼都別把她翻出來
             // 全屏時隱藏；全屏的是 AI 程序（對照表裡有的，專心和 AI 幹活）照常顯示，和 macOS 一致
-            var hide = HideFullscreen && !fullscreenOverride && !frontIsAI && companions.Values.Any(c => c.IsOpen && Native.InFullscreen(c.Hwnd));   // 有一隻站在全屏的那塊螢幕上：大家一起藏（打遊戲時省資源）
+            var fullscreen = companions.Values.Any(c => c.IsOpen && Native.InFullscreen(c.Hwnd));
+            var hide = HideFullscreen && !fullscreenOverride && !frontIsAI && fullscreen;   // 有一隻站在全屏的那塊螢幕上：大家一起藏（打遊戲時省資源）
             if (hide != hiddenForFullscreen)
             {
                 hiddenForFullscreen = hide;
                 Store.Log(hide ? $"全屏中，先藏起來（前臺 {Native.ForegroundExe()}）" : "退出全屏，出來了");
                 SetConcealed(hide);
             }
+            // 全屏開始、結束時沒藏（設定不藏、你叫她們出來、全屏的是 AI 程式）：重新置頂一次。
+            // 開始時從工作列下面拿出來浮到全屏程式上，結束時再塞回工作列下面（Native.TuckUnderTaskbar）
+            if (fullscreen != fullscreenFront) { fullscreenFront = fullscreen; if (!concealed && Host.Topmost) Raise(); }
             var top = ZOrderRule.Top(LayerMode, LayerMode == "ai" && AIActive(), frontIsShell);   // 「跟著 AI」時前臺是桌面也置頂（見 ZOrderRule.Top）
             if (Host.Topmost == top || surfacing) return;
             // 原本被別的窗口擋著、要浮上來：先藏起來，換完層級再淡入（沒被擋住就直接換，免得閃一下）

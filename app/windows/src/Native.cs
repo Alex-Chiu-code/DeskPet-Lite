@@ -70,8 +70,12 @@ namespace CrossPet
         public static void TuckUnderTaskbar(IntPtr hwnd)
         {
             if (hwnd == IntPtr.Zero || (GetWindowLong(hwnd, GWL_EXSTYLE) & 0x8) == 0) return;   // WS_EX_TOPMOST：不置頂時工作列本來就在上面
+            // 她這塊螢幕有全屏程式：工作列被系統壓到全屏程式下面了，跟著塞到工作列下面就看不見（使用者 2026-12-08：全屏不藏時要浮在全屏程式上）
+            if (InFullscreen(hwnd)) return;
             var bar = TaskbarOver(hwnd);
             if (bar == IntPtr.Zero) return;
+            // 工作列自己不在最上層（全屏剛結束、系統還沒把它放回去）：插到它下面會連置頂一起丟掉，之後就一直躲在別的視窗後面（使用者 2026-12-08）
+            if (!IsTopmost(bar)) return;
             var n = 0;
             for (var above = GetWindow(hwnd, 3); above != IntPtr.Zero && n < 256; above = GetWindow(above, 3), n++)   // GW_HWNDPREV
                 if (above == bar) return;
@@ -113,7 +117,7 @@ namespace CrossPet
                 if (windows.Contains(w)) return w;
             return IntPtr.Zero;
         }
-        static bool IsTopmost(IntPtr h) => (GetWindowLong(h, GWL_EXSTYLE) & 0x8) != 0;   // WS_EX_TOPMOST
+        public static bool IsTopmost(IntPtr h) => (GetWindowLong(h, GWL_EXSTYLE) & 0x8) != 0;   // WS_EX_TOPMOST
         /// <summary>把 w 放到 target 正上面，置頂與否跟著 target，不搶焦點。已經在正上面就不動</summary>
         public static void PlaceAbove(IntPtr w, IntPtr target)
         {

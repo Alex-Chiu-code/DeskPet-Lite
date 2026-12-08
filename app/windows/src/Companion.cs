@@ -451,6 +451,7 @@ namespace CrossPet
                 Host.Topmost = top;
                 if (!top) Native.DropFromTop(hwnd); else Raise();
             }
+            else if (top && !concealedShown && !Native.IsTopmost(hwnd)) Raise();   // 該置頂卻被系統擠出最上層了（全屏剛結束時的工作列）：放回去
         }
 
         // ---------------- 貼邊（規則同主桌寵，見 Pet.Dock.cs；跑不跑出來只看她自己的狀態） ----------------
