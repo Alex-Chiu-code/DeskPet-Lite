@@ -193,7 +193,7 @@ namespace CrossPet
 
     sealed class BalconyWindow : Forms.Form
     {
-        public const double DefaultW = 300, MinW = 140, MaxW = 900;   // DIP
+        public const double DefaultW = 300, MinW = 150, MaxW = 900;   // DIP
         const double PlaceholderH = 72, PlaceholderFloor = 0.62;     // 暫代圖：高 72 DIP，腳踩在 62% 的地方（上面是身後的欄杆、下面是石板正面）
         const double EndGrab = 14;                                   // 兩端這麼寬（DIP）拖了是改寬度
 
