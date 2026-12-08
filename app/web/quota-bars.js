@@ -13,7 +13,7 @@
   function shortWhen(sec, nowSec) {
     const d = new Date(sec * 1000), ahead = sec - nowSec
     if (ahead < 86400) return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
-    if (ahead < 7 * 86400) return `周${WEEK[d.getDay()]}`
+    if (ahead < 7 * 86400) return `週${WEEK[d.getDay()]}`
     return `${d.getMonth() + 1}/${d.getDate()}`
   }
 

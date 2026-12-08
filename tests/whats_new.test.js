@@ -70,16 +70,4 @@ test('真實文案：格式齊全', () => {
   for (let i = 1; i < W.LIST.length; i++) assert.ok(W.newer(W.LIST[i - 1].version, W.LIST[i].version), '從新到舊')
 })
 
-test('峰谷時段那條說明換衣服在「角色」頁選（1.3.8 從額度頁搬過去了）', () => {
-  const item = W.LIST.flatMap(v => v.items).find(i => i.title === '峰谷時段')
-  assert.match(item.text, /「角色」頁/)
-})
-
-test('多桌寵那條：在下一版裡，「去設置 ›」跳到「角色」頁的開關', () => {
-  const v = W.LIST.find(v => v.items.some(i => i.title === '多桌寵'))
-  assert.ok(v, '有「多桌寵」這一條')
-  assert.ok(W.newer(v.version, '1.3.8'), v.version)
-  const item = v.items.find(i => i.title === '多桌寵')
-  assert.deepStrictEqual(item.go, { tab: 'character', key: 'multiPets' })
-  assert.match(item.text, /集合/)
-})
+// 「峰谷時段」「多桌寵」那兩條是 CrossPet 原版的新功能文案；DeskPet-Lite 換成自己的版本紀錄（0.1.0 起），這兩條測試拿掉了
