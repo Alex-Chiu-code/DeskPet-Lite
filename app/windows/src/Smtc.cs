@@ -1,8 +1,9 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Threading;
 using Windows.Foundation;
+using Windows.Media;
 using Windows.Media.Control;
 using Windows.Storage.Streams;
 
@@ -22,6 +23,8 @@ namespace CrossPet
             public bool Playing;
             public double Position, Duration;          // 秒
             public bool CanPrev, CanNext, CanSeek;
+            public bool Shuffle, Repeat, CanShuffle, CanRepeat;   // Repeat = 單曲重複；App 沒開放就 Can* = false（按鈕變灰）
+            public double? Volume;                                 // 那個程式自己的音量 0～100（音量混合器那條）；找不到它的聲音 = null
         }
 
         static GlobalSystemMediaTransportControlsSessionManager manager;
@@ -112,7 +115,13 @@ namespace CrossPet
                     CanPrev = pb?.Controls?.IsPreviousEnabled ?? false,
                     CanNext = pb?.Controls?.IsNextEnabled ?? false,
                     CanSeek = pb?.Controls?.IsPlaybackPositionEnabled ?? false,
+                    CanShuffle = pb?.Controls?.IsShuffleEnabled ?? false,
+                    CanRepeat = pb?.Controls?.IsRepeatEnabled ?? false,
+                    Shuffle = pb?.IsShuffleActive ?? false,
+                    Repeat = pb?.AutoRepeatMode == MediaPlaybackAutoRepeatMode.Track,
                 };
+                var vol = AppVolume.Get(Process(s.SourceAppUserModelId));
+                if (vol != null) info.Volume = Math.Round(vol.Value * 100);
                 // 時間：Windows 只在 App 回報時更新 Position，播放中要自己加上經過的時間
                 if (tl != null)
                 {
@@ -180,7 +189,32 @@ namespace CrossPet
             return n.Length > 0 ? char.ToUpper(n[0]) + n.Substring(1) : n;
         }
 
+        /// <summary>App 的程序名（給音量混合器找它）：Spotify、chrome、msedge……</summary>
+        static string Process(string id)
+        {
+            switch (AppName(id))
+            {
+                case "Spotify": return "Spotify";
+                case "Chrome": return "chrome";
+                case "Edge": return "msedge";
+                case "Firefox": return "firefox";
+                case "KKBOX": return "KKBOX";
+                case "媒體播放器": return "Microsoft.Media.Player";
+            }
+            var n = id ?? "";
+            var bang = n.IndexOf('!'); if (bang > 0) n = n.Substring(0, bang);
+            return Path.GetFileNameWithoutExtension(n);
+        }
+
         // ---- 遙控 ----
+        public static async void SetShuffle(bool on) { try { if (session != null) await Wait(session.TryChangeShuffleActiveAsync(on)); } catch { } Report(); }
+        public static async void SetRepeat(bool on)
+        {
+            try { if (session != null) await Wait(session.TryChangeAutoRepeatModeAsync(on ? MediaPlaybackAutoRepeatMode.Track : MediaPlaybackAutoRepeatMode.None)); } catch { }
+            Report();
+        }
+        /// <summary>只調那個程式的音量（0～100）；瀏覽器是整個瀏覽器一起</summary>
+        public static void SetVolume(double v) { if (session != null) AppVolume.Set(Process(session.SourceAppUserModelId), (float)(v / 100)); }
         public static async void Toggle() { try { if (session != null) await Wait(session.TryTogglePlayPauseAsync()); } catch { } }
         public static async void Next() { try { if (session != null) await Wait(session.TrySkipNextAsync()); } catch { } }
         public static async void Prev() { try { if (session != null) await Wait(session.TrySkipPreviousAsync()); } catch { } }

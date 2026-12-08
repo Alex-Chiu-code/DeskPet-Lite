@@ -32,7 +32,7 @@ body { font: 13px/1.4 -apple-system, "Microsoft JhengHei UI", "PingFang TC", "Se
   background: rgba(255,255,255,.75); border: 1px solid var(--line); }
 #src button { border: none; background: none; font: inherit; font-size: 11.5px; padding: 2px 10px; border-radius: 999px; color: var(--muted); cursor: pointer; }
 #src button.on { background: var(--acc); color: #fff; font-weight: 700; }
-body.ext #b-shuffle, body.ext #b-repeat, body.ext #vol, body.ext #spk { visibility: hidden; }
+.btn.na, .track.na, #spk.na { opacity: .35; }
 body.ext #listHead { cursor: default; }
 body.ext #listHead:hover b { text-decoration: none; }
 #sub img { width: 16px; height: 16px; border-radius: 4px; vertical-align: -3px; margin-right: 5px; object-fit: cover; }
@@ -297,13 +297,24 @@ function shuffled(list, keepFirst) {
   return keepFirst && list.includes(keepFirst) ? [keepFirst, ...a] : a
 }
 function toggleShuffle() {
+  if (source === 'external') {
+    if (!ext?.CanShuffle) return flash(ext ? `${ext.App || '這個 App'} 沒開放切隨機` : '沒有在播放的音樂')
+    ext.Shuffle = !ext.Shuffle; extButtons(); post({ cmd: 'extShuffle', on: ext.Shuffle })
+    return flash(ext.Shuffle ? '隨機播放' : '照順序播')
+  }
   S.shuffle = !S.shuffle
   order = S.shuffle ? shuffled(orig, cur) : orig.slice()
   $('b-shuffle').classList.toggle('on', S.shuffle)
   save(); renderList(); scrollToCur()
   flash(S.shuffle ? '隨機播放：歌單打亂了' : '照你排的順序')
 }
-function toggleRepeat() { S.repeat = !S.repeat; $('b-repeat').classList.toggle('on', S.repeat); save(); flash(S.repeat ? '單曲重複' : '不重複') }
+function toggleRepeat() {
+  if (source === 'external') {
+    if (!ext?.CanRepeat) return flash(ext ? `${ext.App || '這個 App'} 沒開放單曲重複` : '沒有在播放的音樂')
+    ext.Repeat = !ext.Repeat; extButtons(); post({ cmd: 'extRepeat', on: ext.Repeat })
+    return flash(ext.Repeat ? '單曲重複' : '不重複')
+  }
+  S.repeat = !S.repeat; $('b-repeat').classList.toggle('on', S.repeat); save(); flash(S.repeat ? '單曲重複' : '不重複') }
 
 // ---- 畫面 ----
 const mmss = s => !isFinite(s) ? '00:00' : `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
@@ -320,12 +331,20 @@ function playBtn() {
     : '<svg viewBox="0 0 24 24" stroke="none"><path d="M7.5 4.5v15L19.5 12z"/></svg>'
 }
 function speaker() {
-  const v = muted ? 0 : S.volume
+  const v = source === 'external' ? ext?.Volume ?? 0 : muted ? 0 : S.volume
   $('spk').innerHTML = `<svg viewBox="0 0 18 16"><path d="M2 5.5h3l4-3.5v12l-4-3.5H2z" stroke="none"/>` +
     (v === 0 ? '<path d="M12 5.5l4.5 5M16.5 5.5l-4.5 5" fill="none" stroke-width="1.8" stroke-linecap="round"/>'
       : `<path d="M11.5 5.5a3.5 3.5 0 0 1 0 5" fill="none" stroke-width="1.6" stroke-linecap="round"/>` + (v > 50 ? '<path d="M13.5 3a7 7 0 0 1 0 10" fill="none" stroke-width="1.6" stroke-linecap="round"/>' : '')) + '</svg>'
 }
+let extVolAt = 0, extVolTimer = 0, extLastVol = 70
 function setVolume(v, persist = true) {
+  if (source === 'external') {
+    if (ext?.Volume == null) return flash(ext ? `找不到 ${ext.App || '這個 App'} 的聲音，音量請在那邊調` : '沒有在播放的音樂')
+    ext.Volume = Math.max(0, Math.min(100, Math.round(v))); extVolAt = Date.now()
+    setTrack($('vol'), ext.Volume / 100); speaker()
+    clearTimeout(extVolTimer); extVolTimer = setTimeout(() => post({ cmd: 'extVolume', v: ext?.Volume ?? 0 }), 60)
+    return
+  }
   S.volume = Math.max(0, Math.min(100, v))
   if (S.volume > 0) muted = false
   audio.volume = muted ? 0 : S.volume / 100
@@ -443,8 +462,11 @@ dragTrack($('seek'), f => { const dur = source === 'external' ? ext?.Duration : 
     if (audio.duration) audio.currentTime = f * audio.duration
   })
 dragTrack($('vol'), f => setVolume(Math.round(f * 100)))
-$('top').addEventListener('wheel', e => { e.preventDefault(); setVolume(S.volume + (e.deltaY < 0 ? 5 : -5)) }, { passive: false })
-$('spk').onclick = () => { if (muted || S.volume === 0) { muted = false; setVolume(S.volume || lastVol || 70) } else { lastVol = S.volume; muted = true; audio.volume = 0; speaker() } }
+$('top').addEventListener('wheel', e => { e.preventDefault(); setVolume((source === 'external' ? ext?.Volume ?? 0 : S.volume) + (e.deltaY < 0 ? 5 : -5)) }, { passive: false })
+$('spk').onclick = () => {
+  if (source === 'external') { if (ext?.Volume) { extLastVol = ext.Volume; setVolume(0) } else setVolume(extLastVol || 70); return }
+  if (muted || S.volume === 0) { muted = false; setVolume(S.volume || lastVol || 70) } else { lastVol = S.volume; muted = true; audio.volume = 0; speaker() }
+}
 
 // ---- 按鈕 ----
 $('b-play').onclick = toggle
@@ -501,14 +523,14 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft' && e.ctrlKey) prev()
 })
 
-// ---- 來源切換：本機音樂 ⇄ 正在播放（外部播放器只遙控：播放／暫停、上下首、拉時間；聲音和歌單在那個 App 裡）----
+// ---- 來源切換：本機音樂 ⇄ 正在播放（外部播放器只遙控：播放／暫停、上下首、拉時間、隨機、單曲重複（App 有開放才行）、音量（調那個 App 在 Windows 音量混合器的那條）；歌單在那個 App 裡）----
 function setSource(v, persist) {
   source = v
   document.body.classList.toggle('ext', v === 'external')
   document.querySelectorAll('#src button').forEach(x => x.classList.toggle('on', x.dataset.v === v))
   $('listHint').textContent = v === 'external' ? '歌單請在 Spotify、YouTube 那邊選' : '滑鼠靠近展開・點兩下播放・拖右邊小點點換順序'
   if (v === 'external') { if (!audio.paused) audio.pause(); setOpen(false); ext = null; extKey = '' }
-  else { ext = null; setPlaying(!audio.paused) }
+  else { ext = null; setPlaying(!audio.paused); setTrack($('vol'), S.volume / 100); speaker() }
   if (persist) post({ cmd: 'source', v })
   showTitle(); bar(); extButtons()
 }
@@ -516,6 +538,7 @@ document.querySelectorAll('#src button').forEach(x => x.onclick = () => { if (x.
 // 外殼每秒、換歌、播放／暫停時交來（沒有在播 = null）
 function setExternal(i) {
   if (source !== 'external') return
+  if (i && ext && Date.now() - extVolAt < 1500) i.Volume = ext.Volume   // 剛拉過音量條：別被還沒跟上的舊值拉回去
   ext = i
   const key = i ? [i.App, i.Title, i.Artist, !!i.Cover].join('|') : ''
   if (key !== extKey) { extKey = key; showTitle() }
@@ -527,6 +550,13 @@ function extButtons() {
   $('b-prev').classList.toggle('off', on && !ext?.CanPrev)
   $('b-next').classList.toggle('off', on && !ext?.CanNext)
   $('b-play').classList.toggle('off', on && !ext)
+  $('b-shuffle').classList.toggle('na', on && !ext?.CanShuffle)
+  $('b-repeat').classList.toggle('na', on && !ext?.CanRepeat)
+  $('b-shuffle').classList.toggle('on', on ? !!ext?.Shuffle : !!S.shuffle)
+  $('b-repeat').classList.toggle('on', on ? !!ext?.Repeat : !!S.repeat)
+  const noVol = on && ext?.Volume == null
+  $('vol').classList.toggle('na', noVol); $('spk').classList.toggle('na', noVol)
+  if (on) { if (ext?.Volume != null) setTrack($('vol'), ext.Volume / 100); speaker() }
 }
 
 theme('#e8763a'); playBtn(); speaker(); fit()

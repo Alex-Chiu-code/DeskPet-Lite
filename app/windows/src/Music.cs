@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -107,6 +107,9 @@ namespace CrossPet
                 case "extToggle": Smtc.Toggle(); return;
                 case "extNext": Smtc.Next(); return;
                 case "extPrev": Smtc.Prev(); return;
+                case "extShuffle": Smtc.SetShuffle(m.TryGetValue("on", out var sh) && sh is bool bs && bs); return;
+                case "extRepeat": Smtc.SetRepeat(m.TryGetValue("on", out var rp) && rp is bool br && br); return;
+                case "extVolume": if (m.TryGetValue("v", out var vv)) Smtc.SetVolume(Convert.ToDouble(vv)); return;
                 case "extSeek": if (m.TryGetValue("s", out var sec)) Smtc.Seek(Convert.ToDouble(sec)); return;
                 case "song": if (m.TryGetValue("title", out var t) && t is string title) pet?.MusicSong(Dj, title); return;
             }

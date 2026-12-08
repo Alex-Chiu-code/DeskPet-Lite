@@ -2936,8 +2936,15 @@ function tumbleFrame(now) {
 // 陪伴模式不亂動，只有頭上偶爾冒 ♪。總管（看不見）什麼都不做。不記小本子、不動好感度 ----
 let musicOn = false, dancing = false, danceUntil = 0, danceNext = 0, nextNote = 0
 function setMusic(on) { musicOn = !!on; if (!musicOn) stopDance() }
-function musicDjStart() { if (!director) say(pick(['我來放音樂！🎧', '今天由我當 DJ～', '想聽什麼？我來放！', '交給我吧～♪'])) }
-function musicSong(t) { if (!director && t) say(pick([`🎵 ${t}`, `下一首是「${t}」～`, `🎵 ${t}！我喜歡這首`])) }
+function musicDjStart() { if (!director) sayBrief(pick(['我來放音樂！🎧', '今天由我當 DJ～', '想聽什麼？我來放！', '交給我吧～♪'])) }
+function musicSong(t) { if (!director && t) sayBrief(pick([`🎵 ${t}`, `下一首是「${t}」～`, `🎵 ${t}！我喜歡這首`])) }
+// 說一句、過一陣自己收起來（字越多留越久：2.5 秒 + 每字 0.15 秒，最多 7 秒）。不管對話框是哪種樣式都會收（使用者 2026-12-09：DJ 報歌名一直不消失）
+let briefTimer = 0
+function sayBrief(line) {
+  say(line)
+  clearTimeout(briefTimer)
+  briefTimer = setTimeout(() => { if ($('bubble').textContent === line) say('') }, Math.min(7000, 2500 + [...line].length * 150))
+}
 function stopDance() { dancing = false; $('lean').classList.remove('dance') }
 function musicNote() {
   const n = document.createElement('div')
