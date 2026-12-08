@@ -1113,10 +1113,12 @@ function show(p, urgent) {
 }
 
 // ---- 由 Swift 調用 ----
+// 預載過的立繪不再載（使用者 2026-12-08：換衣服時每隻都把全部角色的圖重載一遍，別隻的動畫會卡）
+const preloadedUrls = new Set()
 function init(m) {
   manifest = m
   for (const c of Object.values(m.characters))
-    for (const list of Object.values(c.poses)) for (const u of list) { const i = new Image(); i.onerror = () => window.chrome?.webview?.postMessage({ imageError: u }); i.src = u }   // 預加載失敗也報（頁面裡的監聽收不到）
+    for (const list of Object.values(c.poses)) for (const u of list) { if (preloadedUrls.has(u)) continue; preloadedUrls.add(u); const i = new Image(); i.onerror = () => window.chrome?.webview?.postMessage({ imageError: u }); i.src = u }   // 預加載失敗也報（頁面裡的監聽收不到）
   // 沒有當前角色時取 id 排序後的第一個：macOS 的清單是 Swift 字典序列化出來的，key 順序每次啟動都不同（Windows 本來就是排好序的）
   // 正在換角色、要換上的那個還在新清單裡：讓它換完（換衣服時外殼會重新 init）
   if (characterTarget && manifest.characters[characterTarget]) return

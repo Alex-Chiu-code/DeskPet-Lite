@@ -109,7 +109,7 @@ namespace CrossPet
                 SyncCompanions(list);
                 if (CompanionsForwarding && !was) StartForwarding();
             }
-            if (m.TryGetValue("companionsPrepare", out var prep) && prep is Dictionary<string, object> pd) PrepareCompanions(pd);
+            if (m.TryGetValue("companionsPrepare", out var prep) && prep is Dictionary<string, object> pd) { Hitch.Mark("先備夥伴視窗"); PrepareCompanions(pd); }
             if (m.TryGetValue("companionCall", out var call) && call is Dictionary<string, object> cd) CompanionCall(cd);
             if (m.TryGetValue("eggAllowed", out var ea) && ea is bool ok) eggAllowed = ok;
             if (m.TryGetValue("friendship", out var fr) && fr is object[] rows) { friendshipRows = rows; PushSettings(); }
@@ -140,6 +140,7 @@ namespace CrossPet
                     || !(info.TryGetValue("character", out var chv) && chv is string ch) || !Characters().Any(c => c.id == ch)) continue;
                 seen.Add(id);
                 if (companions.TryGetValue(id, out var c)) { c.Update(info); continue; }   // 同一個 id 換了角色（主桌寵換成她的角色，對調）：就地換
+                Hitch.Mark("夥伴登場 " + ch);
                 if (parkedCompanions.TryGetValue(ch, out var p))
                 {
                     parkedCompanions.Remove(ch);

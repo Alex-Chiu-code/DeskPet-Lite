@@ -40,6 +40,7 @@ namespace CrossPet
             if (!(Store.Settings.TryGetValue("skins", out var sv) && sv is Dictionary<string, object> sd)) Store.Settings["skins"] = sd = new Dictionary<string, object>();
             if ((sd.TryGetValue(id, out var cur) ? cur as string ?? "" : "") == skin) return;
             if (skin == "") sd.Remove(id); else sd[id] = skin;
+            Hitch.Mark("換衣服 " + id);
             Store.SaveSettings();
             LoadCharacters();
             Js($"init({ManifestJson}); refreshLook({Q(id)})");

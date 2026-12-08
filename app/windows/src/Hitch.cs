@@ -1,0 +1,50 @@
+using System;
+using System.Diagnostics;
+using System.Threading;
+using System.Windows.Threading;
+
+namespace CrossPet
+{
+    /// <summary>
+    /// 卡頓記錄（使用者 2026-12-08：換衣服、叫夥伴、擺器材時，別隻在彈跳床上會停一下）：
+    /// 器材、丟出去、賽跑的動作都是畫面執行緒每 15 毫秒挪一次視窗，畫面執行緒被別的事佔住，大家就一起停。
+    /// 背景執行緒每 0.1 秒敲一下畫面執行緒，超過 150 毫秒沒回應就記進 windows.log，附上最近做了什麼（Mark）。
+    /// 只是量，不改行為；背景執行緒大部分時間在睡，不吃資源。
+    /// </summary>
+    static class Hitch
+    {
+        const int Threshold = 150;   // 毫秒
+        static readonly Stopwatch clock = Stopwatch.StartNew();
+        static string note = "";
+        static long noteAt = -10000;
+
+        /// <summary>記一下現在在做什麼（卡住時一起寫進記錄）</summary>
+        public static void Mark(string what) { note = what; noteAt = clock.ElapsedMilliseconds; }
+
+        static bool started;
+        public static void Start(Dispatcher ui)
+        {
+            if (started) return;
+            started = true;
+            var t = new Thread(() =>
+            {
+                using (var done = new AutoResetEvent(false))
+                    while (true)
+                    {
+                        var sent = clock.ElapsedMilliseconds;
+                        ui.BeginInvoke(DispatcherPriority.Send, new Action(() => done.Set()));
+                        done.WaitOne();
+                        var ms = clock.ElapsedMilliseconds - sent;
+                        if (ms >= Threshold)
+                        {
+                            var age = clock.ElapsedMilliseconds - noteAt;
+                            var what = age < 3000 + ms ? $"{note}（{(sent - noteAt) / 1000.0:0.0} 秒前開始）" : "不知道";
+                            ui.BeginInvoke(new Action(() => Store.Log($"畫面卡了 {ms} 毫秒，最近在做：{what}")));
+                        }
+                        Thread.Sleep(100);
+                    }
+            }) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Hitch" };
+            t.Start();
+        }
+    }
+}

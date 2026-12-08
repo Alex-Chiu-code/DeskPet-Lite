@@ -554,6 +554,7 @@ namespace CrossPet
         /// <summary>右鍵「擺出器材」點了某一樣：沒擺就擺出來（主桌寵附近的空地），擺了就收起</summary>
         public static void Toggle(string id)
         {
+            Hitch.Mark("擺／收器材 " + id);
             if (IsPlaced(id)) { Remove(id); return; }
             Load();
             if (!specs.ContainsKey(id)) return;
@@ -616,6 +617,7 @@ namespace CrossPet
                 if (!specs.TryGetValue(kv.Key, out var spec)) continue;
                 if (!placed.TryGetValue(kv.Key, out var g))
                 {
+                    Hitch.Mark("開器材視窗 " + kv.Key);
                     Image img;
                     var parts = new Dictionary<string, Image>();
                     try
