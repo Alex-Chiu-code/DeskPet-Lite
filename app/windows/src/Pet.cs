@@ -72,6 +72,7 @@ namespace CrossPet
         {
             Store.SyncResources();
             current = Store.Settings.TryGetValue("character", out var c) && c is string s ? s : "claude";
+            MigrateToEqual();
 
             Host = new DirectHost(true) { Topmost = LayerMode != "normal" };
             web = Host.Web;
@@ -81,16 +82,12 @@ namespace CrossPet
                 hwnd = Host.Handle;
                 ResizeHost(Scale);
                 RestorePosition();
-                if (SavedAway) SetMainAway(true, save: false);   // 上次關掉時主桌寵在家：照樣不出來（Pet.Away.cs）
+                HideDirector();   // 大家平級：這個視窗是總管，永遠看不見（Pet.Away.cs）；不是身體，不登記丟出去 / 被撞
                 RegisterHideHotKey();
-                Toss.Register(this);   // 丟出去、被撞（DeskPet-Lite，Toss.cs）
             };
             // 拖動 / 單擊 / 右鍵：網頁收到鼠標後交給外殼（pointer 消息，見 HandlePointer），外殼照舊處理（和 macOS 版的 DragView 一樣）
             // 鼠標只在桌寵本體、氣泡、名牌、額度上才接（hitRects），窗口其餘地方穿過去，點擊直接落到後面的窗口
-            Every(TimeSpan.FromMilliseconds(250), () => { _ = UpdateHitRects(); PushVisibleArea(); MeasureNow(); body.WatchFloor(); if (!concealed) Native.TuckUnderTaskbar(hwnd); if (!dragging && !body.Sliding) { RegroundIfPending(); Toss.Settle(this); Toss.KeepAboveFloor(this); } });   // PushVisibleArea：對話框縮進螢幕裡（DeskPet-Lite）
-            Every(TimeSpan.FromMilliseconds(80), body.UpdateDockHover);
-            mouseWatch = new Wander.MouseWatch(this);
-            Every(TimeSpan.FromMilliseconds(80), () => mouseWatch.Tick(dragging));   // 活潑模式：看滑鼠、在頭上來回摸＝摸頭
+            // 大家平級：總管沒有身體——能點的範圍、貼邊、看滑鼠、站地上這些都在每隻夥伴自己那裡（Companion.cs）
             // 換了系統縮放（改了縮放、拖到縮放不同的另一塊屏幕）：窗口按新縮放重設物理像素大小，腳底不動
             Host.DpiChanged += (_, __) => ui.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
             {
@@ -108,7 +105,7 @@ namespace CrossPet
             trayMenu.Opening += (_, e) => { FillMenu(trayMenu, false); e.Cancel = false; };
             tray.ContextMenuStrip = trayMenu;
             tray.DoubleClick += (_, __) => Recenter();
-            tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) CallMainBack(); };   // 主桌寵回家了：點托盤圖示叫她回來
+            tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) CallMainBack(); };   // 畫面上一隻都沒有時：點托盤圖示叫最後互動的那隻回來
 
             // 前臺程序一變：重新置頂（別的置頂窗口激活後會蓋過來），停留半秒再按對照表換角色（啟動時窗口會來回搶焦點）
             appSwitch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
@@ -185,8 +182,7 @@ namespace CrossPet
                     if (!a.IsSuccess) { Store.Log("桌寵頁面加載失敗: " + a.WebErrorStatus); return; }
                     LoadCharacters();
                     // 不再 setShellPrepares(true)：副桌寵換成 DirectHost 後一秒開一隻不卡，一起預開好幾只反而卡（試驗 C：同時開 6 只停 206ms，1.3.9-test.13 集合時主桌寵卡很久）
-                    await core.ExecuteScriptAsync($"restoreFriendship({SavedFriendshipJson()}); restoreNotebook({SavedNotebookJson()}); init({ManifestJson}); {LinksJs}; {Modes.LivelyJs}; setCharacter({Q(current)}, true); setAuraMode({Q(AuraMode)}); setShowName({(ShowName ? "true" : "false")}); setShowMinis({(ShowMinis ? "true" : "false")}); setMinisFrom({Q(MinisFrom)}); setAgyQuotaMode({Q(AgyQuotaMode)}); setEggsEnabled({(EggsEnabled ? "true" : "false")}); setPowerSave({(PowerSave ? "true" : "false")}); setNeverSleep({(NoSleep ? "true" : "false")}); setQuotaAggregate({(QuotaAggregate ? "true" : "false")}); setCodexResets({(CodexResets ? "true" : "false")}); setPeakStyle({Q(PeakStyle)}); setQuotaStyle({Q(QuotaStyle)}); setBubbleStyle({Q(BubbleStyle)}); setPeakSkins({Store.Json.Serialize(PeakSkins)}); setPointerBridge(true); {BreakRemindersJs}; {StudyJs}");
-                    if (Store.Settings.TryGetValue("dock", out var dk) && dk is string side && EdgeDockEnabled) After(1500, () => SetDock(side));   // 上次是貼著邊的
+                    await core.ExecuteScriptAsync($"setDirector(true, {Q(current)}); restoreFriendship({SavedFriendshipJson()}); restoreNotebook({SavedNotebookJson()}); init({ManifestJson}); {LinksJs}; {Modes.LivelyJs}; setCharacter({Q(current)}, true); setAuraMode({Q(AuraMode)}); setShowName({(ShowName ? "true" : "false")}); setShowMinis({(ShowMinis ? "true" : "false")}); setMinisFrom({Q(MinisFrom)}); setAgyQuotaMode({Q(AgyQuotaMode)}); setEggsEnabled({(EggsEnabled ? "true" : "false")}); setPowerSave({(PowerSave ? "true" : "false")}); setNeverSleep({(NoSleep ? "true" : "false")}); setQuotaAggregate({(QuotaAggregate ? "true" : "false")}); setCodexResets({(CodexResets ? "true" : "false")}); setPeakStyle({Q(PeakStyle)}); setQuotaStyle({Q(QuotaStyle)}); setBubbleStyle({Q(BubbleStyle)}); setPeakSkins({Store.Json.Serialize(PeakSkins)}); setPointerBridge(true); {BreakRemindersJs}; {StudyJs}");
                     // 剛更新完（上次打開的是別的版本）：讓她說一聲
                     var last = Store.Settings.TryGetValue("lastVersion", out var lv) ? lv as string : null;
                     // 「新功能」頁看到哪一版了（設置裡的小紅點用）：沒記過時，老用戶按上次的版本算（有沒看過的就亮），新安裝按當前版本（不亮）。要在下面改掉 lastVersion 之前記
@@ -198,7 +194,6 @@ namespace CrossPet
                         if (last != null && Newer(Store.Version, last)) Js($"justUpdated({Q("v" + Store.Version)}, {Q(last)})");
                     }
                     ready = true;
-                    if (mainAway) { UpdatePageHidden(); Js("setMainAway(true)"); }
                     if (!achHooked) { achHooked = true; Wallet.Unlocked += t => Js($"achievementUnlocked({Q(t)})"); }   // 成就（Economy.cs）：她說恭喜
                     Main = this;
                     Wallet.Init();   // Token 錢包（Wallet.cs）：開始掛機
@@ -231,7 +226,7 @@ namespace CrossPet
                         if (m.ContainsKey("game")) { Games.Handle(this, m); return; }   // 小遊戲（Games.cs）
                         if (m.ContainsKey("beingPet")) { Mood.Petted(this); Wallet.Reward("pat"); return; }   // 被摸了：別隻可能吃醋（Mood.cs）、一點 Token
                         if (m.TryGetValue("aiWorking", out var aw) && aw is bool awb) { Wallet.SetWorking(this, m.TryGetValue("char", out var ac) ? ac as string : null, awb); return; }   // 演 AI 工作：Token 兩倍
-                        if (m.TryGetValue("mainAway", out var ma) && ma is bool mab) { SetMainAway(mab); return; }   // 主桌寵道別完了：藏起來（Pet.Away.cs）   // 活潑模式走動（Wander.cs）
+   // 活潑模式走動（Wander.cs）
                         HandleCompanionMessage(m);   // 多桌寵：companions / companionLeave / companionCall / eggAllowed / friendship
                         // 「新功能」卡片點了「去看看」：打開設置停在「新功能」頁
                         if (m.TryGetValue("openSettings", out var tab) && tab is string t) { if (t == "character") OpenCharacterWindow(); else OpenSettings(t); return; }

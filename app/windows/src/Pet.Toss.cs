@@ -20,7 +20,7 @@ namespace CrossPet
         void IBodyOwner.SavePlace() => SavePosition();
         IntPtr ITossBody.TossHandle => hwnd;
         double ITossBody.TossDpi => Host?.DpiScale ?? 1;
-        bool ITossBody.TossReady => Host != null && hwnd != IntPtr.Zero && !concealed && !mainAway && !sessionLocked && dock == null;
+        bool ITossBody.TossReady => false;   // 大家平級：總管不是身體（沒登記在 Toss）
         void ITossBody.TossJs(string code) => Js(code);
         void ITossBody.TossStopped() => SavePosition();
         void ITossBody.TossDock(string side) => SetDock(side);
@@ -108,7 +108,6 @@ namespace CrossPet
         }
         int measureTick;
         bool dragging => body.Dragging;
-        Wander.MouseWatch mouseWatch;
         /// <summary>每秒量一次看得見的人物（換了圖、名牌開關、立繪剛量好）：夾位置、對話框、撞牆都用最新的</summary>
         void MeasureNow() { if (++measureTick % 4 == 0 && !Toss.IsMoving(this) && !Play.Holds(this)) _ = MeasureToss(); }
 

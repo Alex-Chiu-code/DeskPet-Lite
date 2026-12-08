@@ -59,10 +59,9 @@ namespace CrossPet
         {
             var until = Studying ? Pet.Num(Math.Round(EpochMs(studyUntil))) : "0";
             var all = AllCompanions.ToList();
-            var speakers = (mainAway ? 0 : 1) + all.Count;
-            var who = speakers > 0 ? studyRnd.Next(speakers) : -1;
-            var i = mainAway ? 0 : 1;
-            if (!mainAway) Js($"setStudy({until}, {Q(ev)}, {(who == 0 ? "true" : "false")}, {studyMinutes})");
+            var who = all.Count > 0 ? studyRnd.Next(all.Count) : -1;
+            var i = 0;
+            Js($"setStudy({until}, {Q(ev)}, false, {studyMinutes})");   // 總管也要知道（計時、記小本子），但不說話
             foreach (var c in all) { c.Js($"setStudy({until}, {Q(ev)}, {(who == i ? "true" : "false")}, {studyMinutes})"); i++; }
         }
     }

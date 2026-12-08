@@ -65,8 +65,8 @@ namespace CrossPet
             if (parts[0] != "ok") { NotePet(id, null, "skipped", parts[0]); return; }
             var target = parts.Length > 1 ? parts[1] : "";
             if (target == "") { NotePet(id, null, "skipped", "secretary"); return; }
-            if (target != current && Standing(target)) { NotePet(id, null, "skipped", "standing"); return; }
-            if (target != current) SwitchTo(target, "event");
+            // 大家平級（決定 1b）：不換角色；她站在畫面上的話狀態已經送到她那裡了
+            NotePet(id, null, "skipped", Standing(target) ? "standing" : "not-on-screen");
         }
 
         string ForegroundCharacter(string exe)

@@ -36,7 +36,7 @@ namespace CrossPet
         string sentRunning;
         bool runningInFlight;
 
-        static bool MultiPetsOn => Store.Flag("multiPets");
+        static bool MultiPetsOn => true;   // 大家平級：畫面上每一隻都是夥伴，一直開著（設定開關第 4 批拿掉）
         static string PetsRest => Store.Settings.TryGetValue("petsRest", out var v) && (v as string == "stay" || v as string == "open") ? (string)v : "auto";
         /// <summary>固定主桌寵：""= 跟著規則換；存的角色已經不在了也當沒固定</summary>
         string MainPet => Store.Settings.TryGetValue("mainPet", out var v) && v is string s && Characters().Any(c => c.id == s) ? s : "";
@@ -61,6 +61,7 @@ namespace CrossPet
 
         /// <summary>新開的那隻放哪（物理像素）：記過位置（origin-&lt;key&gt;，還在某塊屏幕上）就回到那裡，夾進那塊屏幕的工作區；
         /// 壓著站著的窗口（主桌寵或別的額外那隻），或者佔了後面幾隻要用的格子（剩下的不夠放），就不用它，改挑主桌寵旁邊第一個空著的格子（CompanionPlace.Slots）。
+        /// 大家平級：主桌寵窗口（總管）看不見，不算佔位，只當排格子的錨點（它停在原本主桌寵的位置）。
         /// 格子按這一輪一共要站幾隻（companionTarget）排：以前按已經站著幾隻排，前後兩套格子對不上就疊在一起了（11-02，同 Mac）</summary>
         internal (int x, int y) CompanionOrigin(string key, int w, int h)
         {
@@ -84,7 +85,7 @@ namespace CrossPet
                 {
                     r = CompanionPlace.Clamp(r, Box(scr.WorkingArea));
                     var left = CompanionPlace.FreeSlots(planned, others.Concat(new[] { r })).Count;
-                    if (Clear(r, new[] { main }.Concat(others)) && left >= total - others.Count - 1) return ((int)r.X, (int)r.Y);
+                    if (Clear(r, others) && left >= total - others.Count - 1) return ((int)r.X, (int)r.Y);
                 }
             }
             var free = slots.Cast<CompanionPlace.Rect?>().FirstOrDefault(s => Clear(s.Value, others));
@@ -287,9 +288,7 @@ namespace CrossPet
         /// <summary>固定主桌寵由外殼自己生效（頁面只記著）：開關開著、固定了某個角色，就把主桌寵換成她</summary>
         void ApplyMainPet()
         {
-            var id = MainPet;
-            if (!MultiPetsOn || id == "" || id == current) return;
-            SwitchTo(id, "manual", "mainPet");
+            // 大家平級：沒有主桌寵可固定了（設定項第 4 批拿掉）
         }
 
         /// <summary>共用的設置變了，額外那幾只跟著（HandleSettings 裡調）</summary>
@@ -504,31 +503,15 @@ namespace CrossPet
 
         /// <summary>這個角色已經有一隻夥伴站在畫面上（自動跟隨不換成她：換了會和那隻對調位置）</summary>
         bool Standing(string id) => companions.Values.Any(c => c.IsOpen && c.Character == id);
-        /// <summary>「跟隨前臺」要換角色：開關開著時先問頁面（固定了主桌寵、要換成的已經有一隻站著：不換）；關著時照舊直接換。
-        /// 答覆回來時前臺變了、手動換了人、頁面重載了（followEventGeneration 變了）就作廢</summary>
-        void FollowTo(string id, string why, string exe)
-        {
-            if (Standing(id)) return;   // 不分主次（使用者 2026-12-08）：她已經站在畫面上，自動跟隨不換，免得兩隻對調位置
-            if (!MultiPetsOn) { SwitchTo(id, why, exe); return; }
-            _ = FollowToAsk(id, why, exe);
-        }
-        async Task FollowToAsk(string id, string why, string exe)
-        {
-            var generation = followEventGeneration;
-            var standing = companions.Values.Select(c => c.Character).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray();
-            var input = Store.Json.Serialize(new Dictionary<string, object> { ["foregroundId"] = id, ["current"] = current, ["mainPet"] = MainPet, ["standing"] = standing });
-            var answer = await Eval($"FollowPolicy.foregroundTarget(Object.assign({input}, {{ mainClaimed: mainClaimed() }}))");   // 主桌寵的角色最近有會話就不換（誰先來誰當）
-            string target;
-            try { target = Store.Json.Deserialize<string>(answer); } catch { target = null; }
-            if (target != id || id == current || generation != followEventGeneration || !ready || Paused || Native.ForegroundExe() != exe) return;
-            SwitchTo(id, why, exe);
-        }
+        /// <summary>「跟隨前臺」以前會把主桌寵換成前臺那個 AI 的角色。大家平級（使用者 2026-12-08，決定 1b）：
+        /// 只讓已經站在畫面上的秘書演（狀態本來就由 ForwardToPlayers 送到她那裡），不叫人出來、不換角色，所以這裡不做事</summary>
+        void FollowTo(string id, string why, string exe) { }
         // ---------------- 寵物賽跑請人來湊（Games.cs 的 RaceTrack；照 HD：場上不夠 4 隻就臨時請沒在場上的角色，跑完請回去） ----------------
         /// <summary>沒在場上的角色（不含彩蛋），亂排</summary>
         internal List<string> RaceCandidates(ICollection<string> onScreen)
         {
             var rnd = new Random();
-            return Characters().Select(c => c.id).Where(id => id != CurrentCharacter && !onScreen.Contains(id)).OrderBy(_ => rnd.Next()).ToList();
+            return Characters().Select(c => c.id).Where(id => !onScreen.Contains(id)).OrderBy(_ => rnd.Next()).ToList();
         }
         internal void RaceCall(string id) => CallCompanion(id);
         /// <summary>臨時來的請回去（頁面從集合名單拿掉，外殼照新名單關窗口）</summary>

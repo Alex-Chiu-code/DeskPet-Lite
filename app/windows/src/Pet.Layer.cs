@@ -49,7 +49,7 @@ namespace CrossPet
             concealed = c;
             Host.ForcePassThrough = c;   // 藏著時鼠標穿過整個窗口
             if (c) { openMenu?.Close(); Host.SetVisible(false); if (hwnd != IntPtr.Zero) Native.DropFromTop(hwnd); }
-            else if (!mainAway) { Host.SetVisible(true); Raise(); }   // 主桌寵回家了（Pet.Away.cs）：藏著的同伴出來，她不出來
+            else Raise();   // 總管自己永遠看不見（Pet.Away.cs），出來的是夥伴們
             UpdatePageHidden();
             SyncCompanionWindows();   // 多桌寵：額外那幾只一起藏 / 一起出來
             Gears.Sync();             // 遊樂器材也一起
@@ -58,12 +58,11 @@ namespace CrossPet
         /// 置頂（層級要求置頂、又沒在隱身時）
         void Raise()
         {
-            if (!concealed && !mainAway && Host.Topmost && hwnd != IntPtr.Zero) Native.BringToTop(hwnd);
             foreach (var c in AllCompanions) c.Raise();   // 多桌寵：額外那幾只也回到最上層
         }
         void UpdatePageHidden()
         {
-            Js($"setPageHidden({(concealed || sessionLocked || mainAway ? "true" : "false")})");
+            Js($"setPageHidden({(concealed || sessionLocked ? "true" : "false")})");   // 總管：大家藏起來時友誼、聊天先停
             foreach (var c in AllCompanions) c.UpdatePageHidden();
         }
 

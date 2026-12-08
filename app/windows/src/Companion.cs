@@ -242,6 +242,7 @@ namespace CrossPet
             if (m.TryGetValue("pointer", out var pv) && pv is string pointer)
             {
                 pet.CloseNotebook();   // 在她身上按下：小本子先收起
+                pet.NoteFocus(this);   // 最近互動的是她（問候、提醒、沒對應角色的模型由她說/演，Pet.Away.cs FocusPet）
                 // 拖窗口要進系統的移動循環（鬆手才返回）：排到網頁控件的回調返回之後
                 if (pointer == "drag") { if (!RaceTrack.Locked(this)) ui.BeginInvoke(new Action(body.Drag)); }   // 賽跑中拖不動
                 else if (pointer == "click")

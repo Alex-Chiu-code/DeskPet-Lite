@@ -66,22 +66,23 @@ namespace CrossPet
             menu.Items.Add(Item("秘書模式（演 AI 工作）", () => ToggleSecretary(target), secOn));
 
             // 餵食（Food.cs）：點的那隻吃；一份 60 Token
-            var feedWho = who != null ? (ITossBody)who : this;
+            var feedWho = who;
             var feed = new Forms.ToolStripMenuItem($"餵她吃點心（{Economy.Fmt(Economy.FeedCost)} Token）");
             foreach (var k in Foods.Menu) { var fid = k.Id; var fi = Item(k.Name, () => Foods.Give(feedWho, fid)); fi.Image = Foods.Icon(fid); feed.DropDownItems.Add(fi); }
-            var eggItem = Item("召喚彩蛋", () => Js("playEgg(true)"));
-            eggItem.Enabled = eggAllowed && !mainAway;   // 有別的桌寵在場時不演彩蛋（頁面發 eggAllowed:false）；主桌寵在家也不演
-            if (!(who == null && mainAway)) menu.Items.Add(Group("互動",
+            // 彩蛋：以前只在主桌寵身上演。大家平級後要重新設計（要先和使用者討論，彩蛋規則不自己改），先灰掉
+            var eggItem = Item("召喚彩蛋", () => { });
+            eggItem.Enabled = false; eggItem.ToolTipText = "大家平級後彩蛋要重新安排，之後再開";
+            if (who != null) menu.Items.Add(Group("互動",
                 Item("摸摸頭", () => hers("handleClick('pat')")),
                 Item("戳一下", () => hers("handleClick('poke')")),
                 feed,
-                eggItem,   // 彩蛋只在主桌寵演
-                CodexResets && current == "gpt" && who == null ? Item("會重置嗎？", () => Js("askReset()")) : null));   // 只有 GPT 有這個需求
+                eggItem,
+                CodexResets && target == "gpt" ? Item("會重置嗎？", () => Js("askReset()")) : null));   // 只有 GPT 有這個需求（總管判斷，交給她說，見 Pet.Companions 的 focusCall）
 
             // 夥伴：叫她出來只叫一個角色來陪著。主桌寵演著的不列，已經站著的打勾、點不了（送走用她的「讓她先回去」）。
             // 集合不受開關限制，一直在；正集合著（包括叫了一隻出來）時多一項「解散」，「集合！」把還沒來的都叫來
             Forms.ToolStripMenuItem call = null;
-            var others = Characters().Where(c => c.id != current || mainAway).ToList();   // 主桌寵在家：她也列出來，選她就是叫她回來
+            var others = Characters().ToList();   // 大家平級：每個角色都能叫
             if (others.Count > 0)
             {
                 var standing = new HashSet<string>(companions.Values.Select(c => c.Character));
@@ -95,7 +96,7 @@ namespace CrossPet
                 foreach (var (id, name) in others)
                 {
                     var cid = id;
-                    var item = Item(name, () => { if (cid == current) CallMainBack(); else CallCompanion(cid); });
+                    var item = Item(name, () => CallCompanion(cid));
                     if (standing.Contains(id)) { item.Checked = true; item.Enabled = false; }
                     call.DropDownItems.Add(item);
                 }
@@ -159,7 +160,6 @@ namespace CrossPet
             {
                 var me = target;
                 var onScreen = new HashSet<string>(companions.Values.Where(c => c != who).Select(c => c.Character));
-                if (who != null && !mainAway) onScreen.Add(current);
                 var whoId = who?.Id;
                 Action<string> become = cid => { if (whoId != null) Js($"recastCompanion({Q(whoId)}, {Q(cid)})"); else SwitchTo(cid, "manual", "menu"); };
                 var switchTo = new Forms.ToolStripMenuItem("換角色");
@@ -177,7 +177,6 @@ namespace CrossPet
             }
             // 讓她先回去（同伴才有，放最上層好找）：交給主桌寵頁面判（她這個客戶端開始新的一輪活之前不再出現），頁面再發 companionLeave 讓她走
             if (who != null) menu.Items.Add(Item("讓她先回去", () => Js($"sendHome({Q(who.Id)})")));
-            else if (!mainAway) menu.Items.Add(Item("讓她先回去", SendMainHome));   // 主桌寵也能回家（Pet.Away.cs）；點托盤圖示叫回來
             Sep();
 
             menu.Items.Add(Group("模式",

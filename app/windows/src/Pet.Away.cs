@@ -1,50 +1,64 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace CrossPet
 {
     sealed partial class Pet
     {
-        // ---------------- 主桌寵回家（DeskPet-Lite，大家平等） ----------------
-        // 主桌寵也能「讓她先回去」：視窗藏起來、滑鼠穿過，但頁面照常跑（同伴、AI 狀態、連線都還在主桌寵頁面裡算）。
-        // 和「暫時隱藏」不同：同伴留在桌面上。記在 settings 的 mainAway，重開時照上次的樣子（同伴本來就會叫回來）。
-        // 叫回來：點托盤圖示、右鍵「夥伴 ▸ 叫她出來」選她、雙擊托盤（回到右下角）
+        // ---------------- 總管（DeskPet-Lite 大家平級，2026-12-08；計畫 docs/superpowers/specs/2026-12-08-equal-pets-plan.md） ----------------
+        // 以前的「主桌寵」視窗現在是總管：頁面照常跑（AI 狀態、誰出來、小本子、友誼、額度……），但視窗永遠看不見、滑鼠穿過、不是身體。
+        // 用「隱身」（不透明度 0）不用 Hide：真的藏起來的網頁會被瀏覽器降速，總管的計時器就不準了。
+        // 畫面上的每一隻都是夥伴（Companion.cs），規則都一樣。需要「挑一隻」時挑最近互動的那隻（FocusPet）。
 
-        // 遊樂器材（Gear.cs）要用的
+        // 遊樂器材（Gear.cs）、陽台要用的
         internal IntPtr Handle => hwnd;
         internal string CurrentCharacter => current;
         internal void RaisePets() => Raise();
 
-        bool mainAway;
-        internal bool MainAway => mainAway;
-        static bool SavedAway => Store.Settings.TryGetValue("mainAway", out var v) && v is bool b && b;
-
-        /// <summary>away：回家（true）或回來（false）。頁面道別完發 mainAway 才真的藏起來（goHome → toShell({ mainAway: true })）</summary>
-        void SetMainAway(bool away, bool save = true)
+        void HideDirector()
         {
-            if (save) { Store.Settings["mainAway"] = away; Store.SaveSettings(); }
-            if (mainAway == away || Host == null) return;
-            mainAway = away;
-            if (away)
-            {
-                openMenu?.Close();
-                CloseNotebook();
-                Toss.Stop(this);
-                Host.ForcePassThrough = true;
-                Host.SetVisible(false);
-                if (hwnd != IntPtr.Zero) Native.DropFromTop(hwnd);
-            }
-            else
-            {
-                if (!concealed) { Host.ForcePassThrough = false; Host.SetVisible(true); Raise(); }
-                Js("comeBack()");
-            }
-            UpdatePageHidden();
-            Js($"setMainAway({(away ? "true" : "false")})");   // 在家不算在場（小本子、好感度）
+            Host.ForcePassThrough = true;
+            Host.SetVisible(false);
+            if (hwnd != IntPtr.Zero) Native.DropFromTop(hwnd);
         }
 
-        /// <summary>右鍵「讓她先回去」（主桌寵／托盤）：先在頁面上道別，道別完頁面發 mainAway 再藏</summary>
-        void SendMainHome() { if (!mainAway && ready) Js("goHome()"); }
-        /// <summary>叫主桌寵回來（點托盤、叫她出來、回到右下角）</summary>
-        void CallMainBack() { if (mainAway) SetMainAway(false); }
+        /// <summary>第一次大家平級：原本主桌寵的位置、貼邊搬給「叫出來的她」（origin-/dock-&lt;角色&gt;@gather），她開機時就站在原地。
+        /// 頁面那邊同時把她排進叫出來的名單（index.html restoreGathered）。只做一次（equalPets）</summary>
+        void MigrateToEqual()
+        {
+            if (Store.Settings.TryGetValue("equalPets", out var done) && done is bool d && d) return;
+            // 她以前當夥伴時也記過位置（@gather、收編了客戶端的 @客戶端）：都換成主桌寵的位置，不然收編客戶端那一下會跳回舊位置
+            var keys = Store.Settings.Keys.Where(k => k.StartsWith("origin-" + current + "@") || k.StartsWith("dock-" + current + "@")).ToList();
+            foreach (var k in keys) Store.Settings.Remove(k);
+            var key = current + "@gather";
+            var pos = Store.Settings.TryGetValue("position", out var pv) && pv is Dictionary<string, object> p && p.ContainsKey("x") ? p : null;
+            var side = Store.Settings.TryGetValue("dock", out var dk) ? dk as string : null;
+            foreach (var k in keys.Select(k => k.Substring(k.IndexOf('-') + 1)).Append(key).Distinct())
+            {
+                if (pos != null) Store.Settings["origin-" + k] = new Dictionary<string, object>(pos);
+                if (side != null) Store.Settings["dock-" + k] = side;
+            }
+            Store.Settings.Remove("dock");
+            Store.Settings.Remove("mainAway");
+            Store.Settings["equalPets"] = true;
+            Store.SaveSettings();
+            Store.Log($"大家平級：原本的主桌寵 {current} 改成叫出來的那一隻");
+        }
+
+        // ---------------- 最近互動的那隻 ----------------
+        Companion focus;
+        /// <summary>摸、拖、開右鍵選單時記下（Companion 調）</summary>
+        internal void NoteFocus(Companion c) { if (c != null && c.IsOpen) focus = c; }
+        /// <summary>最近互動的那隻；她走了就挑畫面上最早出來的那隻；一隻都沒有 = null</summary>
+        internal Companion FocusPet => focus != null && focus.IsOpen ? focus : companions.Values.FirstOrDefault(c => c.IsOpen);
+        internal string FocusCharacter => FocusPet?.Character ?? current;
+
+        /// <summary>點托盤圖示：畫面上一隻都沒有時，把最後互動的那隻叫回來（沒互動過就是預設的角色）</summary>
+        void CallMainBack()
+        {
+            if (companions.Values.Any(c => c.IsOpen)) return;
+            CallCompanion(focus?.Character ?? current);
+        }
     }
 }

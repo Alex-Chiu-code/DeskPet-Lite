@@ -373,6 +373,12 @@ let characterGeneration = 0, characterTimer = null, characterTarget = null
 // 這個頁面是主桌寵（'main'，默認）還是額外那隻（'companion'，外殼 setRole 交來）；roleInfo = { id, key, character, client, label }。
 // 放在最前面：下面不少函數開頭要看它（額外那隻不做只該做一次的事），有的在腳本加載時就會被調
 let role = 'main', roleInfo = null
+// 大家平級（DeskPet-Lite，2026-12-08，計畫見 docs/superpowers/specs/2026-12-08-equal-pets-plan.md）：
+// 主桌寵頁面改當「總管」——視窗永遠看不見，不演任何角色，只做只該做一次的事（AI 狀態、誰出來、小本子、友誼、額度…）。
+// 畫面上的每一隻都是 companion 頁面。外殼在 init 之前調 setDirector(true)
+let director = false, directorSeed = null
+// seed：外殼的當前角色（原本的主桌寵）。頁面 init 時 charId 還沒換好，所以由外殼直接給，restoreGathered 用
+function setDirector(v, seed) { director = !!v; directorSeed = typeof seed === 'string' ? seed : null; applyFxRate() }
 // 活潑模式的狀態（DeskPet-Lite）：放在最前面，setPose 一開始就會讀 wandering
 let lively = false, livelyGravity = true, livelySpeed = 'mid', livelyFreq = 'some', wandering = null, nextWander = 0
 function characterTimeout(fn, ms, owner = charId, generation = characterGeneration) {
@@ -387,8 +393,8 @@ const char = () => manifest.characters[charId]
 // DeskPet-Lite：改按「連線」設定（setLinks；規則見 stand-in.js 的 playsOf）。沒設過的角色照舊看 reactTo
 let links = null
 const playsOf = ch => StandIn.playsOf(links, manifest?.characters, ch)
-const standsIn = id => id !== charId && playsOf(charId).includes(id)
-const ownPlays = () => playsOf(charId).includes(charId)   // 她演不演自己那家（秘書關了、或沒連自己的 AI：不演）
+const standsIn = id => !director && id !== charId && playsOf(charId).includes(id)   // 總管不演任何人的工作
+const ownPlays = () => !director && playsOf(charId).includes(charId)   // 她演不演自己那家（秘書關了、或沒連自己的 AI：不演）
 // 外殼「跟隨 AI 工作事件」時問：ai 在工作，要換成誰（null = 不換）
 function followTargetFor(ai) { return StandIn.followTarget(links, manifest?.characters, ai, charId) }
 function setLinks(v) { links = v && typeof v === 'object' && !Array.isArray(v) ? v : null; if (role === 'main') updateCompanions() }
@@ -1595,9 +1601,9 @@ function fxTick() {
   }
 }
 function applyFxRate() {
-  const fps = pageHidden ? 0 : fxResting ? (pose === 'sleeping' ? 5 : 0) : powerSave ? 30 : 60
+  const fps = pageHidden || director ? 0 : fxResting ? (pose === 'sleeping' ? 5 : 0) : powerSave ? 30 : 60
   $('fx').classList.toggle('rest', fxResting && pose !== 'sleeping' && !pageHidden)
-  document.documentElement.classList.toggle('frozen', pageHidden)
+  document.documentElement.classList.toggle('frozen', pageHidden || director)   // 總管看不見：動畫一律停（邏輯照跑）
   if (fps === fxFps && (fps === 0 || fxClock)) return
   // 停過表（藏起來、閒著歇了）再開：從停下時的那一幀接著走，不一下子跳過停著的那段
   if (fxFps <= 0 && fps > 0) { const now = performance.now(); for (const s of document.querySelectorAll('#fx svg, #cards svg')) if (s._fxLast !== undefined) { s._fxT = s._fxLast; s._fxS = now } }
@@ -1837,6 +1843,7 @@ function applyCharState(id, s) {
 function playCharState(id, s) {
   const own = id                      // 事件原本屬於哪家 AI：先按它記下狀態，切回那家的角色時看到的才是最新的
   charState[own] = s
+  if (director) { noteVerdict(own, s, 'director'); return }   // 總管只記下；演的是畫面上那幾隻（外殼 ForwardToPlayers）
   if (standsIn(id)) id = charId       // 代演（reactTo）：別家 AI 的狀態當成她自己的（多個會話同時幹活時，由 refreshMulti 合併）
   else if (id === charId && !ownPlays()) { noteVerdict(own, s, 'not-secretary'); return }   // 連線頁：她不是這家的秘書，不演
   charState[id] = s
@@ -1954,7 +1961,8 @@ function prepareThen(characters, start) {
 // 由外殼調：那一批備好了
 function companionsPrepared(batch) { prepareWaits.get(batch)?.() }
 
-const mainCharacter = () => egg ? egg.host : (characterTarget || charId)   // 正在換角色時按要換成的算，演彩蛋時按原來的
+// 總管不是任何角色（null）：誰出來、誰在場、誰叫得來都不再扣掉「主桌寵的角色」
+const mainCharacter = () => director ? null : egg ? egg.host : (characterTarget || charId)   // 正在換角色時按要換成的算，演彩蛋時按原來的
 const companionsActive = () => role === 'main' && multiPets.on
 // 集合不受開關限制：開關關著時只要還有集合來的（或正在走的），也照樣算、照樣發
 const companionsRunning = () => role === 'main' && (multiPets.on || gathered.length > 0 || !!companionsState?.pets.length)
@@ -2043,7 +2051,7 @@ function gather() {
   gatherPending = todo.length
   // 主桌寵先答「到！」（她不是新出場的，以前只有出場的那幾只答）；別的照常一隻接一隻來，新窗口加載要一會兒，她的「到！」自然在前面。
   // 正在幹活不換舉手的圖、只說；演彩蛋、道別、更新時不說
-  if (todo.length && !egg && farewellLine === null && !updatingNow) {
+  if (todo.length && !director && !egg && farewellLine === null && !updatingNow) {
     if (!aiActivity()) show(hasPose('roll_call') ? 'roll_call' : 'proud', true)
     say(`${char().name}到！`)
   }
@@ -2065,6 +2073,7 @@ function gather() {
 // 主桌寵頁面第一次 init 完：上次（退出前 / 頁面重載前）集合來、叫出來的那幾只再一隻接一隻叫回來。
 // 角色沒了、成了彩蛋、叫的時候正是主桌寵的不叫；額外那隻不做
 let gatheredRestored = false
+const EQUAL_KEY = 'deskpet-lite-equal-pets'   // 搬過家了（舊的主桌寵已經變成叫出來的那一隻）
 function restoreGathered() {
   if (role !== 'main' || gatheredRestored) return
   gatheredRestored = true
@@ -2072,6 +2081,15 @@ function restoreGathered() {
   try { saved = JSON.parse(localStorage.getItem(GATHERED_KEY)) || [] } catch {}
   // 主桌寵是誰到叫的時候再看：外殼 init 完才 setCharacter 換回上次的角色
   const chars = manifest.characters || {}
+  if (director) {
+    // 第一次大家平級：原本的主桌寵（外殼 setDirector 給的 seed）變成叫出來的那一隻，排第一個（位置外殼已經搬好，見 Pet.MigrateToEqual）。
+    // 畫面上一隻都不會有的話（全送回去了、資料壞了）也叫她，免得開了程式什麼都沒有
+    const first = !localStorage.getItem(EQUAL_KEY)
+    const seed = directorSeed
+    if (seed && chars[seed] && !chars[seed].egg && (first || !(Array.isArray(saved) && saved.length)) && !(Array.isArray(saved) && saved.includes(seed)))
+      saved = [seed, ...(Array.isArray(saved) ? saved : [])]
+    try { localStorage.setItem(EQUAL_KEY, '1') } catch {}
+  }
   const todo = (Array.isArray(saved) ? saved : []).filter(id => typeof id === 'string' && chars[id] && !chars[id].egg && !gathered.includes(id))
   if (!todo.length) return
   gatherTimers.push(setTimeout(() => prepareThen(todo.filter(id => id !== mainCharacter()), () => todo.forEach((id, i) => gatherTimers.push(setTimeout(() => {
@@ -3229,6 +3247,7 @@ setInterval(() => {
   if (w !== aiWorkingSent) { aiWorkingSent = w; toShell({ aiWorking: w, char: charId }) }
 }, 2000)
 function aiActivity() {
+  if (director) return null
   const s = charState[charId]
   if (!s?.pose || Date.now() / 1000 - (s.ts || 0) >= Companions.stuckAfter(s) / 1000) return null   // 滿了就算停：兜底計時器正好到點時不能再判成在幹活
   if (pose === 'idle' || pose === 'sleeping' || pose === 'tired') return null   // 卡住的狀態被兜底送回待機了

@@ -109,6 +109,7 @@ namespace CrossPet
                         lastPose[id] = (pose ?? "", DateTime.UtcNow);
                         if (id != "current" && pose != "idle" && pose != "sleeping" && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - ts < 30 && ts > latestActive.ts) latestActive = (id, ts);
                         Js($"applyCharState({Q(id)}, {json})");
+                        if (id == "current") FocusPet?.ApplyState(json, pose);   // 大家平級：沒有對應角色的模型由最近互動的那隻當成自己的來演
                         if (id != "current") NoteCharState(id, json, pose, fi.LastWriteTimeUtc);   // 多桌寵：舊鉤子沒有按客戶端的狀態時給額外那隻
                         // Codex 回完一輪：額度記錄剛寫進會話，馬上讀一次（不然要等每分鐘一次的定時刷新）
                         if (id == "gpt")
