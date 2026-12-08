@@ -16,6 +16,7 @@ namespace CrossPet
     ///   Pet.Todo.cs：到點了誰來說（那隻在畫面上就她說，不在就最近互動的那隻代說；大家都藏著 → 系統匣跳通知）。
     ///   todo.html：畫面。
     /// 視窗關著也照樣提醒（計時器跟著程式跑，不跟著視窗）。
+    /// 同一個視窗的第二個分頁「倒數計時」（使用者 2026-12-09）：滾輪調時間、開始／暫停／重設，時間到由那隻說。只記在記憶體裡（關掉程式就沒了）。
     /// </summary>
     static class Todo
     {
@@ -94,6 +95,22 @@ namespace CrossPet
                 case "undo": if (item == null) return; item.Done = false; item.DoneAt = 0; break;
                 case "del": if (item == null) return; items.Remove(item); break;
                 case "clearDone": items.RemoveAll(i => i.Done); break;
+                // ---- 倒數計時 ----
+                case "timerStart":
+                    long ms = 0;
+                    if (m.TryGetValue("ms", out var tm) && tm != null) try { ms = Convert.ToInt64(tm); } catch { }
+                    if (ms <= 0) ms = timerLeft;   // 沒給 = 從暫停的地方繼續
+                    if (ms <= 0) return;
+                    ms = Math.Min(ms, 24L * 3600 * 1000);
+                    if (timerLeft <= 0 || m.ContainsKey("ms")) { timerTotal = ms; timerLabel = (S("label") ?? "").Trim(); timerWho = S("who") ?? owner; }
+                    timerEnd = DateTimeOffset.Now.ToUnixTimeMilliseconds() + ms; timerLeft = ms;
+                    ArmTimer(ms);
+                    Push(); return;
+                case "timerPause":
+                    if (timerEnd == 0) return;
+                    timerLeft = Math.Max(1, timerEnd - DateTimeOffset.Now.ToUnixTimeMilliseconds()); timerEnd = 0; timerTick?.Stop();
+                    Push(); return;
+                case "timerReset": timerEnd = 0; timerLeft = 0; timerTick?.Stop(); Push(); return;
                 default: return;
             }
             Save(); Push();
@@ -108,6 +125,7 @@ namespace CrossPet
                 ["owner"] = Who(owner, pet.CharacterName(owner)),
                 ["chars"] = chars,
                 ["items"] = items.Select(Json).ToList(),
+                ["timer"] = new Dictionary<string, object> { ["end"] = timerEnd, ["left"] = timerLeft, ["total"] = timerTotal, ["label"] = timerLabel ?? "", ["who"] = timerWho },
             };
             window.Run($"setState({Store.Json.Serialize(state)})");
         }
@@ -124,6 +142,31 @@ namespace CrossPet
             ["id"] = id, ["name"] = name, ["accent"] = UiTheme.AccentOf(id) ?? "#e8763a",
             ["avatar"] = $"https://{Store.DataHost}/characters/{Uri.EscapeDataString(id ?? "")}/avatar.webp",
         };
+
+        // ---- 倒數計時：end ≠ 0 = 正在跑；end = 0、left > 0 = 暫停中；都 0 = 沒在計時 ----
+        static long timerEnd, timerLeft, timerTotal;
+        static string timerLabel, timerWho;
+        static DispatcherTimer timerTick;
+        static void ArmTimer(long ms)
+        {
+            if (timerTick == null)
+            {
+                timerTick = new DispatcherTimer();
+                timerTick.Tick += (_, __) =>
+                {
+                    var left = timerEnd - DateTimeOffset.Now.ToUnixTimeMilliseconds();
+                    if (timerEnd == 0) { timerTick.Stop(); return; }
+                    if (left > 50) { timerTick.Interval = TimeSpan.FromMilliseconds(left); return; }   // 電腦睡過、計時器早醒：再等
+                    timerTick.Stop(); timerEnd = 0; timerLeft = 0;
+                    pet?.TimerDue(timerWho, timerLabel);
+                    window?.Run("timerDone()");
+                    Push();
+                };
+            }
+            timerTick.Stop();
+            timerTick.Interval = TimeSpan.FromMilliseconds(Math.Max(1, ms));
+            timerTick.Start();
+        }
 
         static void Load()
         {

@@ -360,6 +360,9 @@ const LOCAL_LINES = {
   remindTodo: ['時間到了！該「{t}」了', '提醒你：{t}', '叮咚～「{t}」的時間到了', '別忘了：{t}'],
   remindTodoFor: ['{a} 要我提醒你：{t}', '{a} 託我跟你說：{t}'],
   remindTodoLate: ['剛才該「{t}」……做了沒？', '差點忘了，剛才是「{t}」的時間'],
+  // 倒數計時到了：有寫在計時什麼就用 remindTimer（{t}），沒寫用 remindTimerPlain
+  remindTimer: ['「{t}」時間到！⏰', '叮叮叮～「{t}」的時間到了', '「{t}」好了喔！'],
+  remindTimerPlain: ['時間到！⏰', '叮叮叮～時間到了', '倒數結束囉！'],
 }
 Object.assign(LOCAL_LINES, CodexResets.LINES)   // 重置提醒的默認臺詞（角色自己寫了同名鍵就用角色的）
 // 新加的姿態還沒畫立繪時，先用哪張頂上
@@ -847,11 +850,12 @@ function remindDaily(s) {
 }
 // 待辦到點（外殼 Pet.Todo.cs 挑好由誰說）：驚訝一下、說一分鐘，不用點。忙著也說（時間是你自己訂的）
 const TODO_SHOW_MS = 60000
-function remindTodo(text, asker, late) {
+// kind：'todo' / 'late'（程式關著時錯過、現在補說）/ 'timer'（倒數計時到了，text = 在計時什麼，可以空）
+function remindTodo(text, asker, kind) {
   if (director || !charId) return
   clearTimeout(pending); clearTimeout(revertTimer)
   lastActive = Date.now(); shownAt = Date.now()
-  const key = late ? 'remindTodoLate' : asker ? 'remindTodoFor' : 'remindTodo'
+  const key = kind === 'timer' ? (text ? 'remindTimer' : 'remindTimerPlain') : kind === 'late' ? 'remindTodoLate' : asker ? 'remindTodoFor' : 'remindTodo'
   const line = pick(linesOf(key) || LOCAL_LINES[key]).replaceAll('{t}', text).replaceAll('{a}', asker || '')
   if (!aiActivity()) setPose('surprised', true)
   say(line)

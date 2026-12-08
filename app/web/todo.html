@@ -7,7 +7,10 @@
   待辦（DeskPet-Lite，右鍵「工具 ▸ 待辦…」，使用者 2026-12-09）。
   上面寫要做的事、挑由誰提醒，按下輸入框才展開「星盤」挑時間（先點時、自動跳到分；上午／下午、今天／明天／挑日子、重複），
   也可以用「10 分鐘後」這種快捷，或「不提醒」只記著。下面的清單分「今天」「之後・重複」「記著」「完成了」。
-  外殼（Todo.cs）交 setState({ owner, chars, items })；這裡發 { cmd: get / add / done / undo / del / clearDone / drag / min / close / height }。
+  時間三種挑法都行：點／拖星盤、直接在大數字上打字、在大數字上滾滾輪微調（時 ±1、分 ±1；星盤上滾是 5 分一格）。
+  第二個分頁「倒數計時」（使用者 2026-12-09）：在時、分、秒上滾滾輪調（也能打字、按快捷），開始／暫停／重設；計時在外殼跑，關掉視窗照樣會響。
+  外殼（Todo.cs）交 setState({ owner, chars, items, timer })、timerDone()；
+  這裡發 { cmd: get / add / done / undo / del / clearDone / timerStart / timerPause / timerReset / drag / min / close / height }。
   時間規則（重複的下一次、到點）都在外殼 TodoRule.cs，這裡只負責挑時間、顯示。
 -->
 <style>
@@ -53,8 +56,10 @@ body.picking #picker { display: flex; }
 #dial .mode { position: absolute; left: 0; right: 0; top: 56%; text-align: center; font-size: 10px; color: #8d93c9; pointer-events: none; }
 .side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 #big { font-size: 30px; font-weight: 700; color: var(--gold); line-height: 1.1; }
-#big span { cursor: pointer; border-radius: 6px; padding: 0 2px; }
-#big span.on { background: #f2c46b22; }
+/* 大數字：可以點（星盤換成挑時／分）、打字、滾滾輪 */
+.num { width: 1.35em; border: none; background: none; color: inherit; font: inherit; text-align: center; padding: 0; border-radius: 6px; outline: none; cursor: ns-resize; user-select: text; }
+.num:hover { background: #f2c46b14; }
+.num.on, .num:focus { background: #f2c46b26; }
 #big small { font-size: 12px; color: #a8998e; font-weight: 400; margin-left: 4px; }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .chip { padding: 2px 9px; border-radius: 999px; border: 1px solid #4a3d36; color: #cbbdb2; cursor: pointer; font-size: 12px; white-space: nowrap; }
@@ -66,6 +71,39 @@ body.picking #picker { display: flex; }
 #msg { color: var(--gold); font-size: 12px; min-height: 0; margin-top: 4px; display: none; }
 #msg.show { display: block; }
 
+/* 分頁 */
+#tabs { display: flex; gap: 4px; margin: 0 10px 8px; padding: 3px; border-radius: 10px; background: #2f2724; border: 1px solid #40352f; flex: none; }
+#tabs span { flex: 1; text-align: center; padding: 4px 0; border-radius: 7px; color: #a8998e; cursor: pointer; font-size: 12.5px; }
+#tabs span:hover { color: #fff; }
+#tabs span.on { background: var(--acc); color: #fff; font-weight: 700; }
+#tpane { display: none; flex-direction: column; align-items: center; gap: 10px; padding: 6px 14px 16px; flex: none; }
+body.t-timer #tpane { display: flex; }
+body.t-timer #add, body.t-timer #list { display: none; }
+#ring { position: relative; width: 210px; height: 210px; }
+#ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+#ring circle { fill: none; stroke-width: 9; }
+#ring .bg { stroke: #3a302b; }
+#ring .fg { stroke: var(--acc); stroke-linecap: round; transition: stroke-dashoffset .3s linear; }
+#ring.done .fg { stroke: var(--gold); }
+#ring.done { animation: ding .5s ease-in-out 4; }
+@keyframes ding { 50% { transform: scale(1.04); } }
+#tdig { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#tdig .d { font-size: 36px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+#tdig .d .num { width: 1.25em; cursor: ns-resize; }
+#tdig .d .num[readonly] { cursor: default; }
+#tdig .d .num[readonly]:hover { background: none; }
+#tdig small { color: #8f8177; font-size: 11px; margin-top: 2px; }
+#tdig small.unit { display: flex; gap: 0; width: 160px; justify-content: space-around; margin: -2px 0 0; }
+#tpre { justify-content: center; }
+#tlabel { width: 100%; height: 32px; border-radius: 8px; border: 1px solid #4a3d36; background: #241e1b; color: inherit; padding: 0 10px; font: inherit; outline: none; user-select: text; }
+#tlabel:focus { border-color: var(--acc); }
+#twho { display: flex; align-items: center; gap: 6px; color: #a8998e; font-size: 12px; cursor: pointer; padding: 2px 8px; border-radius: 8px; }
+#twho:hover { background: #3a302b; color: #fff; }
+#twho img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; }
+.tb { height: 36px; min-width: 96px; padding: 0 16px; border: none; border-radius: 10px; font-weight: 700; cursor: pointer; }
+#tgo { background: var(--acc); color: #fff; }
+#treset { background: #3a302b; color: #cbbdb2; }
+#treset:hover { color: #fff; }
 #list { flex: 1; overflow: auto; padding: 4px 10px 10px; min-height: 0; }
 #list::-webkit-scrollbar { width: 8px; } #list::-webkit-scrollbar-thumb { background: #4a3d36; border-radius: 4px; }
 .grp { display: flex; align-items: center; gap: 6px; margin: 10px 2px 5px; font-size: 12px; color: var(--acc-l); font-weight: 700; }
@@ -97,13 +135,14 @@ body.picking #picker { display: flex; }
 <div id="bar"><img id="ava" alt=""><b>待辦</b><span class="note" id="note"></span>
   <div class="wb" id="w-min" title="縮到工作列"><svg viewBox="0 0 10 10"><path d="M2 5h6"/></svg></div>
   <div class="wb" id="w-close" title="關掉（到點照樣提醒）"><svg viewBox="0 0 10 10"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5"/></svg></div></div>
+<div id="tabs"><span data-v="todo">✅ 待辦</span><span data-v="timer">⏱ 倒數計時</span></div>
 <div id="add">
   <div class="row"><input id="text" maxlength="200" placeholder="要做什麼？（按下這裡挑時間）" autocomplete="off">
     <div id="who" title="由誰提醒你"><img alt=""><span></span></div><button id="go" disabled>新增</button></div>
   <div id="picker">
     <div id="dial"><div class="hand"></div><div class="hub"></div><div class="mode"></div></div>
     <div class="side">
-      <div id="big"><span id="bh"></span>:<span id="bm"></span><small id="bsub"></small></div>
+      <div id="big"><input class="num" id="bh" maxlength="2" inputmode="numeric" title="點：星盤改挑幾點・可以直接打・滾輪 ±1">:<input class="num" id="bm" maxlength="2" inputmode="numeric" title="點：星盤改挑幾分・可以直接打・滾輪 ±1"><small id="bsub"></small></div>
       <div class="chips" id="ampm"><span class="chip" data-v="am">☀ 上午</span><span class="chip" data-v="pm">☾ 下午</span></div>
       <div class="chips" id="day"><span class="chip" data-v="0">今天</span><span class="chip" data-v="1">明天</span><span class="chip" data-v="pick">📅 挑日子</span></div>
       <div class="chips" id="rep"><span class="chip" data-v="none">不重複</span><span class="chip" data-v="daily">每天</span><span class="chip" data-v="weekdays">平日</span><span class="chip" data-v="weekly">每週</span></div>
@@ -114,6 +153,15 @@ body.picking #picker { display: flex; }
   <input type="date" id="date">
 </div>
 <div id="list"><div id="inner"></div></div>
+<div id="tpane">
+  <div id="ring"><svg viewBox="0 0 210 210"><circle class="bg" cx="105" cy="105" r="96"/><circle class="fg" id="tfg" cx="105" cy="105" r="96"/></svg>
+    <div id="tdig"><div class="d"><input class="num" id="th" maxlength="2" inputmode="numeric">:<input class="num" id="tm" maxlength="2" inputmode="numeric">:<input class="num" id="ts" maxlength="2" inputmode="numeric"></div>
+      <small class="unit"><span>時</span><span>分</span><span>秒</span></small><small id="thint">在數字上滾滾輪調時間</small></div></div>
+  <div class="chips" id="tpre"><span class="chip" data-s="60">1 分</span><span class="chip" data-s="180">3 分</span><span class="chip" data-s="300">5 分</span><span class="chip" data-s="600">10 分</span><span class="chip" data-s="900">15 分</span><span class="chip" data-s="1500">25 分</span><span class="chip" data-s="2700">45 分</span><span class="chip" data-s="3600">1 小時</span></div>
+  <input id="tlabel" maxlength="60" placeholder="在計時什麼？（可以不寫，例如：泡麵）" autocomplete="off">
+  <div id="twho" title="換一隻"><img alt=""><span></span></div>
+  <div class="row"><button class="tb" id="tgo">開始</button><button class="tb" id="treset">重設</button></div>
+</div>
 <div id="whoList"></div>
 <script>
 const $ = id => document.getElementById(id)
@@ -138,13 +186,20 @@ function setState(s) {
     theme(s.owner.accent); $('ava').src = s.owner.avatar; $('note').textContent = `${s.owner.name} 幫你記著`
     if (first || !s.chars.some(c => c.id === who)) who = s.owner.id
   }
-  whoShow(); render(); fit()
+  whoShow(); render(); timerState(s.timer); fit()
 }
 const charOf = id => S.chars.find(c => c.id === id) || (S.owner?.id === id ? S.owner : null)
 
 // ---- 由誰提醒 ----
-function whoShow() { const c = charOf(who); $('who').querySelector('img').src = c?.avatar || ''; $('who').querySelector('span').textContent = c?.name || '—' }
-$('who').onclick = e => {
+function whoShow() {
+  const c = charOf(who)
+  $('who').querySelector('img').src = c?.avatar || ''; $('who').querySelector('span').textContent = c?.name || '—'
+  const tc = (TM.end || TM.left) && TM.who ? charOf(TM.who) || c : c   // 正在計時：顯示開始時挑的那隻
+  $('twho').querySelector('img').src = tc?.avatar || ''; $('twho').querySelector('span').textContent = `時間到由 ${tc?.name || '—'} 叫你`
+}
+$('who').onclick = e => whoOpen(e, $('who'))
+$('twho').onclick = e => { if (!(TM.end || TM.left)) whoOpen(e, $('twho')) }
+function whoOpen(e, anchor) {
   const L = $('whoList')
   if (L.style.display === 'block') { L.style.display = 'none'; return }
   L.innerHTML = ''
@@ -154,8 +209,8 @@ $('who').onclick = e => {
     d.onclick = () => { who = c.id; whoShow(); L.style.display = 'none' }
     L.appendChild(d)
   }
-  const r = $('who').getBoundingClientRect()
-  L.style.display = 'block'; L.style.top = r.bottom + 4 + 'px'; L.style.left = Math.max(6, r.right - L.offsetWidth) + 'px'
+  const r = anchor.getBoundingClientRect()
+  L.style.display = 'block'; L.style.top = r.bottom + 4 + 'px'; L.style.left = Math.max(6, Math.min(innerWidth - L.offsetWidth - 6, r.right - L.offsetWidth)) + 'px'
   e.stopPropagation()
 }
 document.addEventListener('click', e => { if (!$('whoList').contains(e.target)) $('whoList').style.display = 'none' })
@@ -196,7 +251,8 @@ function drawPicker() {
   hand.style.height = len + 'px'; hand.style.marginTop = -len + 'px'
   hand.style.transform = `rotate(${P.mode === 'h' ? h12 * 30 : P.minute * 6}deg)`
   D.querySelector('.mode').textContent = P.mode === 'h' ? '點選幾點' : '點選幾分'
-  $('bh').textContent = h12; $('bm').textContent = String(P.minute).padStart(2, '0')
+  if (document.activeElement !== $('bh')) $('bh').value = h12
+  if (document.activeElement !== $('bm')) $('bm').value = String(P.minute).padStart(2, '0')
   $('bh').classList.toggle('on', P.mode === 'h'); $('bm').classList.toggle('on', P.mode === 'm')
   $('bsub').textContent = `${P.hour < 12 ? '上午' : '下午'}・${dayName(P.day)}`
   for (const c of $('ampm').children) c.classList.toggle('on', (P.hour < 12) === (c.dataset.v === 'am'))
@@ -227,11 +283,36 @@ $('dial').addEventListener('pointermove', e => { if (dragging) dialPick(e) })
 $('dial').addEventListener('pointerup', e => { if (dragging) { dragging = false; dialPick(e, true) } })
 $('dial').addEventListener('wheel', e => {
   e.preventDefault(); const k = e.deltaY < 0 ? 1 : -1
-  if (P.mode === 'h') P.hour = (P.hour + k + 24) % 24; else P.minute = (P.minute + k * 5 + 60) % 60
+  if (P.mode === 'h') P.hour = (P.hour + k + 24) % 24; else P.minute = ((Math.round(P.minute / 5) + k + 12) % 12) * 5
   P.noTime = false; drawPicker()
 }, { passive: false })
-$('bh').onclick = () => { P.mode = 'h'; drawPicker() }
-$('bm').onclick = () => { P.mode = 'm'; drawPicker() }
+$('bh').onfocus = () => { P.mode = 'h'; drawPicker(); $('bh').select() }
+$('bm').onfocus = () => { P.mode = 'm'; drawPicker(); $('bm').select() }
+// 打字：時打 13～23、0 就照 24 小時制；打 1～12 保持現在的上午／下午
+$('bh').oninput = () => {
+  const n = parseInt($('bh').value.replace(/\D/g, ''), 10)
+  if (isNaN(n) || n > 23) return
+  P.hour = n === 0 || n > 12 ? n : (P.hour >= 12 ? 12 : 0) + n % 12
+  P.noTime = false; drawPicker()
+  if ($('bh').value.length === 2 || n > 2) $('bm').focus()   // 打完兩位（或不可能再接一位）就跳到分
+}
+$('bm').oninput = () => {
+  const n = parseInt($('bm').value.replace(/\D/g, ''), 10)
+  if (isNaN(n) || n > 59) return
+  P.minute = n; P.noTime = false; drawPicker()
+}
+for (const id of ['bh', 'bm']) {
+  $(id).onblur = () => drawPicker()   // 打到一半的、不合理的，還原成現在的
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add() } })
+  // 滾輪：時 ±1（跨過 12 點自動換上午／下午）、分 ±1
+  $(id).addEventListener('wheel', e => {
+    e.preventDefault(); const k = e.deltaY < 0 ? 1 : -1
+    if (id === 'bh') { P.hour = (P.hour + k + 24) % 24; P.mode = 'h' } else { P.minute = (P.minute + k + 60) % 60; P.mode = 'm' }
+    P.noTime = false
+    const f = document.activeElement === $(id); if (f) $(id).blur()
+    drawPicker()
+  }, { passive: false })
+}
 for (const c of $('ampm').children) c.onclick = () => { const pm = c.dataset.v === 'pm'; if ((P.hour >= 12) !== pm) P.hour = (P.hour + 12) % 24; P.noTime = false; drawPicker() }
 for (const c of $('day').children) c.onclick = () => {
   if (c.dataset.v === 'pick') { const el = $('date'); el.min = isoDay(today()); el.value = isoDay(P.day); try { el.showPicker() } catch { el.click() } return }
@@ -333,10 +414,92 @@ function row(i, now) {
 }
 setInterval(() => { if (!document.hidden) render() }, 30000)   // 「N 分鐘後」跟著走
 
+// ---- 分頁 ----
+let tab = localStorage.getItem('todoTab') === 'timer' ? 'timer' : 'todo'
+function setTab(v) {
+  tab = v; localStorage.setItem('todoTab', v)
+  document.body.classList.toggle('t-timer', v === 'timer')
+  for (const s of $('tabs').children) s.classList.toggle('on', s.dataset.v === v)
+  if (v === 'timer') openPicker(false)
+  timerDraw(); fit()
+}
+for (const s of $('tabs').children) s.onclick = () => setTab(s.dataset.v)
+
+// ---- 倒數計時：設定的時間記在這台電腦（下次打開還是上次那個長度）；正在跑的時間在外殼 ----
+const TM = { set: Math.max(1, Number(localStorage.getItem('timerSet')) || 300), end: 0, left: 0, total: 0, done: false }
+function timerState(t) {
+  if (!t) return
+  TM.end = Number(t.end) || 0; TM.left = Number(t.left) || 0; TM.total = Number(t.total) || 0; TM.who = t.who
+  if (TM.end || TM.left) { TM.done = false; $('ring').classList.remove('done') }
+  if (document.activeElement !== $('tlabel') && (TM.end || TM.left)) $('tlabel').value = t.label || ''
+  timerDraw(); whoShow()
+}
+const running = () => TM.end > 0, paused = () => !TM.end && TM.left > 0
+function timerLeft() { return running() ? Math.max(0, TM.end - Date.now()) : paused() ? TM.left : TM.set * 1000 }
+function timerDraw() {
+  const ms = timerLeft(), sec = running() ? Math.ceil(ms / 1000) : Math.round(ms / 1000)
+  const parts = [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60]
+  ;['th', 'tm', 'ts'].forEach((id, i) => { if (document.activeElement !== $(id)) $(id).value = String(parts[i]).padStart(2, '0'); $(id).readOnly = running() || paused() })
+  const C = 2 * Math.PI * 96, f = running() || paused() ? ms / Math.max(1, TM.total) : 1
+  $('tfg').style.strokeDasharray = C; $('tfg').style.strokeDashoffset = C * (1 - (TM.done ? 1 : f))
+  $('tgo').textContent = running() ? '暫停' : paused() ? '繼續' : '開始'
+  $('thint').textContent = TM.done ? '時間到！' : running() ? '計時中，關掉視窗也照樣會響' : paused() ? '暫停中' : '在數字上滾滾輪調時間'
+  for (const c of $('tpre').children) c.classList.toggle('on', !running() && !paused() && Number(c.dataset.s) === TM.set)
+}
+function setTimer(sec) {
+  if (running() || paused()) return
+  TM.set = Math.max(1, Math.min(24 * 3600 - 1, sec)); TM.done = false; $('ring').classList.remove('done')
+  localStorage.setItem('timerSet', TM.set); timerDraw()
+}
+// 時、分、秒上滾滾輪：時 ±1、分 ±1、秒 ±5（Shift：秒 ±1）；也可以打字
+const UNIT = { th: 3600, tm: 60, ts: 1 }
+for (const id of ['th', 'tm', 'ts']) {
+  $(id).addEventListener('wheel', e => {
+    e.preventDefault(); if (running() || paused()) return
+    const k = e.deltaY < 0 ? 1 : -1, step = id === 'ts' && !e.shiftKey ? 5 : 1
+    if (document.activeElement === $(id)) $(id).blur()
+    setTimer(Math.max(1, TM.set + k * step * UNIT[id]))
+  }, { passive: false })
+  $(id).onfocus = () => { if (!$(id).readOnly) $(id).select() }
+  $(id).oninput = () => {
+    const v = ['th', 'tm', 'ts'].map(x => parseInt($(x).value.replace(/\D/g, ''), 10) || 0)
+    if (v[1] > 59 || v[2] > 59) return
+    setTimer(v[0] * 3600 + v[1] * 60 + v[2])
+  }
+  $(id).onblur = () => timerDraw()
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $(id).blur(); timerGo() } })
+}
+$('ring').addEventListener('wheel', e => { if (!e.target.closest('.num')) e.preventDefault() }, { passive: false })
+for (const c of $('tpre').children) c.onclick = () => setTimer(Number(c.dataset.s))
+function timerGo() {
+  if (running()) post({ cmd: 'timerPause' })
+  else if (paused()) post({ cmd: 'timerStart' })
+  else { TM.done = false; $('ring').classList.remove('done'); post({ cmd: 'timerStart', ms: TM.set * 1000, label: $('tlabel').value.trim(), who }) }
+}
+$('tgo').onclick = timerGo
+$('treset').onclick = () => { TM.done = false; $('ring').classList.remove('done'); if (running() || paused()) post({ cmd: 'timerReset' }); else timerDraw() }
+$('tlabel').addEventListener('keydown', e => { if (e.key === 'Enter') { $('tlabel').blur(); if (!running()) timerGo() } })
+// 外殼說時間到了：圈圈閃一下、叮三聲（說話的是桌寵）
+function timerDone() { TM.done = true; TM.end = 0; TM.left = 0; $('ring').classList.remove('done'); void $('ring').offsetWidth; $('ring').classList.add('done'); timerDraw(); chime() }
+function chime() {
+  try {
+    const a = new AudioContext()
+    for (let i = 0; i < 3; i++) {
+      const o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime + i * 0.35
+      o.type = 'sine'; o.frequency.value = i === 2 ? 1175 : 880
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.18, t0 + .02); g.gain.exponentialRampToValueAtTime(.001, t0 + .3)
+      o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + .32)
+    }
+    setTimeout(() => a.close(), 1500)
+  } catch {}
+}
+setInterval(() => { if (tab === 'timer' && running() && !document.hidden) timerDraw() }, 250)
+
 // ---- 視窗 ----
 function fit() {
   requestAnimationFrame(() => {
-    const head = $('bar').offsetHeight + $('add').offsetHeight
+    if (tab === 'timer') { post({ cmd: 'height', h: Math.round($('bar').offsetHeight + $('tabs').offsetHeight + 8 + $('tpane').offsetHeight + 4), min: 300 }); return }
+    const head = $('bar').offsetHeight + $('tabs').offsetHeight + 8 + $('add').offsetHeight
     const want = head + Math.max(140, Math.min(380, $('inner').offsetHeight + 14)) + 4
     post({ cmd: 'height', h: Math.round(want), min: 300 })
   })
@@ -344,9 +507,9 @@ function fit() {
 $('bar').addEventListener('mousedown', e => { if (e.button === 0 && !e.target.closest('.wb')) post({ cmd: 'drag' }) })
 $('w-min').onclick = () => post({ cmd: 'min' })
 $('w-close').onclick = () => post({ cmd: 'close' })
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.activeElement !== $('text')) post({ cmd: 'close' }) })
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.activeElement?.matches('input')) post({ cmd: 'close' }) })
 
-stars(); resetPicker(); theme('#e8763a')
+stars(); resetPicker(); theme('#e8763a'); setTab(tab)
 post({ cmd: 'get' })
 </script>
 </body>
