@@ -502,10 +502,13 @@ namespace CrossPet
             finally { runningInFlight = false; }
         }
 
+        /// <summary>這個角色已經有一隻夥伴站在畫面上（自動跟隨不換成她：換了會和那隻對調位置）</summary>
+        bool Standing(string id) => companions.Values.Any(c => c.IsOpen && c.Character == id);
         /// <summary>「跟隨前臺」要換角色：開關開著時先問頁面（固定了主桌寵、要換成的已經有一隻站著：不換）；關著時照舊直接換。
         /// 答覆回來時前臺變了、手動換了人、頁面重載了（followEventGeneration 變了）就作廢</summary>
         void FollowTo(string id, string why, string exe)
         {
+            if (Standing(id)) return;   // 不分主次（使用者 2026-12-08）：她已經站在畫面上，自動跟隨不換，免得兩隻對調位置
             if (!MultiPetsOn) { SwitchTo(id, why, exe); return; }
             _ = FollowToAsk(id, why, exe);
         }

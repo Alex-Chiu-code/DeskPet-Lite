@@ -31,12 +31,11 @@
   // - mainClaimed：主桌寵的角色已經有會話（佔著一個客戶端）：誰先來誰當主桌寵，切到別的 AI 不換，
   //   那個 AI 幹活時冒它自己那隻（11-03 loki 定：以前開著 Claude 再切到 Codex，主桌寵變成 GPT、Claude 反倒成了額外那隻）。
   //   主桌寵的角色最近沒有會話（比如昨天留下的角色，今天還沒用過；見 Companions.CLAIM_FRESH）才跟著前臺換
-  // - 要換成的角色已經有一隻額外的站著：也換（11-09 改；10-19 起是不換）。主桌寵沒佔著客戶端時不換的話，
-  //   你一直用的那個 AI 只能當額外那隻，主桌寵一直是不用的舊角色。換了之後頁面讓主桌寵佔走那個客戶端，那隻說 bye 走
-  //   （集合來的那隻就地對調，見 Companions.swapMain）。外殼還傳著 standing，這裡不再用
-  function foregroundTarget({ foregroundId, current, mainPet, mainClaimed }) {
+  // - 要換成的角色已經有一隻站在畫面上：不換（DeskPet-Lite 不分主次，使用者 2026-12-08：換了兩隻會對調位置）
+  function foregroundTarget({ foregroundId, current, mainPet, mainClaimed, standing }) {
     if (mainPet || mainClaimed) return null
     if (!foregroundId || foregroundId === current) return null
+    if (Array.isArray(standing) && standing.includes(foregroundId)) return null
     return foregroundId
   }
   root.FollowPolicy = { eventTarget, eventSkip, currentBusy, BUSY_HOLD, foregroundTarget }

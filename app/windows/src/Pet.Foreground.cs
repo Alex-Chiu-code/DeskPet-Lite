@@ -65,6 +65,7 @@ namespace CrossPet
             if (parts[0] != "ok") { NotePet(id, null, "skipped", parts[0]); return; }
             var target = parts.Length > 1 ? parts[1] : "";
             if (target == "") { NotePet(id, null, "skipped", "secretary"); return; }
+            if (target != current && Standing(target)) { NotePet(id, null, "skipped", "standing"); return; }
             if (target != current) SwitchTo(target, "event");
         }
 

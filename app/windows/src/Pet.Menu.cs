@@ -152,7 +152,8 @@ namespace CrossPet
             }
 
             // 換角色（使用者 2026-12-08：不分主次）：每一隻都一樣，換掉被點的那隻、原地換。
-            // 畫面上已經有的角色（主桌寵、夥伴都算）灰掉；有別的衣服的展開成「角色 · 衣服」。主桌寵在家時她的角色不算在畫面上
+            // 畫面上已經有的角色（主桌寵、夥伴都算）灰掉。主桌寵在家時她的角色不算在畫面上。
+            // 一個角色一行：換過去穿她最近一次的衣服（衣服按角色記，見 Wear），沒換過就是原版（使用者 2026-12-08）
             if (Characters().Count > 1)
             {
                 var me = target;
@@ -164,24 +165,11 @@ namespace CrossPet
                 foreach (var (id, name) in Characters())
                 {
                     var cid = id;
-                    var taken = cid != me && onScreen.Contains(cid);
-                    var worn = Store.Skins != null && Store.Skins.TryGetValue(cid, out var w) ? w as string ?? "" : "";
-                    var looks = new List<(string skin, string label)>();
-                    if (Store.SkinChoices.TryGetValue(cid, out var skins) && skins.Count > 0)
-                    {
-                        looks.Add(("", $"{name} · {(Store.BaseOutfit.TryGetValue(cid, out var bo) && bo != null ? bo : "原版")}"));
-                        looks.AddRange(skins.Select(s => (s.id, $"{name} · {s.name}")));
-                    }
-                    else looks.Add((null, name));   // 沒有別的衣服：不動衣服
-                    foreach (var (skin, label) in looks)
-                    {
-                        var k = skin;
-                        var mine = cid == me && (k == null || worn == k);
-                        var item = Item(label, () => { if (k != null) Wear(cid, k); if (cid != me) become(cid); }, mine);
-                        if (mine) item.Enabled = false;
-                        if (taken) { item.Enabled = false; item.ToolTipText = "她已經在畫面上了"; }
-                        switchTo.DropDownItems.Add(item);
-                    }
+                    var mine = cid == me;
+                    var item = Item(name, () => { if (!mine) become(cid); }, mine);
+                    if (mine) item.Enabled = false;
+                    else if (onScreen.Contains(cid)) { item.Enabled = false; item.ToolTipText = "她已經在畫面上了"; }
+                    switchTo.DropDownItems.Add(item);
                 }
                 if (who == null) { switchTo.DropDownItems.Add(new Forms.ToolStripSeparator()); switchTo.DropDownItems.Add(Item("看圖選…", OpenCharacterWindow)); }
                 menu.Items.Add(switchTo);

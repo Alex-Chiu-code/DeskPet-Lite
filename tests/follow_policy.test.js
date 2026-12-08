@@ -44,8 +44,8 @@ test('固定主桌寵：前臺是別的 AI 也不換', () => {
   assert.equal(foregroundTarget({ foregroundId: 'gpt', current: 'claude', mainPet: 'claude', standing: [] }), null)
 })
 
-test('要換成的角色已經有一隻額外的站著、主桌寵沒佔著：照樣換（頁面裡那隻讓給主桌寵；Windows 反饋：只用 GPT，主桌寵一直是前天的 DeepSeek）', () => {
-  assert.equal(foregroundTarget({ foregroundId: 'gpt', current: 'deepseek', mainPet: '', standing: ['gpt'], mainClaimed: false }), 'gpt')
+test('要換成的角色已經站在畫面上：不換（DeskPet-Lite 不分主次，換了兩隻會對調位置）', () => {
+  assert.equal(foregroundTarget({ foregroundId: 'gpt', current: 'deepseek', mainPet: '', standing: ['gpt'], mainClaimed: false }), null)
   assert.equal(foregroundTarget({ foregroundId: 'gpt', current: 'deepseek', mainPet: '', standing: ['gpt'], mainClaimed: true }), null)
 })
 
