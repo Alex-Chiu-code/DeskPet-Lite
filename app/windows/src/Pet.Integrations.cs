@@ -267,6 +267,7 @@ namespace CrossPet
                             break;
                         case "links":   // 連線與秘書模式（DeskPet-Lite）
                             Store.Settings["links"] = CleanLinks(value); Store.SaveSettings(); Js(LinksJs);
+                            foreach (var pet in companions.Values) pet.Js(LinksJs);   // 畫面上的每一隻都要知道：工作到一半拿掉連線，她手上的活馬上收掉
                             break;
                         case "uiTheme":   // 視窗配色（DeskPet-Lite UI 改版）：跟著角色／原本的暖色
                             if (value is string ut && (ut == "character" || ut == "classic")) { Store.Settings["uiTheme"] = ut; Store.SaveSettings(); }

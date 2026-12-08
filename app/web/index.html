@@ -1185,8 +1185,8 @@ function renderQuota() {
 // 臨時動作（打招呼、開心、被摸頭……）演完回到哪：AI 還在幹活 / 等你回答就回到那個樣子，
 // 不然一條要跑好幾分鐘的命令中途她演了個招呼，之後一直沒有新事件，就會站著不動
 function restPose() {
+  if (held?.react) return Date.now() < held.dizzyUntil ? 'dizzy' : 'surprised'   // 被你拎著：一直是嚇一跳（轉暈了就暈著）；在工作也一樣，放下再回去
   if (aiActivity() && !gearBreak) { const p = charState[charId].pose; return p === 'listening' ? 'thinking' : p }   // gearBreak：被放上器材玩的時候暫時不演工作
-  if (held?.react) return Date.now() < held.dizzyUntil ? 'dizzy' : 'surprised'   // 被你拎著：一直是嚇一跳（轉暈了就暈著）
   if (studying()) return studyPoseNow   // 陪讀中：閒著就是在讀書
   if (stackRole === 'bottom') return 'tired'                              // 被踩著：最底下累、中間的嘟嘴（沒畫嘟嘴就也累）
   if (stackRole === 'mid') return hasPose('pout') ? 'pout' : 'tired'
@@ -3464,7 +3464,8 @@ function tossed(lean, sec, hard, vx = 0, tumble = false, rise = 0) {
   if (tumble) tumbleStart(vx, sec); else tossLean(lean, sec)
   lastActive = Date.now()
   flight = null
-  if (rise > 0 && hangReacts() && angerNow() < 45) { flyUp(rise); return }   // 往上甩：飛高高（在生氣就照平常）
+  if (rise > 0 && hangReacts() && angerNow() < 45) { flyUp(rise); workResume(8000); return }   // 往上甩：飛高高（在生氣就照平常）；在工作的落地後回去
+  workResume(4000)   // 在工作被丟出去：落地（landed）再回去，這裡是保底
   if (hard && tossFree()) show('dizzy', true)
 }
 // ---- 被你拎著、丟出去（使用者 2026-12-09 照 AIC 的表格加的；只加反應，不動好感度、不記小本子）----
@@ -3476,7 +3477,17 @@ const HANG = { w0: 8, damp: 3.2, dead: 1800, gain: 0.55, maxW: 14, turns: 1.5 } 
 const LAND_HARD = 1500   // 落地速度（DIP/秒）超過這個算摔重了：暈
 let grabXY = null, flight = null
 document.addEventListener('pointerdown', e => { grabXY = [e.clientX, e.clientY] }, true)
-const hangReacts = () => lively && tossFree()
+// 工作中被抓（使用者 2026-12-09）：也先演抓取的反應和台詞；這段時間 AI 的新動作先記著（shakingUntil），
+// 放下 / 落地後 workResume 回到工作、說回被抓前那句（和被撞一樣）。等你回答、多會話、彩蛋時照舊不演
+let workHold = false
+const workGrabOk = () => aiActivity() === 'work' && !(egg || tucked || farewellLine !== null || updatingNow || devHeld() || sulking || multi)
+const hangReacts = () => lively && (tossFree() || workHold || workGrabOk())
+function workResume(ms) {
+  if (!workHold) return
+  shakingUntil = Date.now() + ms
+  clearTimeout(shakeEndTimer)
+  shakeEndTimer = setTimeout(() => { workHold = false; resumeWork(true) }, ms)
+}
 function grabbed(caught) {
   if (director) return
   stopHang()
@@ -3492,6 +3503,12 @@ function grabbed(caught) {
   held.raf = requestAnimationFrame(hangFrame)
   if (!held.react) return
   lastActive = Date.now()
+  if (!tossFree()) {   // 在工作：記下被抓前那句，拎著的時候 AI 的新動作先不演
+    if (!workHold && Date.now() >= shakingUntil) { const b = $('bubble'); workLine = b.classList.contains('hide') ? null : b.textContent }
+    workHold = true
+    shakingUntil = Date.now() + 60000
+    clearTimeout(shakeEndTimer)
+  }
   if (caught) playFace('happy', 3000, 'friend_up', pick(linesOf('catch')))   // 在空中被接住：冒愛心
   else playFace('surprised', 3000, 'none', pick(linesOf('grab')))
 }
@@ -3541,6 +3558,7 @@ function stopHang() {
 function dropped() {
   const reacted = held?.react
   stopHang()
+  if (reacted && workHold) { workResume(1300); return }   // 在工作：放下一下下就回去（丟出去的話 tossed / landed 接手改時間）
   if (!reacted || !['surprised', 'dizzy', 'happy'].includes(pose)) return
   clearTimeout(revertTimer)
   revertTimer = characterTimeout(() => { setPose(restPose()); say('') }, 1200)   // 沒丟出去：一下下就回平常（丟出去的話 tossed 接手）
@@ -3563,8 +3581,9 @@ function landed(hit) {
   const f = flight; flight = null
   $('hang').classList.remove('flyspin', 'ccw')
   if (!hangReacts()) return
-  if (f === 'fly' && angerNow() < 45) { playFace('happy', 2200, 'happy', pick(linesOf('flyLand'))); return }
-  if (hit >= LAND_HARD) playFace('dizzy', 2600, 'none', pick(linesOf('land')))
+  if (f === 'fly' && angerNow() < 45) { playFace('happy', 2200, 'happy', pick(linesOf('flyLand'))); workResume(2300); return }
+  if (hit >= LAND_HARD) { playFace('dizzy', 2600, 'none', pick(linesOf('land'))); workResume(2700) }
+  else if (workHold) workResume(600)
   else if (f === 'fly') setPose(restPose())
 }
 function bumped(lean, sec, vx = 0, tumble = false) {
@@ -3633,7 +3652,9 @@ function aiActivity() {
   if (!s?.pose || Date.now() / 1000 - (s.ts || 0) >= Companions.stuckAfter(s) / 1000) return null   // 滿了就算停：兜底計時器正好到點時不能再判成在幹活
   if (pose === 'idle' || pose === 'sleeping' || pose === 'tired') return null   // 卡住的狀態被兜底送回待機了
   // 秘書關了（或沒連這家）：charState 照樣記著她自家 AI 的狀態（切回來時要看最新的），但她沒在演，不算工作中
-  if (!ownPlays() && !Object.keys(charState).some(h => h !== charId && charState[h] === s && standsIn(h))) return null
+  // 這份狀態是哪家的：代演別家時 charState[那家] 和 charState[她] 是同一份；那家拿掉了、或她自家的秘書關了，都不算
+  const src = Object.keys(charState).find(h => h !== charId && charState[h] === s)
+  if (src ? !standsIn(src) : !ownPlays()) return null
   if (s.pose === 'asking') return 'asking'
   return NOT_WORKING.has(s.pose) ? null : 'work'
 }

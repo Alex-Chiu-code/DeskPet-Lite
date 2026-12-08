@@ -81,14 +81,14 @@ function makePage(startMs = START) {
     closest() { return null }
   }
   const els = {}
-  for (const id of ['fit', 'wrap', 'bubble', 'stage', 'aura', 'shadow', 'figure', 'body', 'a', 'b', 'blink', 'fx', 'cards', 'more', 'newsCard', 'newsText', 'poof', 'foot', 'caption', 'quota'])
+  for (const id of ['fit', 'wrap', 'bubble', 'stage', 'aura', 'shadow', 'figure', 'body', 'a', 'b', 'blink', 'fx', 'cards', 'more', 'newsCard', 'newsText', 'poof', 'foot', 'caption', 'quota', 'hang', 'lean'])
     els[id] = new El(['a', 'b', 'blink'].includes(id) ? 'img' : 'div', id)
   els.a.classList.add('on'); els.bubble.classList.add('hide'); els.newsCard.classList.add('hidden')
   els.cards.appendChild(els.more)
   const store = new Map()
   const document = {
     getElementById: id => els[id] || null, documentElement: new El('html'), body: new El('body'),
-    createElement: tag => new El(tag), querySelectorAll: () => [], elementFromPoint: () => null,
+    createElement: tag => new El(tag), querySelectorAll: () => [], elementFromPoint: () => null, addEventListener() {},
   }
   class FakeDate extends Date {
     constructor(...a) { super(...(a.length ? a : [clk.now()])) }
@@ -97,12 +97,12 @@ function makePage(startMs = START) {
   const ctx = {
     Date: FakeDate, console,
     setTimeout: clk.setTimeout, clearTimeout: clk.clear, setInterval: clk.setInterval, clearInterval: clk.clear,
-    requestAnimationFrame: cb => clk.setTimeout(() => cb(clk.now()), 16), performance: { now: () => clk.now() },
-    document, Image: class { set src(v) {} }, MutationObserver: class { observe() {} },
+    requestAnimationFrame: cb => clk.setTimeout(() => cb(clk.now()), 16), cancelAnimationFrame: id => clk.clear(id), performance: { now: () => clk.now() },
+    document, Image: class { set src(v) {} }, MutationObserver: class { observe() {} }, ResizeObserver: class { observe() {} disconnect() {} },
     getComputedStyle: () => ({ objectPosition: '50% 100%', display: 'block', visibility: 'visible', getPropertyValue: () => '' }),
     localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
     fetch: () => new Promise(() => {}), AbortController: class { constructor() { this.signal = {} } abort() {} },
-    addEventListener() {},
+    addEventListener() {}, queueMicrotask: cb => Promise.resolve().then(cb),
   }
   // 頁面發給外殼的消息（toShell 走 macOS 的 pet 通道）都記下來
   const shellMsgs = []

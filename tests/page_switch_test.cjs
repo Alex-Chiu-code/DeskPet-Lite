@@ -365,17 +365,19 @@ const multiCases = [
     assert(friendStore(e)['gpt+grok']?.points === 1, `corrupt store: ${JSON.stringify(friendStore(e))}`)
   }],
   ['pair_chat_gather', async e => {
-    e.run(`pageHidden = false; Math.random = () => 0`)   // 擲骰子都取 0：第一對（claude+gpt）、第一檔第一段
+    e.run(`pageHidden = false; Math.random = () => 0`)   // 擲骰子都取 0：站位上的第一對、第一檔第一段
     e.run(`globalThis.__said = []; { const o = say; say = l => { if (l) __said.push(l); return o(l) } }`)
     e.run(`gather()`)
     await e.advance(1500)
     const calls = () => e.msgs().filter(m => m.companionCall?.fn === 'chat')
     await e.advance(65000)
-    const [[w1, l1], [w2, l2]] = e.run(`PairChat.LINES['claude+gpt'][0][0]`)
+    // 集合照角色順序站（character.json 的 order，再按資料夾名），骰子取 0 抽的是站位上的第一對
+    const [p1, p2] = e.run(`presentCharacters()`)
+    const [[w1, l1], [w2, l2]] = e.run(`PairChat.LINES[PairChat.keyOf('${p1}', '${p2}')][0][0]`)
     const main = e.run(`mainCharacter()`)
     // 一句由額外那隻說（外殼轉 companionCall），一句由主桌寵自己說，先後隔 REPLY_MS
     const [other, own, otherLine, ownLine] = w1 === main ? [w2, w1, l2, l1] : [w1, w2, l1, l2]
-    assert(own === main, `precondition: main ${main} not in claude+gpt`)
+    assert(own === main, `precondition: main ${main} not in ${p1}+${p2}`)
     const otherId = e.run(`companionsState.pets.find(p => p.character === '${other}').id`)
     assert(calls().length === 1 && calls()[0].companionCall.id === otherId && calls()[0].companionCall.args[0] === otherLine, `companion line: ${JSON.stringify(calls())}`)
     assert(e.run(`__said`).includes(ownLine), `main line: ${JSON.stringify(e.run(`__said`))}`)
