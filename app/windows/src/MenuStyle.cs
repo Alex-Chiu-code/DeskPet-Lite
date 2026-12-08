@@ -52,9 +52,28 @@ namespace CrossPet
                 if (it is Forms.ToolStripDropDownItem d && d.DropDownItems.Count > 0)
                 {
                     d.DropDown.ImageScalingSize = new Size(icon, icon);
+                    d.DropDownOpening -= Cascade; d.DropDownOpening += Cascade;
                     Style(d.DropDown, p, scale, icon, top: false);
                 }
             }
+        }
+
+        /// <summary>
+        /// 子選單往哪邊開（使用者 2026-12-09：第三層很難選）：上一層已經往左開了（右邊沒地方），這一層也往左開，
+        /// 不然 Windows 會把它開回右邊、蓋在第一層上面，滑鼠移過去的路上碰到第一層，子選單就全收起來了。
+        /// 左邊真的放不下才往右。最上層照 Windows 預設（右邊有地方就往右）
+        /// </summary>
+        static void Cascade(object sender, EventArgs e)
+        {
+            if (!(sender is Forms.ToolStripDropDownItem it) || !(it.Owner is Forms.ToolStripDropDown owner)) return;
+            var parent = owner.OwnerItem?.Owner;
+            if (parent == null) return;   // 第一層：Windows 預設
+            var leftward = owner.Bounds.Left < parent.Bounds.Left;
+            var screen = Forms.Screen.FromRectangle(owner.Bounds).WorkingArea;
+            var w = it.DropDown.PreferredSize.Width;
+            if (leftward && owner.Bounds.Left - w >= screen.Left) it.DropDownDirection = Forms.ToolStripDropDownDirection.Left;
+            else if (!leftward && owner.Bounds.Right + w <= screen.Right) it.DropDownDirection = Forms.ToolStripDropDownDirection.Right;
+            else it.DropDownDirection = leftward ? Forms.ToolStripDropDownDirection.Right : Forms.ToolStripDropDownDirection.Left;
         }
 
         // ---------------- 配色 ----------------
