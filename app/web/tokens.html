@@ -11,16 +11,24 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); }
+/* UI 改版 3：底色鋪一層她的淡紋理（theme.js 給 --motif；原本的暖色沒有）；黏在上面的頁首用同一層，接得上 */
+body, header { background-image: var(--motif, none); background-attachment: fixed; }
 body { font: 13px/1.5 -apple-system, var(--cjk-ui, "PingFang TC", "Microsoft JhengHei UI"), "Segoe UI", sans-serif; color: var(--ink); padding: 0 18px 20px; }
 button { font: inherit; border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: .45; cursor: default; }
 button.main { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); font-weight: 600; }
-h2 { font-size: 11px; font-weight: 600; color: var(--muted); margin: 18px 0 6px; letter-spacing: .04em; }
+h2 { font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--accent) 55%, var(--muted)); margin: 18px 0 6px; letter-spacing: .04em;
+  display: flex; align-items: center; gap: 6px; }
+h2::before { content: ''; width: 3px; height: 11px; border-radius: 2px; background: var(--accent); flex: none; }
 .muted { color: var(--muted); }
 
 /* 上面：餘額＋分頁（捲動時黏在上面） */
-header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 14px 0 0; }
+header { position: sticky; top: 0; z-index: 2; background-color: var(--bg); padding: 14px 0 0; }
+header .bal { padding-right: 84px; }
+/* 她站在分頁線上（待機立繪，theme.js 放進 [data-figure]） */
+header .figure { position: absolute; right: 6px; bottom: 1px; height: 84px; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .12)); }
+header .figure:not([src]) { display: none; }
 .bal { display: flex; align-items: baseline; gap: 10px; }
 .bal b { font-size: 28px; line-height: 1.2; }
 .bal .rate { color: var(--muted); }
@@ -33,7 +41,8 @@ header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 1
 .page.on { display: block; }
 
 /* 錢包 */
-.box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 16px -10px color-mix(in srgb, var(--accent) 40%, transparent); }
 .gpu { display: flex; align-items: center; gap: 14px; }
 .gpu .chip { width: 64px; height: 44px; border-radius: 8px; flex: none; background: linear-gradient(135deg, #4a4f57, #24272c); position: relative; }
 .gpu .chip::after { content: ''; position: absolute; inset: 9px 12px; border-radius: 50%; border: 3px solid #7a828c; }
@@ -120,6 +129,7 @@ body.cardback .flip .back { background: var(--panel) url(token/card-back.png) ce
 </style></head>
 <body>
 <header>
+  <img class="figure" data-figure alt="">
   <div class="bal"><b id="bal">—</b><span>Token</span><span class="rate" id="rate"></span><span class="boost" id="boost">秘書工作中 ×2</span></div>
   <div class="tabs">
     <button data-tab="wallet" class="on">錢包</button>
@@ -210,7 +220,7 @@ $('pull10').onclick = () => { send({ cmd: 'pull', n: 10 }); $('pull1').disabled 
 // 外殼推狀態（TokenWindow.Push）：每秒一次；第一次帶全部卡片
 function setState(s) {
   st = s
-  applyTheme(s.accent)   // 視窗配色跟著主桌寵（theme.js；設成「原本」時外殼給 null）
+  applyTheme(s.accent, { id: s.character, figure: s.figure })   // 視窗配色、紋理、立繪跟著主桌寵（theme.js；設成「原本」時外殼給 null 配色）
   if (s.art) { art = new Set(s.art); document.body.classList.toggle('cardback', art.has('card-back.png')) }
   if (s.cards) { all = s.cards; mine = new Set(s.mine || []); bookDirty = true; if ($('book').classList.contains('on')) renderBook() }
   $('bal').textContent = s.tokensText

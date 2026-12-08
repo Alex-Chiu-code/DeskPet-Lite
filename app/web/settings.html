@@ -10,21 +10,33 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); }
+/* UI 改版 3：底色鋪一層她的淡紋理（theme.js 給 --motif；原本的暖色沒有） */
+body { background-image: var(--motif, none); background-attachment: fixed; }
 body { font: 13px/1.5 -apple-system, var(--cjk-ui, "PingFang TC", "Microsoft JhengHei UI"), "Segoe UI", sans-serif; color: var(--ink); padding: 14px 16px 20px; }
 h1 { font-size: 15px; margin: 0 0 2px; }
 .sub { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
 /* UI 改版 2：頁首放目前角色的探頭頭像；說明文字收進「?」（滑上去看，點一下固定打開；紅字警告一直顯示） */
-.head { display: flex; align-items: center; gap: 12px; }
-.head img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; object-position: left bottom; flex: none; margin-bottom: 10px;
+.head { display: flex; align-items: center; gap: 12px; position: relative; margin: 10px 0 12px; padding: 12px 96px 12px 14px; min-height: 72px;
+  border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--accent) 45%, transparent);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 16%, var(--panel)), var(--panel) 70%); }
+.head .sub { margin-bottom: 0; }
+/* 她站在橫幅右邊（待機立繪，theme.js 放進 [data-figure]） */
+.head .figure { position: absolute; right: 10px; bottom: 0; width: auto; height: 92px; border: none; border-radius: 0; background: none; margin: 0;
+  object-fit: contain; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .12)); }
+.head img.avatar { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; object-position: left bottom; flex: none; margin-bottom: 10px;
   background: color-mix(in srgb, var(--accent) 16%, var(--panel)); border: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.head img.avatar { margin-bottom: 0; }
 .head img:not([src]), .head img[src=""] { visibility: hidden; }
 .tipbtn { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; padding: 0; margin-left: 5px; vertical-align: 1px;
   border-radius: 50%; border: 1px solid var(--line); background: var(--field); color: var(--muted); font-size: 10px; line-height: 1; cursor: pointer; }
 .tipbtn:hover, .item.tip-open .tipbtn { border-color: var(--accent); color: var(--accent); }
 .item .label small.tip:not(.warn) { display: none; }
 .item.tip-open .label small.tip, .item:has(.tipbtn:hover) .label small.tip { display: block; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
-.card h2 { font-size: 11px; font-weight: 600; color: var(--muted); margin: 0; padding: 8px 14px 4px; letter-spacing: .04em; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 16px -10px color-mix(in srgb, var(--accent) 40%, transparent); }
+.card h2 { font-size: 11px; font-weight: 600; color: color-mix(in srgb, var(--accent) 55%, var(--muted)); margin: 0; padding: 9px 14px 4px; letter-spacing: .04em;
+  display: flex; align-items: center; gap: 6px; }
+.card h2::before { content: ''; width: 3px; height: 11px; border-radius: 2px; background: var(--accent); flex: none; }
 .item { display: flex; align-items: center; gap: 12px; padding: 9px 14px; border-top: 1px solid var(--line); min-height: 42px; }
 .card h2 + .item, .card > .item:first-child { border-top: none; }
 /* 標籤頁：一次只看一組設置，最上面的「有新版本」不跟著切 */
@@ -131,8 +143,8 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
 #toast.show { opacity: .92; }
 </style></head>
 <body>
-<div class="head"><img id="headAvatar" alt=""><div><h1>DeskPet-Lite 設置</h1>
-<div class="sub" id="version"></div></div></div>
+<div class="head"><img id="headAvatar" class="avatar" alt=""><div><h1>DeskPet-Lite 設置</h1>
+<div class="sub" id="version"></div></div><img class="figure" data-figure alt=""></div>
 
 <div class="card hidden" id="updateCard">
   <div class="item"><div class="label"><b id="updateText"></b><small>自動下載、安裝並重新打開，設置、角色和 AI 接入都保留。</small></div>
@@ -352,7 +364,8 @@ function setState(s) {
   queueMicrotask(foldTips)   // 有些說明是畫出來的（接入 AI、連線）：畫完再收一次
   { const me = s.characters?.find(c => c.id === s.character), src = me?.images?.avatar || me?.images?.idle || ''
     if ($('headAvatar').getAttribute('src') !== src) $('headAvatar').src = src }
-  applyTheme(s.uiTheme === 'classic' ? null : s.characters?.find(c => c.id === s.character)?.accent)   // 視窗配色跟著角色（theme.js）
+  { const me = s.characters?.find(c => c.id === s.character), sk = me?.skin ? me.skins?.find(k => k.id === me.skin) : null   // 視窗配色、紋理、立繪跟著角色（穿著的衣服；theme.js）
+    applyTheme(s.uiTheme === 'classic' ? null : me?.accent, { id: sk?.id || s.character, figure: (sk?.images || me?.images)?.idle }) }
   renderLinks()
   if (s.appVersion) { renderNews(); if (document.querySelector('#tabs [data-tab="news"]').classList.contains('on')) markNewsSeen(); renderNewsDot() }
   $('version').textContent = `版本 ${s.version}`

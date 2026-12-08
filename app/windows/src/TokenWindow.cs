@@ -80,6 +80,20 @@ namespace CrossPet
             }
         }
 
+        /// <summary>主桌寵現在是誰；穿著別的衣服就是那件衣服的 id</summary>
+        string Worn()
+        {
+            var who = character?.Invoke();
+            return who != null && Store.Skins != null && Store.Skins.TryGetValue(who, out var sk) && sk is string s && s != "" ? s : who;
+        }
+        string figureOf, figureUrl;
+        /// <summary>她的待機立繪網址（換了人才重新找）</summary>
+        string Figure(string id)
+        {
+            if (id != figureOf) { figureOf = id; figureUrl = id == null ? null : CardImages.Of(Store.Characters, id, Store.DataHost).TryGetValue("idle", out var f) ? f as string : null; }
+            return figureUrl;
+        }
+
         /// <summary>推狀態；full = 連圖鑑全部卡片一起（剛開、第一次）</summary>
         void Push(bool full)
         {
@@ -88,6 +102,7 @@ namespace CrossPet
             var st = new Dictionary<string, object>
             {
                 ["accent"] = UiTheme.For(character?.Invoke()),
+                ["character"] = Worn(), ["figure"] = Figure(Worn()),   // 紋理、立繪跟著她（穿著的衣服）
                 ["tokens"] = s.Tokens, ["tokensText"] = Economy.Fmt(Math.Floor(s.Tokens)),
                 ["prod"] = s.Production, ["prodText"] = Economy.Fmt(s.Production), ["working"] = Wallet.WorkingNow,
                 ["gpu"] = Economy.Gpus[s.Tier], ["gpuKind"] = Economy.GpuKind(s.Tier), ["tier"] = s.Tier, ["tiers"] = Economy.Gpus.Length, ["oc"] = s.Oc, ["ocMax"] = Economy.OcMax,
