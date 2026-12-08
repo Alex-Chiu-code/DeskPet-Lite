@@ -64,7 +64,7 @@ DeskPet-Lite 以 **[CrossPet](https://github.com/lokicorvus/crosspet) 1.4.1** �
 | 專案 | 作者 | 授權 | DeskPet-Lite 參考／沿用了什麼 |
 |---|---|---|---|
 | [CrossPet · 跨 AI 桌宠](https://github.com/lokicorvus/crosspet) | lokicorvus 與 CrossPet contributors | 程式碼 MIT；立繪與設定 CC BY-NC-SA 4.0 | **程式的底層**：從 1.4.1 版分出來改寫。角色立繪、台詞、小本子、跟著 AI 工作、額度顯示，都沿用 CrossPet。 |
-| [AIchanDesk](https://github.com/jyunnnnnn/AIchanDesk) | jyunnnnnn | MIT | **活潑模式的互動設計**，例如走動、跳、找朋友、對滑鼠有反應、遊樂器材的點子。DeskPet-Lite 沒有用 AIchanDesk 的程式碼或素材，這些都是照著想法重新做的。 |
+| [AIchanDesk](https://github.com/jyunnnnnn/AIchanDesk) | jyunnnnnn | MIT | **活潑模式的互動設計**，例如走動、跳、找朋友、對滑鼠有反應、遊樂器材的點子。程式是照著想法重新做的；沿用的只有餵食的食物圖示（web/food/）和玩器材時說的短句（web/play-lines.js）。 |
 | [DeskPet](https://github.com/Alex-Chiu-code/DeskPet)（HD／HD FULL） | Alex-Chiu-code（本專案作者自己的動畫版桌寵） | 程式碼 MIT | **Token 經濟的設計**：顯卡掛機、超頻、抽卡、虛構的顯卡名稱。DeskPet-Lite 不包含 DeskPet 的任何動畫素材。HD FULL 是作者的私人版本，沒有公開。 |
 
 原版 CrossPet 的完整說明（簡體，含所有 AI 的接入方式）保留在 [docs/CrossPet-README.md](docs/CrossPet-README.md)。

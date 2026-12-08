@@ -519,7 +519,11 @@ namespace CrossPet
         /// <summary>投完、踢完看結果：進了 "score"（旁邊閒著的一起歡呼，照 AIC）、沒進 "miss"</summary>
         static string Result(Job j, ITossBody b)
         {
-            if (!ScoredBy(j, b)) return "miss";
+            if (!ScoredBy(j, b))
+            {
+                foreach (var o in Toss.Bodies) if (o != b && o.TossReady && !IsPlaying(o)) o.TossJs("gearCheerUp()");   // 旁邊的安慰一句
+                return "miss";
+            }
             foreach (var o in Toss.Bodies) if (o != b && o.TossReady && !IsPlaying(o)) o.TossJs("gearCheer()");
             return "score";
         }

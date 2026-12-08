@@ -293,6 +293,7 @@ addEventListener('error', e => {
 <script src="whats-new.js"></script>
 <script src="peak-hours.js"></script>
 <script src="companions.js"></script>
+<script src="play-lines.js"></script>
 <script src="games.js"></script>
 <script src="friendship.js"></script>
 <script src="pair-chat.js"></script>
@@ -2956,7 +2957,7 @@ function gearCue(cue, dir) {
   wandering = 'play'
   if (cue === 'walk' || cue === 'climb') l.classList.add('walking'); else l.classList.remove('walking')
   // 玩的時候用的立繪（使用者 2026-12-08 照 AIC）：開心、得意、嘟嘴、嚇一跳，不帶工作完成的特效；偶爾說一句（PLAY_LINES）
-  if (cue === 'ready') playFace('happy', 3000)
+  if (cue === 'ready') playFace('happy', 3000, 'none', playLine('top', .6))
   if (cue === 'slide') { tossLean(14 * (dir || 1), 0.9); playFace('happy', 3000, 'none', playLine('slide', .5)) }
   if (cue === 'crouch' || cue === 'sawUp') { l.classList.add('crouch'); setTimeout(() => l.classList.remove('crouch'), 130) }
   if (cue === 'jump') tossEnd()
@@ -3003,22 +3004,12 @@ function gearSpin(deg) {
   f.style.transition = 'transform .05s linear'
   f.style.transform = `rotate(${deg}deg)`
 }
-// 玩的時候偶爾說的短句（自己寫的，不是 AIC 的台詞）
-const PLAY_LINES = {
-  slide: ['咻——！', '呀呼～', '再一次！'],
-  swing: ['盪高高～', '飛起來囉～', '好高～！'],
-  seesaw: ['上～', '嘿咻！', '換你下去～'],
-  bounce: ['彈彈彈～', '好高～', '跳跳跳！'],
-  flipF: ['前空翻！', '看我翻一圈～', '十分！'],
-  flipB: ['後空翻！', '空中轉體～', '完美落地！'],
-  shoot: ['看我的～', '投！'],
-  kick: ['嘿！', '射門！'],
-  score: ['進了！', '漂亮！', '看到沒～', '我好準！'],
-  miss: ['可惜……', '差一點點！', '剛剛那球不算！'],
-}
+// 玩的時候偶爾說的短句：play-lines.js（沿用 AIC 的台詞）
 const playLine = (k, p) => Math.random() < p ? pick(PLAY_LINES[k]) : ''
 // 你丟進了：閒著的開心一下（只有表情）
-function gearCheer() { if (wanderFree() && !wandering) { playFace('happy', 2000, 'celebrate'); hop() } }
+function gearCheer() { if (wanderFree() && !wandering) { playFace('happy', 2000, 'celebrate', playLine('cheer', .5)); hop() } }
+// 朋友沒進（外殼發，AIC 的「安慰」）：閒著的說一句加油，不換圖
+function gearCheerUp() { if (wanderFree() && !wandering && pose === restPose() && Math.random() < .5) say(pick(PLAY_LINES.cheerUp)) }
 // 蹺蹺板上有人在等伴（外殼問閒著的同伴）：她閒著就去玩（外殼會讓她坐另一頭）
 function gearInvite(what) { if (!wandering && wanderFree()) startWander('play', what) }   // what = 'ball'：散球停下來叫她，先去踢球
 // 玩完一次（外殼發，只有主桌寵頁面收）：成就預留——發一個事件，現在沒有東西接，不碰小本子和好感度
