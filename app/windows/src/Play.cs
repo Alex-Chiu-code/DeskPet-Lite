@@ -189,6 +189,18 @@ namespace CrossPet
         }
 
         /// <summary>人物跟著座位／板子歪（網頁 gearTilt；變得夠多、隔夠久才送，不每一格都叫網頁）</summary>
+        /// <summary>翻跟斗：繞身體中間轉（gearSpin）；轉完一圈送 0 擺正</summary>
+        static void Spin(ITossBody b, double deg)
+        {
+            var now = Toss.Now;
+            var full = Math.Abs(deg) >= 359.9;
+            if (tilts.TryGetValue(b, out var last) && !full && (Math.Abs(deg - last.deg) < 4 || now - last.at < 0.03)) return;
+            if (full && tilts.TryGetValue(b, out last) && Math.Abs(last.deg) >= 359.9) return;
+            tilts[b] = (deg, now);
+            b.TossJs($"gearSpin({(full ? "0" : deg.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))})");
+            if (full) tilts[b] = (deg, now);
+        }
+
         static void Tilt(ITossBody b, double deg)
         {
             var now = Toss.Now;
@@ -226,7 +238,7 @@ namespace CrossPet
             switch (g.Spec.Id)
             {
                 case "slide": return Slide(g, feet, floorY, speed, dpi, walk);
-                case "trampoline": return Trampoline(g, feet, floorY, speed, dpi, walk);
+                case "trampoline": return Trampoline(b, g, m, feet, floorY, speed, dpi, walk);
                 case "swing": return Swing(b, g, feet, floorY, speed, dpi, walk);
                 default: return null;
             }
@@ -272,7 +284,9 @@ namespace CrossPet
             return segs;
         }
 
-        static List<Seg> Trampoline(GearWindow g, (double x, double y) feet, double floorY, double speed, double dpi, bool walk)
+        // 彈跳床（使用者 2026-12-08 照 AIC）：跳 9～13 下、一下比一下高（最高快碰到螢幕頂），每一下換表情（開心／嚇一跳輪流），
+        // 跳很高時一半機會在空中前空翻或後空翻（繞身體中間轉一圈）；跳完跳下床
+        static List<Seg> Trampoline(ITossBody b, GearWindow g, TossPhysics.Mover m, (double x, double y) feet, double floorY, double speed, double dpi, bool walk)
         {
             var s = g.Spec;
             if (s.P("bed") == null) return null;
@@ -289,13 +303,25 @@ namespace CrossPet
             else segs.Add(Arc(feet, bed, 20 * dpi, 0.35, "jump", dir));
             var g0 = TossPhysics.Gravity * dpi;
             var sink = 0.12 * (g.YB - g.YT);   // 床面壓下去多深（和 GearWindow.At 一致）
-            var n = 3 + rnd.Next(3);
+            var n = 9 + rnd.Next(5);
+            var workTop = Forms.Screen.FromPoint(new System.Drawing.Point((int)bed.x, (int)bed.y)).WorkingArea.Top;
+            var room = bed.y - workTop - (m.Bottom - m.Top) * 1.15;          // 頭不出螢幕
+            var hmax = Math.Max(120 * dpi, Math.Min(520 * dpi, room));
             for (int i = 0; i < n; i++)
             {
-                var h = (70 + 45 * i) * dpi;
+                var h = 50 * dpi + (hmax - 50 * dpi) * (i + 1) / n;
                 // 壓下去（床面跟著）、彈上去、落下來
                 segs.Add(new Seg { Dur = 0.14, Cue = "crouch", At = t => (bed.x, bed.y + sink * Math.Sin(t * Math.PI)), Also = t => g.SetSquash(Math.Sin(t * Math.PI)) });
-                segs.Add(Arc(bed, bed, h, 2 * Math.Sqrt(2 * h / g0), i == n - 1 ? "cheer" : "jump"));
+                var up = Arc(bed, bed, h, 2 * Math.Sqrt(2 * h / g0), i % 2 == 0 ? "bounce" : "bounce2");
+                if (h > hmax * 0.7 && rnd.NextDouble() < 0.55)
+                {
+                    // 翻跟斗：前空翻往她面向的那邊轉、後空翻反過來；起跳後 15%～85% 轉完一圈，落下時已經站直
+                    var front = rnd.NextDouble() < 0.5;
+                    var sign = (front ? 1 : -1) * dir;
+                    up.Cue = front ? "flipF" : "flipB";
+                    up.Also = t => Spin(b, t < 0.15 ? 0 : t > 0.85 ? 360 * sign : 360 * sign * (t - 0.15) / 0.7);
+                }
+                segs.Add(up);
             }
             var off = (bed.x + dir * (half + 40 * dpi), floorY);
             segs.Add(new Seg { Dur = 0.12, Cue = "crouch", At = t => (bed.x, bed.y + sink * Math.Sin(t * Math.PI)), Also = t => g.SetSquash(Math.Sin(t * Math.PI)) });
@@ -439,7 +465,7 @@ namespace CrossPet
                 var bottom = Math.Sign(from) == side;                  // 這次她從下面開始（蹬地）
                 yield return new Seg
                 {
-                    Dur = SawHalf, Cue = bottom ? "crouch" : "cheer", Dir = -side,
+                    Dur = SawHalf, Cue = bottom ? "sawUp" : "sawDown", Dir = -side,   // 從下面蹬上去：開心；落下去：普通（照 AIC）
                     At = t => g.AtPart(end, "plank", a(t)),
                     Also = t => { if (lead) g.SetAngle("plank", a(t)); Tilt(lead ? s.A : s.B, a(t)); },
                 };
