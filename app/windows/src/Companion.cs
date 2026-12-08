@@ -454,16 +454,13 @@ namespace CrossPet
             else if (top && !concealedShown && !Native.IsTopmost(hwnd)) RescueTop();   // 該置頂卻被擠出最上層了：放回去
         }
         DateTime topLoggedAt;
-        /// <summary>該置頂卻不在最上層（全屏剛結束時被工作列、輸入法視窗帶下去）：放回去；一次不行連輸入法視窗一起拉上來。
-        /// 每分鐘最多記一條，下次出事看得出是哪一步沒成</summary>
+        /// <summary>該置頂卻不在最上層（全屏剛結束時被工作列帶下去）：放回去。每分鐘最多記一條，看得出有沒有放成</summary>
         void RescueTop()
         {
             Raise();
-            var first = Native.IsTopmost(hwnd);
-            if (!first) { Native.RaiseOwnedIme(hwnd); Raise(); }
             if (DateTime.Now - topLoggedAt < TimeSpan.FromMinutes(1)) return;
             topLoggedAt = DateTime.Now;
-            Store.Log($"夥伴 {Character} 掉出最上層，放回去：{(first ? "一次成功" : Native.IsTopmost(hwnd) ? "連輸入法視窗一起拉才成功" : "還是失敗")}（前臺 {Native.ForegroundExe()}）");
+            Store.Log($"夥伴 {Character} 掉出最上層，放回去：{(Native.IsTopmost(hwnd) ? "成功" : "失敗")}（前臺 {Native.ForegroundExe()}）");
         }
 
         // ---------------- 貼邊（規則同主桌寵，見 Pet.Dock.cs；跑不跑出來只看她自己的狀態） ----------------

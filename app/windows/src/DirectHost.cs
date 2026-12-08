@@ -50,7 +50,7 @@ namespace CrossPet
             alpha = visible ? (byte)255 : (byte)0;
             Text = "DeskPet-Lite";
             FormBorderStyle = Forms.FormBorderStyle.None;
-            ShowInTaskbar = false;
+            ShowInTaskbar = true;   // 不進工作列靠 WS_EX_TOOLWINDOW（見 CreateParams）；設 false 的話 WinForms 會掛一個隱形擁有者視窗
             StartPosition = Forms.FormStartPosition.Manual;
             AutoScaleMode = Forms.AutoScaleMode.None;   // 大小由外殼按畫布 × 人物大小 × 系統縮放算好，不讓 WinForms 再縮
             Bounds = new Rectangle(-10000, -10000, 260, 362);   // 先放屏幕外，拿到窗口句柄後按像素擺到該在的位置
@@ -67,6 +67,10 @@ namespace CrossPet
                 var cp = base.CreateParams;
                 cp.ExStyle |= WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE;
                 if (topmost) cp.ExStyle |= WS_EX_TOPMOST;
+                // 不要 WinForms 的隱形擁有者視窗（ShowInTaskbar = false 時它自動掛一個）：有擁有者時，全屏前後她會被系統疊到擁有者下面，
+                // 之後對她自己設置頂一律沒用，只能跟著擁有者，就一直躲在別的視窗後面（使用者 2026-12-08：最後互動的那隻全屏後不見）。
+                // 所以 ShowInTaskbar 留 true，把它帶來的 WS_EX_APPWINDOW 拿掉，不進工作列、Alt+Tab 靠 WS_EX_TOOLWINDOW
+                cp.ExStyle &= ~0x40000;   // WS_EX_APPWINDOW
                 return cp;
             }
         }
