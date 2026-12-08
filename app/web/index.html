@@ -2723,6 +2723,7 @@ function showQuota(id, q) {
 // x、y：外殼交來的點擊位置（網頁座標，已經除掉人物大小的縮放）；不帶座標時和以前一樣
 function handleClick(kind, x, y) {
   if (x != null && y != null && gameClickAt(x, y)) return   // 小遊戲的卡片（games.js）
+  if (racing) return   // 正在跑：點她不理（games.js）
   const card = $('newsCard')
   if (x != null && y != null && !card.classList.contains('hidden')) {
     const r = toCanvas(card.getBoundingClientRect())   // x、y 是畫布座標
@@ -3155,7 +3156,7 @@ function greeted() { if (wanderFree() && !wandering) hop() }
 function lookAt(v) { $('lean').style.setProperty('--look', `${(lively && !wandering ? v : 0) * 4}deg`) }
 // 滑鼠在頭上來回摸：摸頭的動作和表情（只有表情，不記小本子、不加好感度）
 function rubbed() {
-  if (!lively || egg || tucked || sulking || aiActivity() || pose === 'sleeping') return
+  if (!lively || egg || tucked || sulking || aiActivity() || pose === 'sleeping' || racing) return
   lastActive = Date.now()
   show('pat', true)
 }

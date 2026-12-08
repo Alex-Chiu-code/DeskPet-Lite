@@ -74,6 +74,7 @@ namespace CrossPet
             SyncCompanionWindows();
             Gears.Restack();   // 遊樂器材跟著桌寵的層級、站在她們後面
             Balconies.Restack();   // 陽台也在她們後面
+            RaceTrack.Restack();   // 賽跑中：前面的跑道疊在上面
         }
 
         void ApplyMainLayer()

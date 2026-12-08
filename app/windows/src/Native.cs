@@ -125,6 +125,8 @@ namespace CrossPet
             else PlaceBelow(w, prev);
         }
         /// <summary>把 w 放到 after 正下面（after 置頂的話 w 也變置頂，不置頂的話 w 也不置頂），不搶焦點</summary>
+        /// <summary>w 要在 after 正下面：不是的話才排（每 0.3 秒叫一次也不多動）</summary>
+        public static void KeepBelow(IntPtr w, IntPtr after) { if (GetWindow(after, 2) != w) PlaceBelow(w, after); }   // GW_HWNDNEXT
         public static void PlaceBelow(IntPtr w, IntPtr after) => SetWindowPos(w, after, 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0010);   // NOMOVE、NOSIZE、NOACTIVATE
         /// <summary>看得見的視窗框（DWMWA_EXTENDED_FRAME_BOUNDS，不含 Windows 10/11 四周看不見的拖曳邊）；取不到就用 GetWindowRect</summary>
         public static bool Frame(IntPtr h, out RECT r)

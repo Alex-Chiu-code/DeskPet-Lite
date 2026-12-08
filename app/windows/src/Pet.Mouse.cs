@@ -42,7 +42,7 @@ namespace CrossPet
             if (!(m.TryGetValue("pointer", out var pv) && pv is string pointer)) return false;
             CloseNotebook();   // 在她身上按下（拖、點、右鍵）：小本子先收起（同 macOS 點面板外面）
             // 拖窗口要進系統的移動循環（鬆手才返回）、菜單要等彈出：都排到網頁控件的回調返回之後
-            if (pointer == "drag") ui.BeginInvoke(new Action(Drag));
+            if (pointer == "drag") { if (!RaceTrack.Locked(this)) ui.BeginInvoke(new Action(Drag)); }   // 賽跑中拖不動
             // 點的位置是網頁座標（CSS 像素）：網頁要知道是不是點在「新功能」卡片的按鈕上
             else if (pointer == "click") Js($"handleClick('pat', {Num(Convert.ToDouble(m["x"]))}, {Num(Convert.ToDouble(m["y"]))})");
             // 按住 Shift 右鍵才出現「開發者控制檯」（macOS 版是 ⌥）

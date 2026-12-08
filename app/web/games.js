@@ -400,12 +400,14 @@ function raceResult(win) {
 const GAME_PLAY = { rps: gameRps, candy: gameCandy, dice: gameDice, sicbo: gameSicbo, hilo: gameHilo, race: gameRace }
 
 // 賽跑的選手（每一隻的頁面）：外殼排隊、開跑、到終點時調
+// racing：排好跑道到她跑到終點，點她、摸她都不理（使用者 2026-12-08：賽跑不受別的事打斷）
+let racing = false
 function raceCue(what) {
   const l = $('lean')
-  if (what === 'line') { wandering = 'race'; l.classList.remove('walking', 'crouch'); wanderDir(1) }
-  else if (what === 'run') { wandering = 'race'; wanderDir(1); l.classList.add('walking') }
-  else if (what === 'stop') l.classList.remove('walking')
-  else if (what === 'done') { l.classList.remove('walking'); if (wandering === 'race') wandering = null }
+  if (what === 'line') { wandering = 'race'; racing = true; l.classList.remove('walking', 'crouch'); wanderDir(1) }
+  else if (what === 'run') { wandering = 'race'; racing = true; wanderDir(1); l.classList.add('walking') }
+  else if (what === 'stop') { racing = false; l.classList.remove('walking') }
+  else if (what === 'done') { racing = false; l.classList.remove('walking'); if (wandering === 'race') wandering = null }
 }
 function raceSay(line) { say(line) }
 

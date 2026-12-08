@@ -234,7 +234,7 @@ namespace CrossPet
             {
                 pet.CloseNotebook();   // 在她身上按下：小本子先收起
                 // 拖窗口要進系統的移動循環（鬆手才返回）：排到網頁控件的回調返回之後
-                if (pointer == "drag") ui.BeginInvoke(new Action(Drag));
+                if (pointer == "drag") { if (!RaceTrack.Locked(this)) ui.BeginInvoke(new Action(Drag)); }   // 賽跑中拖不動
                 else if (pointer == "click")
                     Js($"handleClick('pat', {Pet.Num(Convert.ToDouble(m["x"]))}, {Pet.Num(Convert.ToDouble(m["y"]))})");
                 else if (pointer == "menu") ui.BeginInvoke(new Action(ShowMenu));

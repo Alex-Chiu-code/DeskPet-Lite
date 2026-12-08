@@ -104,6 +104,18 @@ namespace CrossPet
 
         public static bool Running => timer != null && timer.IsEnabled;
         public static bool Runs(ITossBody b) => runners.Contains(b);
+        static bool live;   // 排好跑道到跑完（使用者 2026-12-08：這段時間不能抓、不受別的事打斷）
+        /// <summary>正在比（排好跑道到跑完）：拖不動</summary>
+        public static bool Locked(ITossBody b) => live && runners.Contains(b);
+
+        /// <summary>前面（下面）的跑道疊在上面：最下面那條最上層，往上一條一條墊在下面。
+        /// 層級每 0.3 秒對一次（Pet.ApplyLayer），別的視窗浮上來時排回來；已經排好就不動</summary>
+        public static void Restack()
+        {
+            if (!live) return;
+            for (int i = runners.Count - 2; i >= 0; i--)
+                if (runners[i].TossReady && runners[i + 1].TossReady) Native.KeepBelow(runners[i].TossHandle, runners[i + 1].TossHandle);
+        }
 
         static bool Free(ITossBody b) =>
             b.TossReady && !Toss.IsMoving(b) && !Wander.IsWalking(b) && !Play.IsPlaying(b) && !Games.Busy(b) && Toss.TryRead(b, out _);
@@ -159,6 +171,8 @@ namespace CrossPet
             winner = Array.IndexOf(ends, ends.Min());
             tEnd = ends.Max();
             LineUp(hm);
+            live = true;
+            Restack();
             foreach (var r in runners) r.TossJs("raceCue('line')");
             h.TossJs("raceStatus('預備……')");
             Pet.After(1200, () =>
@@ -235,6 +249,7 @@ namespace CrossPet
         static void Finish()
         {
             timer.Stop();
+            live = false;
             foreach (var r in runners) r.TossJs("raceCue('stop')");
             var w = runners[winner];
             if (w != host) w.TossJs($"raceSay({Pet.Q(Won[rnd.Next(Won.Length)])})");
@@ -245,6 +260,7 @@ namespace CrossPet
         static void Abort()
         {
             timer?.Stop();
+            live = false;
             host?.TossJs("raceResult(-1)");
         }
 
@@ -253,6 +269,7 @@ namespace CrossPet
         {
             if (h != host) return;
             timer?.Stop();
+            live = false;
             foreach (var r in runners)
             {
                 r.TossJs("raceCue('done')");
@@ -274,7 +291,7 @@ namespace CrossPet
 
         public static void Forget(ITossBody b)
         {
-            if (b == host) { timer?.Stop(); foreach (var r in runners.Where(r => r != b)) { r.TossJs("raceCue('done')"); if (home.TryGetValue(r, out var p)) Native.MoveTo(r.TossHandle, p.x, p.y); } runners = new List<ITossBody>(); home.Clear(); host = null; SendGuestsHome(); return; }
+            if (b == host) { timer?.Stop(); live = false; foreach (var r in runners.Where(r => r != b)) { r.TossJs("raceCue('done')"); if (home.TryGetValue(r, out var p)) Native.MoveTo(r.TossHandle, p.x, p.y); } runners = new List<ITossBody>(); home.Clear(); host = null; SendGuestsHome(); return; }
             if (runners.Contains(b) && Running) Abort();
         }
     }
