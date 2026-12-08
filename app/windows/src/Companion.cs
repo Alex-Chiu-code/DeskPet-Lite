@@ -441,8 +441,11 @@ namespace CrossPet
             {
                 concealedShown = hidden;
                 Host.ForcePassThrough = hidden;
-                if (hidden) { openMenu?.Close(); Host.SetVisible(false); Native.DropFromTop(hwnd); }
-                else { Host.SetVisible(true); Raise(); }
+                // 藏起來用真的隱藏（SW_HIDE），不取消置頂：藏著時不蓋在全屏遊戲上；出來時不用重新置頂。
+                // 以前是透明＋取消置頂，出來時再置頂：全屏剛結束時，最後互動的那隻（網頁拿著鍵盤焦點）常常置頂不回去，
+                // 一直躲在別的視窗後面（使用者 2026-12-08）
+                if (hidden) { openMenu?.Close(); Host.SetVisible(false); Native.SetShown(hwnd, false); }
+                else { Native.SetShown(hwnd, true); Host.SetVisible(true); Raise(); }
                 UpdatePageHidden();
             }
             var top = pet.Topmost;

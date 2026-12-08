@@ -49,6 +49,9 @@ namespace CrossPet
             SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
 
         /// <summary>重新放到最頂層（不搶焦點、不挪位置）。別的置頂窗口激活後會蓋過來，每次前臺切換都調一次</summary>
+        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hWnd, int cmd);
+        /// <summary>藏起來（SW_HIDE）／不搶焦點地露出來（SW_SHOWNA）。置頂與否不變，露出來時不用重新置頂</summary>
+        public static void SetShown(IntPtr hwnd, bool shown) { if (hwnd != IntPtr.Zero) ShowWindow(hwnd, shown ? 8 : 0); }
         public static void BringToTop(IntPtr hwnd)
         {
             SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
