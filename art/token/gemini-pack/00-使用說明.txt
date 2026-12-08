@@ -7,7 +7,8 @@ Token 視窗美術：給 Gemini 生圖用（一共 7 張）
 
 【每一張的做法】
 1. 每張圖都開一個新對話。
-2. 打開那張的 .txt，「Attach」寫的圖照順序上傳（style-*.png 是角色立繪當畫風參考；寫「(your approved result)」的是你前面挑好的成品）。
+2. 打開那張的 .txt，「Attach」寫的圖照順序上傳（style-theme.png 是星月公主風範本，一定放第一張；style-*.png 是角色立繪當畫風參考；寫「(your approved result)」的是你前面挑好的成品）。
+   2026-12-08 起改成星月公主風（和遊樂器材、陽台同一套），由 Claude 透過 agent-bridge 派給 Antigravity 畫。
 3. 把「copy everything below this line」底下那整段英文貼上，一字不改。
 4. 存成「Save as」寫的檔名，放進上一層的 output 資料夾。不滿意可以多畫幾版（01-gpu-retro-v2.png），最後挑一張。
 

@@ -1,19 +1,20 @@
 # 02-gpu-blower
 
 Save as: 02-gpu-blower.png
-Image size: 1536x1024 (landscape)
-Attach (in this order): style-claude-idle.png, style-gemini-idle.png, style-kimi-idle.png, style-deepseek-idle.png, 01-gpu-retro (your approved result)
+Image size: 1536x1024 (landscape, aspect ratio 3:2)
+Attach (in this order): style-theme.png, style-claude-idle.png, style-gemini-idle.png, 01-gpu-retro (your approved result)
 
 ---- copy everything below this line into the AI ----
 
 STYLE LOCK (same for every image in this set):
-- This is an item picture for the shop window of an existing desktop-pet app. The attached character images (style-*.png) are the style reference: chibi anime girls.
-- Match their art style: clean confident dark-brown lineart with a continuous closed outline around the whole object, soft cel shading (base colour + one soft shadow tone + small highlights), gentle gradients, slightly rounded, cute toy-like proportions, polished like a premium game item icon. Not 3D render, not a photo, not flat vector clip-art, not pixel art.
-- Background: REAL transparent background (PNG with alpha). If transparent output is not possible, use one flat solid #FF00FF magenta background instead, with no gradient and no anti-aliased halo, and do not use magenta anywhere in the object.
-- Nothing else in the image: no characters, no hands, no desk, no cast shadow, no glow around it, no sparkles. NO text, NO letters, NO numbers, NO brand names or logos anywhere (this is a made-up brand).
+- This is an item picture for the Token shop window of an existing desktop-pet app. The FIRST attached image (style-theme.png) shows exactly the look wanted: the elegant "celestial princess" style used for all props in this app. The other attached images (style-*-idle.png) are the chibi characters, for line weight and polish.
+- Match style-theme.png closely: clean dark-brown lineart with a continuous closed outline around the whole object, soft cel shading (base colour + one soft shadow tone + small highlights), refined and ornate but still cute, the same illustrator and the same level of polish. Not 3D render, not a photo, not flat vector clip-art, not pixel art.
+- Theme and materials (from style-theme.png): ivory / cream lacquered shells with gold trim, gold rims and small gold finials; deep navy and soft lavender panels with thin gold filigree, little crescent moons and stars; small satin bows and ribbons in lavender or soft peach; touches of white lace. Colour palette: ivory, cream, gold, deep navy, lavender, a touch of peach.
+- It must still read clearly as a GRAPHICS CARD (a PC video card): a long flat card, cooling fans or heatsink on the front, a metal mounting bracket at the LEFT end, a row of gold PCIe connector fingers along the bottom edge.
+- Background: REAL transparent background if possible. If not, use one flat solid #FF00FF magenta background, with no gradient and no anti-aliased halo, and do not use magenta or hot pink anywhere in the object.
+- Nothing else in the image: no characters, no hands, no desk, no cast shadow, no glow around it, no loose sparkles. NO text, NO letters, NO numbers, NO brand names or logos anywhere (this is a made-up brand).
 - The object is centred and complete (nothing cut off), filling about 85% of the image width, with a small empty margin.
-- Camera: the graphics card lying flat and seen straight from the front (the fan side facing the viewer), horizontal, long side left-to-right, with only a very slight 3/4 tilt so the edge thickness shows a little. The gold PCIe connector fingers are along the bottom edge.
-- It is a cute, slightly chunky toy version of a real-looking graphics card. Colours stay soft and warm so it fits next to the characters.
+- Camera: the card seen straight from the front (the fan side facing the viewer), horizontal, long side left-to-right, with only a very slight 3/4 tilt so the edge thickness shows a little.
 
 DRAW THIS:
-A blower-style graphics card from around 2006-2017: a long, closed dark-grey and silver plastic shroud covering the whole board, one round blower fan near the RIGHT end, a few angled vents and a clean stripe accent, metal bracket at the left end.
+A BLOWER-style graphics card: a long, closed ivory shroud covering the whole board, one round gold-rimmed blower fan near the RIGHT end, a few elegant angled vents, a thin deep-navy band with gold stars along the side, a small lavender bow near the bracket, gold bracket at the left end.

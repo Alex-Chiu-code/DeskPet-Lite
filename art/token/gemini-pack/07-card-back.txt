@@ -1,18 +1,18 @@
 # 07-card-back
 
 Save as: 07-card-back.png
-Image size: 1024x1536 (portrait)
-Attach (in this order): style-claude-idle.png, style-gemini-idle.png, style-kimi-idle.png, style-deepseek-idle.png
-Note: Used behind every card before it flips over, for every character, so keep the colours neutral and warm.
+Image size: 1024x1536 (portrait, aspect ratio 2:3)
+Attach (in this order): style-theme.png, style-claude-idle.png, style-gemini-idle.png
+Note: Not transparent: the design fills the whole image.
 
 ---- copy everything below this line into the AI ----
 
-STYLE LOCK (same for every image in this set):
-- This is an item picture for the shop window of an existing desktop-pet app. The attached character images (style-*.png) are the style reference: chibi anime girls.
-- Match their art style: clean confident dark-brown lineart with a continuous closed outline around the whole object, soft cel shading (base colour + one soft shadow tone + small highlights), gentle gradients, slightly rounded, cute toy-like proportions, polished like a premium game item icon. Not 3D render, not a photo, not flat vector clip-art, not pixel art.
-- Nothing else in the image: no characters, no hands, no desk, no cast shadow, no glow around it, no sparkles. NO text, NO letters, NO numbers, NO brand names or logos anywhere (this is a made-up brand).
-- The card fills the whole image.
-- Camera: perfectly flat, straight-on, filling the WHOLE image edge to edge (this is the back face of a collectible card, so here the design itself fills the canvas: no transparent margin, no magenta).
+STYLE LOCK:
+- This is the BACK of a collectible card in an existing desktop-pet app (every character card shows this same back before it flips). The FIRST attached image (style-theme.png) shows the exact look wanted: the elegant "celestial princess" style. Match its lineart, soft cel shading, colours and level of ornate detail.
+- Colour palette: deep navy, ivory / cream, gold, soft lavender, a touch of peach.
+- The design fills the WHOLE image edge to edge (it is the card itself, not a card lying on a table): no background around it, no shadow, no hands, no table.
+- NO text, NO letters, NO numbers, NO logos.
+- Perfectly symmetric left-right and top-bottom.
 
 DRAW THIS:
-The BACK of a cute collectible trading card in portrait shape: a cream and soft gold ornate frame with small rounded corners, a soft pastel pattern of tiny stars and hearts inside, and in the centre a round emblem with a little sparkle star. Symmetric left-right and top-bottom. NO text.
+The back of the card in portrait shape: a deep-navy field with a soft pattern of tiny gold stars and small crescent moons, framed by an ornate ivory-and-gold border with fine filigree and small rounded corners, a thin lavender inner line, and in the centre a round gold emblem with a crescent moon cradling a little sparkle star, wrapped by a small lavender ribbon.
