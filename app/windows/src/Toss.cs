@@ -112,7 +112,8 @@ namespace CrossPet
         /// <summary>輕輕推一下（活潑模式走路撞到、跳）：不演「被丟出去」，照物理滑或飛，停下時照常存位置</summary>
         public static bool Nudge(ITossBody b, double vx, double vy)
         {
-            if (!b.TossReady || moving.ContainsKey(b) || !Read(b, out var m)) return false;
+            if (!b.TossReady || moving.ContainsKey(b) || RaceTrack.Runs(b) || !Read(b, out var m)) return false;
+            Play.Cancel(b, "bumped");   // 在玩器材時被推：先下來，不然兩邊搶著挪視窗
             Platforms.Leave(b);
             m.Vx = vx; m.Vy = vy;
             RefreshScreens();
@@ -254,7 +255,7 @@ namespace CrossPet
                 if (stopped.Any(s => s.b == a)) continue;
                 foreach (var o in bodies.ToList())
                 {
-                    if (o == a || !o.TossReady || stopped.Any(s => s.b == o)) continue;
+                    if (o == a || !o.TossReady || stopped.Any(s => s.b == o) || RaceTrack.Runs(o)) continue;   // 賽跑中的不撞（跑道由 Games 帶著）
                     var ma = moving[a];
                     var oMoving = moving.TryGetValue(o, out var mo);
                     if (!oMoving && !Read(o, out mo)) continue;
@@ -265,6 +266,8 @@ namespace CrossPet
                         continue;
                     }
                     if (!TossPhysics.Collide(ref ma, ref mo)) continue;
+                    // 被撞的優先：在玩器材、在走路、站在視窗上的先停下（使用者 2026-12-08：不然器材和撞飛兩邊搶著挪視窗，一直抖）
+                    if (!oMoving) { Play.Cancel(o, "bumped"); Wander.Cancel(o); Platforms.Leave(o); }
                     moving[a] = ma; moving[o] = mo;
                     Kick(a, ma);
                     Native.MoveTo(a.TossHandle, (int)Math.Round(ma.X), (int)Math.Round(ma.Y));

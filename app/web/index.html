@@ -3128,6 +3128,7 @@ function gearDropped() {
 function endGearBreak() {
   if (!gearBreak) return
   gearBreak = false
+  if (Date.now() < shakingUntil) return   // 正在被撞／被甩的反應：演完 resumeWork 會回去幹活
   const p = gearWorkPose()
   if (p && !wandering) { setPose(p); shownAt = Date.now() }
 }
@@ -3169,7 +3170,13 @@ function tossed(lean, sec, hard, vx = 0, tumble = false) {
 function bumped(lean, sec, vx = 0, tumble = false) {
   if (tumble) tumbleStart(vx, sec); else tossLean(lean, sec)
   lastActive = Date.now()
-  if (tossFree() && pose !== 'dizzy') show('surprised', true)
+  if (tossFree()) { if (pose !== 'dizzy') show('surprised', true); return }
+  // 幹活時被撞（使用者 2026-12-08）：先嚇一跳，1.5 秒後回去幹活；這段時間 AI 的新動作先記著（同被甩，見 shakingUntil）
+  if (aiActivity() !== 'work' || egg || tucked || farewellLine !== null || updatingNow || devHeld() || multi || pose === 'dizzy') return
+  show('surprised', true)
+  shakingUntil = Date.now() + 1500
+  clearTimeout(shakeEndTimer)
+  shakeEndTimer = setTimeout(resumeWork, 1500)
 }
 function tossVel(vx, sec) {
   if (tum.on) { tum.vx = vx; tum.sec = sec; tum.at = performance.now() }
@@ -3183,6 +3190,7 @@ function tossEnd() {
 // 甩停了：回到手上的活（AI 最新的那個動作；不換臺詞，抱怨還留在氣泡裡）
 function resumeWork() {
   if (aiActivity() !== 'work') return react()
+  clearTimeout(revertTimer)   // 暈、驚訝的「幾秒後回待機」作廢：已經回去幹活了
   const p = charState[charId].pose
   setPose(p === 'listening' ? 'thinking' : p)
   shownAt = Date.now()
