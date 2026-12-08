@@ -21,9 +21,27 @@
     return { h, s: s * 100 }
   }
   const c = (h, s, l) => `hsl(${h.toFixed(0)} ${s.toFixed(0)}% ${l.toFixed(0)}%)`
+  // UI 改版 4：九本書（和小本子同一套，樣式在 ui-books.css）。motif 是紋理的顏色、深淺；dark = 深色的本子
+  const BOOKS = {
+    claude: { ink: '#b25a32', op: .10 }, deepseek: { ink: '#2582b6', op: .14 }, gpt: { ink: '#5577b2', op: .12 },
+    gemini: { ink: '#f4cb7f', op: .22, dark: true }, glm: { ink: '#b8322a', op: .0 }, grok: { ink: '#ffffff', op: .0, dark: true },
+    qwen: { ink: '#c9a24a', op: .16 }, kimi: { ink: '#3a4a9c', op: .12 }, doubao: { ink: '#6a5ad8', op: .12 },
+  }
+  const bookOf = id => { if (!id) return null; const k = String(id).replace(/^egg-/, '').split('-')[0]; return BOOKS[k] ? k : null }
+  const BOOK_CLASSES = ['book', 'book-light', 'book-dark', ...Object.keys(BOOKS).map(k => 'book-' + k)]
   function paint() {
-    const root = document.documentElement.style
-    const t = hsl(current)
+    const root = document.documentElement.style, cls = document.documentElement.classList
+    const t = hsl(current), book = t ? bookOf(who?.id) : null
+    cls.remove(...BOOK_CLASSES)
+    if (book) {   // 她的書：顏色、字、框都由 ui-books.css 給，不用色相算的那套
+      const b = BOOKS[book]
+      for (const v of VARS) root.removeProperty(v)
+      cls.add('book', 'book-' + book, b.dark ? 'book-dark' : 'book-light')
+      document.documentElement.setAttribute('data-theme', 'book')
+      if (b.op) root.setProperty('--motif', `url("data:image/svg+xml,${encodeURIComponent(motif(motifOf(who?.id), b.ink, b.op))}")`)
+      else root.removeProperty('--motif')   // 本子自己有紙紋（橫線、點陣）
+      return
+    }
     if (!t) { for (const v of VARS) root.removeProperty(v); root.removeProperty('--motif'); document.documentElement.removeAttribute('data-theme'); return }
     const { h } = t, s = Math.max(28, Math.min(70, t.s))
     const set = dark()
@@ -36,7 +54,7 @@
   }
 
   // ---- 紋理：一格 SVG，重複鋪滿。按角色（蛋形版、衣服算同一個角色；個別衣服可以有自己的） ----
-  const MOTIFS = { claude: 'paper', 'claude-saint': 'sparkles', gpt: 'grid', 'gpt-astra': 'stars', deepseek: 'waves', gemini: 'sparkles',
+  const MOTIFS = { claude: 'paper', 'claude-saint': 'sparkles', gpt: 'snow', 'gpt-astra': 'stars', deepseek: 'bubbles', gemini: 'sparkles',
     'gemini-magician': 'stars', doubao: 'bubbles', glm: 'hex', kimi: 'moons', qwen: 'clouds', grok: 'diag' }
   function motifOf(id) {
     if (!id) return 'dots'
@@ -50,6 +68,7 @@
     switch (kind) {
       case 'stars': return svg(90, 90, star(18, 20, 6) + star(62, 58, 4) + star(74, 14, 2.5) + dot(40, 76, 1.4) + dot(8, 52, 1.1) + dot(52, 32, 1))
       case 'sparkles': return svg(72, 72, star(20, 22, 7) + star(54, 52, 4.5) + dot(56, 16, 1.3) + dot(14, 58, 1.3))
+      case 'snow': return svg(80, 80, `<g transform='translate(22 24)'><path d='M0-8V8M-7-4L7 4M-7 4L7-4'/></g><g transform='translate(60 58) scale(.6)'><path d='M0-8V8M-7-4L7 4M-7 4L7-4'/></g>` + dot(64, 16, 1.2) + dot(16, 64, 1.1))
       case 'paper': return svg(22, 22, dot(11, 11, 1.1))
       case 'grid': return svg(26, 26, `<path d='M0 .5H26M.5 0V26'/>`)
       case 'waves': return svg(80, 26, `<path d='M0 13Q10 4 20 13T40 13T60 13T80 13'/>`)

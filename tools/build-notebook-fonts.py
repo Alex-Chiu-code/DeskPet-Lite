@@ -48,7 +48,7 @@ FONTS_TC = [
 def wanted_text() -> str:
     parts = []
     # 第二页用各人的字写留言、回复和「最近她们聊了什么」（每对台词、群聊、反应），这些文案都要进子集
-    for name in ("notebook-themes.js", "notebook.js", "notebook.html", "notebook-lines.js", "notebook-friends.js", "notebook-events.js", "pair-chat.js", "pet-talk.js"):
+    for name in ("notebook-themes.js", "notebook.js", "notebook.html", "notebook-lines.js", "notebook-friends.js", "notebook-events.js", "pair-chat.js", "pet-talk.js", "settings.html", "tokens.html", "whats-new.js"):  # DeskPet-Lite：設置、Token 視窗的標題也用各人的字（ui-books.css）
         parts.append((ROOT / "app" / "web" / name).read_text(encoding="utf-8"))
     for cj in sorted((ROOT / "characters").glob("*/character.json")):
         try:
