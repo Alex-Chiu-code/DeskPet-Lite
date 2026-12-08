@@ -26,7 +26,7 @@ namespace CrossPet
         static readonly HttpClient download = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
         async Task CheckForUpdate(bool manual = false)
         {
-            if (!UpdatesEnabled) { lastUpdateCheck = "已關閉（DeskPet-Lite 不自動更新）"; return; }
+            if (!UpdatesEnabled) return;
             try
             {
                 Dictionary<string, object> body = null;
@@ -56,7 +56,6 @@ namespace CrossPet
                     var url = body != null && body.TryGetValue("html_url", out var u) && u is string s && s.StartsWith("https://github.com/") ? s : $"https://github.com/{Repo}/releases/tag/{tag}";
                     var first = latestRelease?.tag != tag;
                     latestRelease = (tag, url);
-                    lastUpdateCheck = $"{DateTime.Now:MM-dd HH:mm} 最新 {tag}";
                     updateZip = null;
                     if (fromPage) updateZip = $"https://github.com/{Repo}/releases/download/{tag}/DeskPet-Lite-Windows.zip";   // 包名固定（一鍵更新按名字找）
                     else if (body.TryGetValue("assets", out var a) && a is object[] assets)
@@ -72,14 +71,12 @@ namespace CrossPet
                 }
                 else
                 {
-                    lastUpdateCheck = $"{DateTime.Now:MM-dd HH:mm} " + (tag == null ? "沒拿到版本號" : $"已是最新（當前 {Store.Version}，發佈頁最新正式版 {tag}）");
                     if (manual) Lang.Box(tag == null ? "暫時連不上 GitHub，稍後再試。" : $"已經是最新版本（{Store.Version}）。", "DeskPet-Lite");
                 }
             }
             catch (Exception e)
             {
                 Store.Log("檢查更新失敗: " + e.Message);
-                lastUpdateCheck = $"{DateTime.Now:MM-dd HH:mm} 失敗：{e.Message}";
                 if (manual) Lang.Box("檢查更新失敗：" + e.Message, "DeskPet-Lite");
             }
         }

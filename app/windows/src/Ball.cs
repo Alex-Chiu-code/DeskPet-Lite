@@ -295,7 +295,7 @@ namespace CrossPet
             if (!Modes.IsLively || rnd.NextDouble() >= chance) return;
             var floor = GearWindow.FloorY(Forms.Screen.FromPoint(new Point((int)b.X, (int)b.Y)));
             if (Math.Abs(b.Y + b.R - floor) > 3) return;
-            var free = Toss.Bodies.Where(x => x.TossReady && !Play.IsPlaying(x) && !Wander.IsWalking(x) && !Platforms.IsRiding(x)
+            var free = Toss.Bodies.Where(x => Motion.Free(x)
                 && Toss.TryRead(x, out var m) && Math.Abs(m.Bottom - floor) < 14 * x.TossDpi).ToList();
             if (free.Count > 0) free[rnd.Next(free.Count)].TossJs(b.Home == null ? "gearInvite('ball')" : "gearInvite()");
         }

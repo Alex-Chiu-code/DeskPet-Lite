@@ -135,7 +135,7 @@ namespace CrossPet
         }
 
         static bool Free(ITossBody b) =>
-            b.TossReady && !Toss.IsMoving(b) && !Wander.IsWalking(b) && !Play.IsPlaying(b) && !Games.Busy(b) && Toss.TryRead(b, out _);
+            Motion.Free(b, ridingOk: true) && Toss.TryRead(b, out _);
 
         /// <summary>找選手（照 HD 的 gather）：場上閒著的夥伴亂排取 3 隻；不夠就請沒在場上的角色來湊（最多等 10 秒），
         /// 她排最後（最前面那條跑道、貼著地面）。到齊了調 ready</summary>
@@ -172,7 +172,7 @@ namespace CrossPet
         }
         static void Done(ITossBody h, List<ITossBody> rs, Action<List<ITossBody>> ready)
         {
-            foreach (var r in rs) Toss.Stop(r);   // 走到一半、丟到一半的：先停下
+            foreach (var r in rs) Motion.Take(r, Motion.By.Race);   // 走到一半、丟到一半的：先停下
             rs.Add(h);
             runners = rs;
             ready(runners);
@@ -231,7 +231,7 @@ namespace CrossPet
             laneTop = (int)Math.Round(Enumerable.Range(0, n).Min(i => laneY[i] + (ms[i].Top - ms[i].Y)));
             for (int i = 0; i < n; i++)
             {
-                Toss.Stop(runners[i]);
+                Motion.Take(runners[i], Motion.By.Race);
                 Native.MoveTo(runners[i].TossHandle, (int)Math.Round(x0 - offL[i]), (int)Math.Round(laneY[i]));
             }
         }

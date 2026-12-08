@@ -135,37 +135,4 @@ namespace CrossPet
             try { web.CoreWebView2?.ExecuteScriptAsync($"setState({Store.Json.Serialize(pet.SettingsState())})"); } catch { }
         }
     }
-
-    /// <summary>
-    /// 反饋窗口（右鍵「反饋問題…」）：加載和 macOS 共用的 app/web/feedback.html，
-    /// 頁面發 {cmd: get / send}，Pet.HandleFeedback 處理；Run 在頁面裡執行一段代碼（setInfo / onSent）
-    /// </summary>
-    sealed class FeedbackWindow
-    {
-        readonly WebView2 web;
-        readonly Window window;
-        public event Action Closed;
-
-        public FeedbackWindow(Pet pet, CoreWebView2Environment env)
-        {
-            web = new WebView2();
-            window = new Window { Title = Lang.T("DeskPet-Lite 反饋問題"), Width = 560, Height = WindowSize.FitHeight(700), Content = web, WindowStartupLocation = WindowStartupLocation.CenterScreen };
-            window.Closed += (_, __) => Closed?.Invoke();
-            window.Loaded += async (_, __) =>
-            {
-                await web.EnsureCoreWebView2Async(env);
-                Pet.Map(web.CoreWebView2);
-                web.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
-                web.CoreWebView2.WebMessageReceived += (_, e) =>
-                {
-                    if (Store.Json.DeserializeObject(e.WebMessageAsJson) is Dictionary<string, object> msg)
-                        try { pet.HandleFeedback(msg); } catch (Exception ex) { Store.Log("反饋出錯: " + ex); }
-                };
-                web.CoreWebView2.Navigate(Store.PageUrl("feedback.html"));
-            };
-        }
-
-        public void Show() { window.Show(); window.Activate(); }
-        public void Run(string code) { try { web.CoreWebView2?.ExecuteScriptAsync(code); } catch { } }
-    }
 }

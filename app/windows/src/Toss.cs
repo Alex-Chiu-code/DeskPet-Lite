@@ -113,8 +113,7 @@ namespace CrossPet
         public static bool Nudge(ITossBody b, double vx, double vy)
         {
             if (!b.TossReady || moving.ContainsKey(b) || RaceTrack.Runs(b) || !Read(b, out var m)) return false;
-            Play.Cancel(b, "bumped");   // 在玩器材時被推：先下來，不然兩邊搶著挪視窗
-            Platforms.Leave(b);
+            Motion.Take(b, Motion.By.Toss, "bumped");   // 在玩器材時被推：先下來（Motion.cs）
             m.Vx = vx; m.Vy = vy;
             RefreshScreens();
             moving[b] = m;
@@ -144,9 +143,7 @@ namespace CrossPet
         public static bool Launch(ITossBody b, double vx, double vy)
         {
             if (!b.TossReady) return false;
-            Wander.Cancel(b);
-            Platforms.Leave(b);
-            Play.Cancel(b);
+            Motion.Take(b, Motion.By.Toss);
             var dpi = b.TossDpi;
             var speed = Math.Sqrt(vx * vx + vy * vy);
             // 有重力：沒丟（太慢或關了丟出去）就是放手掉下來；本來就站在地上才照原本放手處理。放在器材上方：玩起來（Play.DropOn）
@@ -171,14 +168,9 @@ namespace CrossPet
         }
 
         /// <summary>又被抓起來（開始拖）：停下，不存位置（拖完會存）</summary>
-        public static void Stop(ITossBody b)
-        {
-            Wander.Cancel(b);
-            Platforms.Leave(b);
-            Play.Cancel(b);
-            if (!moving.Remove(b)) return;
-            b.TossJs("tossEnd()");
-        }
+        public static void Stop(ITossBody b) => Motion.Take(b, Motion.By.None);
+        /// <summary>只停丟出去這一段（Motion.Take 用）</summary>
+        internal static void Halt(ITossBody b) { if (moving.Remove(b)) b.TossJs("tossEnd()"); }
 
         static void Start()
         {
@@ -267,7 +259,7 @@ namespace CrossPet
                     }
                     if (!TossPhysics.Collide(ref ma, ref mo)) continue;
                     // 被撞的優先：在玩器材、在走路、站在視窗上的先停下（使用者 2026-12-08：不然器材和撞飛兩邊搶著挪視窗，一直抖）
-                    if (!oMoving) { Play.Cancel(o, "bumped"); Wander.Cancel(o); Platforms.Leave(o); }
+                    if (!oMoving) Motion.Take(o, Motion.By.Toss, "bumped");
                     moving[a] = ma; moving[o] = mo;
                     Kick(a, ma);
                     Native.MoveTo(a.TossHandle, (int)Math.Round(ma.X), (int)Math.Round(ma.Y));

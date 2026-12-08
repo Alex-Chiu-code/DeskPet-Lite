@@ -120,8 +120,7 @@ namespace CrossPet
 
         static Job Begin(ITossBody b, GearWindow g, List<Seg> segs)
         {
-            Wander.Cancel(b);
-            Platforms.Leave(b);
+            Motion.Take(b, Motion.By.Play);   // 走路、丟出去、站在視窗上的先放手（Motion.cs）
             var job = jobs[b] = new Job { Gear = g, Segs = segs };
             if (timer == null)
             {
@@ -424,7 +423,7 @@ namespace CrossPet
             if (s.B != null || now < s.NextInvite) return;
             s.NextInvite = now + 1;
             if (rnd.NextDouble() < 0.5) return;
-            var free = Toss.Bodies.Where(x => x != s.A && !jobs.ContainsKey(x) && x.TossReady && !Platforms.IsRiding(x)
+            var free = Toss.Bodies.Where(x => x != s.A && Motion.Free(x)
                 && Toss.TryRead(x, out var mm) && Math.Abs(mm.Bottom - g.YB) < 8 * x.TossDpi).ToList();
             if (free.Count > 0) free[rnd.Next(free.Count)].TossJs("gearInvite()");
         }

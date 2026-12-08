@@ -57,7 +57,6 @@ namespace CrossPet
         DevConsole dev;
         TokenWindow tokenWindow;   // Token 視窗（右鍵「Token…」）
         SettingsWindow settings, characterWindow;   // 設置窗口、換角色窗口（同一套狀態，見 PushSettings）
-        FeedbackWindow feedback;
         const double BaseWidth = 260, BaseHeight = 362;
         // 文字大小：網頁按「人物大小、文字大小」算出的畫布（網頁 CSS 尺寸），窗口 = 畫布 × 人物大小（app/web/text-size.js）
         double pageW = BaseWidth, pageH = BaseHeight;

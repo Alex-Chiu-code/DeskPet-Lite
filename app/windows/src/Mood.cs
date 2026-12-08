@@ -19,7 +19,7 @@ namespace CrossPet
         {
             if (!Modes.IsLively || Toss.Now < nextJealous || !Toss.TryRead(b, out var pm)) return;
             var pc = (pm.Left + pm.Right) / 2;
-            var near = Toss.Bodies.Where(o => o != b && o.TossReady && !Play.IsPlaying(o) && !Wander.IsWalking(o) && !Toss.IsMoving(o)
+            var near = Toss.Bodies.Where(o => o != b && Motion.Free(o, ridingOk: true)
                     && Toss.TryRead(o, out var om) && Math.Abs((om.Left + om.Right) / 2 - pc) < 900 * o.TossDpi
                     && Math.Abs(om.Bottom - pm.Bottom) < (om.Bottom - om.Top))   // 同一層、看得到
                 .ToList();

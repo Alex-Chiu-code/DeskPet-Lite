@@ -29,7 +29,6 @@ namespace CrossPet
                 openMenu?.Close();
                 CloseNotebook();
                 Toss.Stop(this);
-                Wander.Cancel(this);
                 Host.ForcePassThrough = true;
                 Host.SetVisible(false);
                 if (hwnd != IntPtr.Zero) Native.DropFromTop(hwnd);

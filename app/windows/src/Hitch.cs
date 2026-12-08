@@ -14,19 +14,19 @@ namespace CrossPet
     /// </summary>
     static class Hitch
     {
-        const int Threshold = 60;   // 毫秒
+        const int Threshold = 100;   // 毫秒（診斷完改回 0.1 秒：只記明顯的；右鍵選單那 0.07 秒不記）
         static readonly Stopwatch clock = Stopwatch.StartNew();
         static string note = "";
         static long noteAt = -10000;
 
         /// <summary>記一下現在在做什麼（卡住時一起寫進記錄）</summary>
         public static void Mark(string what) { note = what; noteAt = clock.ElapsedMilliseconds; }
-        /// <summary>量一段在畫面執行緒上跑的程式：var t = Hitch.Now; …; Hitch.Took("做什麼", t)。超過 30 毫秒才記</summary>
+        /// <summary>量一段在畫面執行緒上跑的程式：var t = Hitch.Now; …; Hitch.Took("做什麼", t)。超過 50 毫秒才記</summary>
         public static long Now => clock.ElapsedMilliseconds;
         public static void Took(string what, long since)
         {
             var ms = clock.ElapsedMilliseconds - since;
-            if (ms >= 30) Store.Log($"  步驟：{what} 花了 {ms} 毫秒");
+            if (ms >= 50) Store.Log($"  步驟：{what} 花了 {ms} 毫秒");
         }
         /// <summary>最近 3 秒內在做什麼（沒有回「不知道」）</summary>
         public static string Recent

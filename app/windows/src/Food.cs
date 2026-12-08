@@ -204,7 +204,7 @@ namespace CrossPet
             if (!Modes.IsLively) return;
             foreach (var b in Toss.Bodies)
             {
-                if (!b.TossReady || IsFull(b) || Play.IsPlaying(b) || Wander.IsWalking(b) || Toss.IsMoving(b)) continue;
+                if (IsFull(b) || !Motion.Free(b, ridingOk: true)) continue;
                 if (invited.TryGetValue(b, out var t) && now - t < InviteGap) continue;
                 if (!Toss.TryRead(b, out var m) || PickFor(b, m) == null) continue;
                 invited[b] = now;
@@ -247,7 +247,7 @@ namespace CrossPet
             var now = Toss.Now;
             foreach (var g in treats.Keys.ToList()) if (now > treats[g].until) treats.Remove(g);
             if (now < nextTreat || !Modes.IsLively || !TreatsOn) return;
-            var free = Toss.Bodies.Where(b => b.TossReady && !Play.IsPlaying(b) && !Wander.IsWalking(b) && !Toss.IsMoving(b)
+            var free = Toss.Bodies.Where(b => Motion.Free(b, ridingOk: true)
                 && Toss.TryRead(b, out var m) && OnFloor(m, b.TossDpi)).ToList();
             if (free.Count < 2) return;
             nextTreat = now + TreatMin + rnd.NextDouble() * (TreatMax - TreatMin);
