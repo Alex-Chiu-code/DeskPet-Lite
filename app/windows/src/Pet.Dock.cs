@@ -72,6 +72,36 @@ namespace CrossPet
             return rt as string == "*" || rt as string == ai || (rt is object[] list && list.OfType<string>().Contains(ai));
         }
         internal static string LinksJs => $"setLinks({Store.Json.Serialize(Links)})";
+        /// <summary>ch 開著秘書模式嗎（沒設過 = 開著）</summary>
+        internal static bool IsSecretary(string ch) => !(Links.TryGetValue(ch ?? "", out var v) && v is Dictionary<string, object> d && d["sec"] is bool b && !b);
+        /// <summary>右鍵「秘書模式」：只切換她的秘書開關，連著哪幾家照舊（和設定 →「連線」頁的開關是同一個）。
+        /// 沒設過的角色先照預設寫下連線（她自己那家加上 character.json 的 reactTo，和 settings.html 的 linkOf 一樣）</summary>
+        internal void ToggleSecretary(string ch)
+        {
+            if (string.IsNullOrEmpty(ch)) return;
+            var links = Links;
+            string[] to;
+            bool sec = true;
+            if (links.TryGetValue(ch, out var v) && v is Dictionary<string, object> d) { to = (d["to"] as object[] ?? new object[0]).OfType<string>().ToArray(); sec = d["sec"] is bool b && b; }
+            else
+            {
+                var list = new List<string> { ch };
+                var info = Store.ReadJson(Path.Combine(Store.Characters, ch, "character.json"));
+                if (info != null && info.TryGetValue("reactTo", out var rt))
+                {
+                    if (rt as string == "*") list.AddRange(Characters().Select(c => c.id));
+                    else if (rt is string one && one.Length > 0) list.Add(one);
+                    else if (rt is object[] many) list.AddRange(many.OfType<string>());
+                }
+                to = list.Distinct().ToArray();
+            }
+            links[ch] = new Dictionary<string, object> { ["to"] = to, ["sec"] = !sec };
+            Store.Settings["links"] = CleanLinks(links);
+            Store.SaveSettings();
+            Js(LinksJs);
+            foreach (var c in companions.Values) c.Js(LinksJs);
+            PushSettings();
+        }
         internal static string BubbleStyle => Store.Settings.TryGetValue("bubbleStyle", out var v) && v as string == "crosspet" ? "crosspet" : "dpa";
         static bool CodexResets => false;   // DeskPet-Lite：Codex 重置提醒關閉（原版會連第三方網站 codex-resets.com）
         /// <summary>按時段換衣服：{ 角色: { peak: 皮膚, valley: 皮膚 } }（"" = 原版，沒寫 = 不換）。判斷在網頁層（peak-hours.js），這裡只存（和 macOS 的 cleanPeakSkins 一致）</summary>

@@ -60,6 +60,10 @@ namespace CrossPet
                 tokenWindow.Show();
             }));
 
+            // 秘書模式（設定 →「連線」頁的同一個開關）：開著才演她連著的 AI 的工作
+            var secOn = IsSecretary(target);
+            menu.Items.Add(Item("秘書模式（演 AI 工作）", () => ToggleSecretary(target), secOn));
+
             // 餵食（Food.cs）：點的那隻吃；一份 60 Token
             var feedWho = who != null ? (ITossBody)who : this;
             var feed = new Forms.ToolStripMenuItem($"餵她吃點心（{Economy.Fmt(Economy.FeedCost)} Token）");

@@ -363,6 +363,7 @@ const $ = id => document.getElementById(id)
 const pick = list => list[Math.floor(Math.random() * list.length)]
 let manifest = { characters: {} }
 let charId = null, pose = null, poseSince = 0, currentUrl = '', swappedAt = 0
+let gearBreak = false   // 被你直接放到器材上：暫時退出工作模式（見 gearDropped）
 let active = document.getElementById('a'), spare = document.getElementById('b')
 let tucked = null   // 貼邊縮著：'left' / 'right'（見「貼邊」）
 let tuckedPeek = false   // 縮著時鼠標移上來：探出來、好奇地看著你
@@ -460,7 +461,7 @@ function setPose(p, instant) {
   if (p === pose) return
   pose = p; poseSince = Date.now()
   // 玩器材時只有 AI 開始工作才停（閒著的小動作、玩的表情不算）
-  if (wandering === 'play' ? aiActivity() : wandering && wandering !== 'jump' && p !== 'idle' && p !== 'tired') toShell({ wander: 'stop' })   // 活潑模式：要演別的（AI 開始工作…）就停下來演
+  if (wandering === 'play' ? aiActivity() && !gearBreak : wandering && wandering !== 'jump' && p !== 'idle' && p !== 'tired') toShell({ wander: 'stop' })   // 活潑模式：要演別的（AI 開始工作…）就停下來演
   if (p === 'sleeping') noteSlept()
   const frames = framesFor(p)
   showImage(instant ? frames[0] : pick(frames), instant)
@@ -1066,7 +1067,7 @@ function renderQuota() {
 // 臨時動作（打招呼、開心、被摸頭……）演完回到哪：AI 還在幹活 / 等你回答就回到那個樣子，
 // 不然一條要跑好幾分鐘的命令中途她演了個招呼，之後一直沒有新事件，就會站著不動
 function restPose() {
-  if (aiActivity()) { const p = charState[charId].pose; return p === 'listening' ? 'thinking' : p }
+  if (aiActivity() && !gearBreak) { const p = charState[charId].pose; return p === 'listening' ? 'thinking' : p }   // gearBreak：被放上器材玩的時候暫時不演工作
   if (studying()) return studyPoseNow   // 陪讀中：閒著就是在讀書
   return quota[charId]?.low ? 'tired' : 'idle'
 }
@@ -1817,6 +1818,7 @@ function playCharState(id, s) {
   lastActive = Date.now()
   if (multi) { noteVerdict(own, s, 'multi'); return }   // 正在演多會話：她的樣子由各對話的狀態決定（refreshMulti），這裡不動
   if (Date.now() < shakingUntil && s.event !== 'Stop') { noteVerdict(own, s, 'shaking'); return }
+  if (gearBreak && wandering === 'play') { noteVerdict(own, s, 'gear'); return }   // 被你放上器材：先只記下狀態，玩完 endGearBreak 回到最新的活上
   noteVerdict(own, s, 'shown')   // 正被甩著：先只記下狀態，甩停了 resumeWork 回到最新的活上（不然暈和幹活來回閃）
   clearTimeout(thinkTimer)
   watchStuck()
@@ -2948,7 +2950,7 @@ function gearCue(cue, dir) {
   if (cue === 'miss') show('surprised', true)
   if (cue === 'land') { tossEnd(); hop() }
   if (cue === 'cheer' || cue === 'swing') show('happy', true)
-  if (cue === 'done' || cue === 'stop') { l.classList.remove('walking', 'crouch'); tossEnd() }
+  if (cue === 'done' || cue === 'stop') { l.classList.remove('walking', 'crouch'); tossEnd(); setTimeout(endGearBreak, 300) }
   if (cue === 'done') wanderDone('played')
 }
 // 站在鞦韆座位、蹺蹺板上：人物跟著歪（繞腳底轉；外殼每 40 毫秒內最多送一次）
@@ -3072,10 +3074,28 @@ function holdSnack(url, ms = 3500) {
   clearTimeout(snackTimer)
   snackTimer = setTimeout(() => { el.style.opacity = '0'; snackTimer = setTimeout(() => { el.style.display = 'none' }, 450) }, ms)
 }
+// 被你直接放到器材上（外殼 Play.DropOn）：暫時退出工作模式——AI 事件只記下、不喊停，也不算秘書兩倍；玩完（或被打斷）回去工作
+// AI 現在在做的事（沒卡住、不是閒著那幾種）：放上器材時換回平常的樣子，玩完照這個回去。aiActivity 看的是畫面上的樣子，換回平常後就看不出來，所以另外判
+function gearWorkPose() {
+  const s = charState[charId]
+  if (!s?.pose || Date.now() / 1000 - (s.ts || 0) >= Companions.stuckAfter(s) / 1000 || NOT_WORKING.has(s.pose)) return null
+  return s.pose === 'listening' ? 'thinking' : s.pose
+}
+function gearDropped() {
+  wandering = 'play'; gearBreak = true
+  if (gearWorkPose()) { setPose(restPose(), true); say('') }
+}
+function endGearBreak() {
+  if (!gearBreak) return
+  gearBreak = false
+  const p = gearWorkPose()
+  if (p && !wandering) { setPose(p); shownAt = Date.now() }
+}
 function gearPlayed(e) { try { window.dispatchEvent(new CustomEvent('deskpet-gear', { detail: e })) } catch {} }
 function wanderDir(d) { $('lean').style.setProperty('--dir', d < 0 ? -1 : 1) }
 function wanderDone(why) {
   wandering = null
+  setTimeout(endGearBreak, 300)
   $('lean').classList.remove('walking', 'crouch')
   if (why === 'met') hop()
   if (why === 'cuddle' && wanderFree()) { show('pat', true); hop() }   // 撒嬌：走到滑鼠旁邊了，蹭蹭
@@ -3145,7 +3165,7 @@ function setPluginUpdates(list) {
 // Token（外殼 Wallet.cs）：她在演 AI 工作時產出兩倍——變了才告訴外殼（重載後先送一次）
 let aiWorkingSent = null
 setInterval(() => {
-  const w = aiActivity() === 'work'
+  const w = aiActivity() === 'work' && !gearBreak   // 被放上器材玩的時候暫時不算在工作（不兩倍）
   if (w !== aiWorkingSent) { aiWorkingSent = w; toShell({ aiWorking: w, char: charId }) }
 }, 2000)
 function aiActivity() {

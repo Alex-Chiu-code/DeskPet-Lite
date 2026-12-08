@@ -85,12 +85,12 @@ namespace CrossPet
             if (g.Spec.Id == "seesaw")
             {
                 if (!Seesaw(b, g, m, walk: false)) return false;
-                b.TossJs("wandering = 'play'");
+                b.TossJs("gearDropped()");   // 你放上去的：暫時不演 AI 工作（網頁 gearBreak），玩完回去
                 return true;
             }
             var segs = Script(b, g, m, walk: false);
             if (segs == null) return false;
-            b.TossJs("wandering = 'play'");
+            b.TossJs("gearDropped()");   // 你放上去的：暫時不演 AI 工作（網頁 gearBreak），玩完回去
             Begin(b, g, segs);
             return true;
         }
@@ -507,7 +507,7 @@ namespace CrossPet
                 if (Toss.Now > until || jobs.ContainsKey(b)) { t.Stop(); return; }
                 if (Toss.IsMoving(b) || !b.TossReady) return;
                 t.Stop();
-                if (Start(b)) b.TossJs("wandering = 'play'");
+                if (Start(b)) b.TossJs("gearDropped()");   // 你放上去的：暫時不演 AI 工作（網頁 gearBreak），玩完回去
             };
             t.Start();
         }
