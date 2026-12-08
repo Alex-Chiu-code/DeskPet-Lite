@@ -101,17 +101,39 @@ namespace CrossPet
             if (S == null || !dirty) return;
             try
             {
-                var js = Encoding.UTF8.GetBytes(Store.Json.Serialize(ToDict(S)));
-                var body = js.Concat(new byte[] { (byte)'\n' }).Concat(Encoding.ASCII.GetBytes(Sign(js))).ToArray();
-                var data = Magic.Concat(ProtectedData.Protect(body, Entropy, DataProtectionScope.CurrentUser)).ToArray();
-                Directory.CreateDirectory(Store.Data);
-                var tmp = FilePath + ".tmp";
-                File.WriteAllBytes(tmp, data);
-                if (File.Exists(FilePath)) File.Replace(tmp, FilePath, BakPath); else File.Move(tmp, FilePath);
+                Write(S);
                 dirty = false;
                 lastSave = Toss.Now;
             }
             catch (Exception e) { Store.Log("錢包存不了: " + e.Message); }
+        }
+
+        static void Write(Economy.State s)
+        {
+            var js = Encoding.UTF8.GetBytes(Store.Json.Serialize(ToDict(s)));
+            var body = js.Concat(new byte[] { (byte)'\n' }).Concat(Encoding.ASCII.GetBytes(Sign(js))).ToArray();
+            var data = Magic.Concat(ProtectedData.Protect(body, Entropy, DataProtectionScope.CurrentUser)).ToArray();
+            Directory.CreateDirectory(Store.Data);
+            var tmp = FilePath + ".tmp";
+            File.WriteAllBytes(tmp, data);
+            if (File.Exists(FilePath)) File.Replace(tmp, FilePath, BakPath); else File.Move(tmp, FilePath);
+        }
+
+        // ---- 設定搬家（Migrate.cs）：wallet.dat 綁這個 Windows 帳號搬不走；改成帶簽名的明文，到新電腦驗過簽名再重新加密 ----
+        public static (string json, string sig) Export()
+        {
+            var js = Store.Json.Serialize(ToDict(S ?? Load()));
+            return (js, Sign(Encoding.UTF8.GetBytes(js)));
+        }
+
+        /// <summary>啟動時、Init 之前調。簽名對不上（被改過）就不收。</summary>
+        public static bool Import(string json, string sig)
+        {
+            if (S != null || json == null || sig == null) return false;
+            if (!FixedEquals(sig, Sign(Encoding.UTF8.GetBytes(json)))) return false;
+            if (!(Store.Json.DeserializeObject(json) is Dictionary<string, object> d)) return false;
+            Write(FromDict(d));
+            return true;
         }
 
         static Economy.State Load()

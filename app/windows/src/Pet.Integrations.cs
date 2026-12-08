@@ -324,6 +324,8 @@ namespace CrossPet
                         case "checkUpdate": _ = CheckForUpdate(true); break;
                         case "openCharacters": Open(Store.Characters); break;
                         case "openData": Open(Store.Data); break;
+                        case "exportData": Migrate.Export(); break;   // 設定搬家（Migrate.cs）
+                        case "importData": Migrate.Import(this); break;
                         case "openReleases": Open($"https://github.com/{Repo}/releases"); break;
                         case "devConsole": OpenDev(); break;
                         case "characterWindow": OpenCharacterWindow(); break;

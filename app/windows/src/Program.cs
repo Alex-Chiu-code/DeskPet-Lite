@@ -100,6 +100,7 @@ namespace CrossPet
         static void Main(string[] args)
         {
             if (!RenderRecovery.WaitForParent(args)) return;
+            if (!Migrate.WaitForParent(args)) return;   // 設定搬家：匯入後重開
             if (SelfInstall && args.Length == 0 && !FromInstallDir()) return;   // 放在「只開一個」前面：已裝的舊版開著時，雙擊新版的安裝包也要能裝
             // 只開一個：再次打開時讓已經在跑的那個回到右下角
             // 用 DESKPET_LITE_DATA_DIR 指定另一個數據資料夾（測試用）時算另一份：不會把正在用的那隻叫回右下角
@@ -138,6 +139,7 @@ namespace CrossPet
                     return;
                 }
                 Store.Log("WebView2 運行時 " + version);
+                Migrate.ApplyPending();   // 設定搬家：等著套用的匯入檔（要在讀設定之前）
                 Store.LoadSettings();
                 // 不能做「軟件渲染」兼容模式（#28 提過）：網頁畫面是 WebView2CompositionControl 用 D3DImage 貼進透明窗口的，
                 // RenderOptions.ProcessRenderMode = SoftwareOnly 時 D3DImage 不出畫面，桌寵整個空白（1.3.8 test.10 實測）
