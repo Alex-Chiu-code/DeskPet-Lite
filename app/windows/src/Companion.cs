@@ -17,7 +17,7 @@ namespace CrossPet
     /// 貼邊的計算和主桌寵共用 Pet.Dock.cs 裡的純函數；這裡只放她自己的狀態。和 macOS 的 Companion.swift 一一對應。
     /// 窗口是 DirectHost（系統直接合成網頁，開窗口不卡；見那個文件），鼠標由網頁交過來（pointer 消息）
     /// </summary>
-    sealed class Companion : ITossBody
+    sealed class Companion : IBodyOwner
     {
         readonly Pet pet;
         public string Id { get; private set; }  // 窗口身份（頁面給的，集合來的收編客戶端後 key 變、id 不變）
@@ -41,14 +41,11 @@ namespace CrossPet
 
         // 尺寸：畫布（網頁 CSS 尺寸）× 人物大小，和主桌寵一樣由網頁 setSizes 算
         double pageW, pageH, pageFoot, shownFootPx;
-        // 貼邊
-        string dock;
-        bool dockOut, dockHover, dockTucked;
-        DateTime? dockLeaveAt, dockEnterAt;
-        DateTime dockedAt = DateTime.MinValue;
-        readonly Dictionary<string, double> dockCut = new Dictionary<string, double>();
+        /// <summary>拖動、貼邊、能點到的區域、右鍵選單開關（每隻桌寵共用，見 Body.cs）</summary>
+        readonly Body body;
+        string dock => body.Dock;
         bool concealedShown;   // 現在是不是跟著主桌寵藏著
-        Forms.ContextMenuStrip openMenu;
+        Forms.ContextMenuStrip openMenu => body.OpenMenu;
 
         string OriginKey => "origin-" + Key;
         string DockKey => "dock-" + Key;
@@ -60,6 +57,7 @@ namespace CrossPet
         {
             var t0 = Hitch.Now;
             this.pet = pet;
+            body = new Body(this);
             this.parked = parked;
             Id = Str(info, "id") ?? "";
             Key = Str(info, "key") ?? Id;
@@ -91,15 +89,15 @@ namespace CrossPet
             {
                 _ = UpdateHitRects();
                 if (++measureTick % 4 == 0 && !Toss.IsMoving(this) && !Play.Holds(this)) _ = MeasureToss();   // 每秒量一次看得見的人物
-                if (IsOpen && !parked && !leaving) WatchFloor();
-                if (!dragging && slideTimer?.IsEnabled != true && (!Modes.Gravity || DateTime.Now >= fallAfter)) { RegroundIfPending(); Toss.Settle(this); Toss.KeepAboveFloor(this); }   // 剛登場：出場動畫（噗＋招呼）演完才掉   // 有重力（活潑模式）：停在半空中的掉下來；陷到地面下的拉上來
+                if (IsOpen && !parked && !leaving) body.WatchFloor();
+                if (!body.Dragging && !body.Sliding && (!Modes.Gravity || DateTime.Now >= fallAfter)) { RegroundIfPending(); Toss.Settle(this); Toss.KeepAboveFloor(this); }   // 剛登場：出場動畫（噗＋招呼）演完才掉   // 有重力（活潑模式）：停在半空中的掉下來；陷到地面下的拉上來
                 if (IsOpen && !concealedShown) Native.TuckUnderTaskbar(hwnd);   // 站到工作列那裡：放到工作列下面
                 if (ready && !closed && !concealedShown) { var js = Pet.VisibleAreaJs(hwnd, tossInsets, pageW); if (js != null && js != lastVisibleJs) { lastVisibleJs = js; Js(js); } }   // 對話框縮進螢幕裡
             });
-            Every(80, UpdateDockHover);
+            Every(80, body.UpdateDockHover);
             mouseWatch = new Wander.MouseWatch(this);
-            Every(80, () => mouseWatch.Tick(dragging));   // 活潑模式：看滑鼠、在頭上來回摸＝摸頭
-            Host.DpiChanged += (_, __) => ui.BeginInvoke(DispatcherPriority.Loaded, new Action(() => { lastHitRects = null; dockCut.Clear(); ApplySizes(Pet.Anchor.Feet); }));
+            Every(80, () => mouseWatch.Tick(body.Dragging));   // 活潑模式：看滑鼠、在頭上來回摸＝摸頭
+            Host.DpiChanged += (_, __) => ui.BeginInvoke(DispatcherPriority.Loaded, new Action(() => { body.ForgetHitRects(); body.ForgetCuts(); ApplySizes(Pet.Anchor.Feet); }));
             Host.Load += async (_, __) => await InitWeb(env);
             var t1 = Hitch.Now;
             Host.Show();
@@ -245,7 +243,7 @@ namespace CrossPet
             {
                 pet.CloseNotebook();   // 在她身上按下：小本子先收起
                 // 拖窗口要進系統的移動循環（鬆手才返回）：排到網頁控件的回調返回之後
-                if (pointer == "drag") { if (!RaceTrack.Locked(this)) ui.BeginInvoke(new Action(Drag)); }   // 賽跑中拖不動
+                if (pointer == "drag") { if (!RaceTrack.Locked(this)) ui.BeginInvoke(new Action(body.Drag)); }   // 賽跑中拖不動
                 else if (pointer == "click")
                     Js($"handleClick('pat', {Pet.Num(Convert.ToDouble(m["x"]))}, {Pet.Num(Convert.ToDouble(m["y"]))})");
                 else if (pointer == "menu") ui.BeginInvoke(new Action(ShowMenu));
@@ -309,7 +307,7 @@ namespace CrossPet
             Toss.Unregister(this);
             foreach (var t in timers) t.Stop();
             timers.Clear();
-            slideTimer?.Stop();
+            body.StopSlide();
             openMenu?.Close();
             if (pet.NotebookOwner == Id) pet.CloseNotebook();   // 她的小本子跟著收起
             pet.CompanionClosed(this);
@@ -356,84 +354,9 @@ namespace CrossPet
         bool Regrounding => DateTime.Now < regroundUntil;
         void RegroundIfPending() { if (Regrounding && Toss.Reground(this)) regroundUntil = default; }
 
-        // ---------------- 能點到的區域（和主桌寵的 UpdateHitRects 一樣） ----------------
-        string lastHitRects;
-        async Task UpdateHitRects()
-        {
-            if (!ready || closed || (Forms.Control.MouseButtons & Forms.MouseButtons.Left) != 0) return;
-            var json = await Eval("hitRects()");
-            if (closed || json == lastHitRects || json == "null") return;
-            lastHitRects = json;
-            if (!(Store.Json.DeserializeObject(Store.Json.Deserialize<string>(json)) is object[] list)) return;
-            var zoom = (double)Host.Width / pageW;   // 畫布座標 → 窗口裡的物理像素
-            Host.SetHitRects(list.OfType<object[]>().Where(r => r.Length == 4).Select(r => new System.Drawing.Rectangle(
-                (int)Math.Floor(Convert.ToDouble(r[0]) * zoom), (int)Math.Floor(Convert.ToDouble(r[1]) * zoom),
-                (int)Math.Ceiling(Convert.ToDouble(r[2]) * zoom), (int)Math.Ceiling(Convert.ToDouble(r[3]) * zoom))));
-        }
+        Task UpdateHitRects() => body.UpdateHitRects();
 
-        // ---------------- 鼠標：單擊摸頭、拖動換位置（甩她會生氣）、右鍵選單（網頁交來，見 HandleMessage） ----------------
-        void Drag()
-        {
-            if (closed) return;
-            Toss.Stop(this);   // 還在滑的時候又被抓起來
-            _ = MeasureToss();   // 放手時可能丟出去：先量看得見的範圍（拖的時候就量好了）
-            Undock();
-            // 甩：拖動時橫向來回反轉方向（往回超過 18（按 100% 縮放算）算一次反轉），0.9 秒內兩次以上就算在甩
-            var turn = 18 * Host.DpiScale;
-            bool shook = false; double swingX = Host.Left, swingDir = 0; var swings = new List<DateTime>(); var lastShake = DateTime.MinValue;
-            var trail = new List<(double t, double x, double y)>();   // 丟出去：記最近的移動，放手時算速度
-            var grab = Pet.GrabOffset(hwnd);   // 位置按滑鼠算（系統放手時會推窗口，見 GrabOffset）
-            EventHandler onMove = (_, __) =>
-            {
-                double x = Host.Left;
-                var now = Toss.Now;
-                var at = Pet.DraggedTo(grab);
-                trail.Add((now, at.x, at.y));
-                if (trail.Count > 64) trail.RemoveAll(p => now - p.t > TossPhysics.SampleWindow * 2);
-                if (swingDir == 0) { if (Math.Abs(x - swingX) > turn) { swingDir = x > swingX ? 1 : -1; swingX = x; } }
-                else if ((x - swingX) * swingDir > 0) swingX = x;
-                else if ((swingX - x) * swingDir > turn)
-                {
-                    swingDir = -swingDir; swingX = x;
-                    swings.Add(DateTime.UtcNow);
-                    swings.RemoveAll(t => (DateTime.UtcNow - t).TotalSeconds > 0.9);
-                    if (swings.Count >= 2 && (DateTime.UtcNow - lastShake).TotalSeconds > 0.3) { shook = true; lastShake = DateTime.UtcNow; Js("shaken()"); }
-                }
-            };
-            Host.LocationChanged += onMove;
-            dragging = true;
-            try { Host.DragMove(); } catch { }
-            dragging = false;
-            Host.LocationChanged -= onMove;
-            if (closed) return;
-            // 放手時夠快：丟出去（滑到停才存位置，見 TossStopped）
-            Pet.UndoSystemNudge(hwnd, grab);
-            var end = Pet.DraggedTo(grab);
-            trail.Add((Toss.Now, end.x, end.y));
-            var (vx, vy) = TossPhysics.ReleaseVelocity(trail, Toss.Now, TossPhysics.MaxSpeed * Host.DpiScale);
-            if (Toss.Launch(this, vx, vy)) return;
-            SaveOrigin(force: true);
-            if (!shook) CheckDock();
-            if (dock == null) SnapIntoScreen();   // 拖到螢幕外又沒貼邊：滑回來
-        }
-        void SnapIntoScreen()
-        {
-            Native.GetWindowRect(hwnd, out var r);
-            var (x, y) = Pet.SnapTarget(hwnd, tossInsets);
-            if (x == r.Left && y == r.Top) return;
-            Slide(x, y);
-            Store.Settings[OriginKey] = new Dictionary<string, object> { ["x"] = x, ["y"] = y };
-            Store.SaveSettings();
-        }
         int measureTick;
-        bool dragging, floorFull;
-        void WatchFloor()   // 全屏結束：滑回工作列上面（同 Pet.WatchFloor）
-        {
-            var full = Native.FullscreenBounds() != null;
-            if (full == floorFull) return;
-            floorFull = full;
-            if (!full && dock == null && !dragging && !closed && !Toss.IsMoving(this)) SnapIntoScreen();
-        }
 
         /// <summary>右鍵選單：和主桌寵同一份（Pet.FillMenu）</summary>
         internal void OpenOwnNotebook() => pet.OpenNotebook(Character, Host.Bounds, Host.DpiScale, Id);   // 這隻的角色的
@@ -441,24 +364,9 @@ namespace CrossPet
         void ShowMenu()
         {
             Hitch.Mark("開右鍵選單（夥伴）");
-            openMenu?.Close();
-            var menu = new Forms.ContextMenuStrip();
             // 和主桌寵同一份選單（DeskPet-Lite：所有在場角色的右鍵一致）；按著 Shift 右鍵多出開發者項目
-            pet.FillMenu(menu, Forms.Control.ModifierKeys.HasFlag(Forms.Keys.Shift), this);
-            // 和主桌寵一樣：窗口從不拿焦點，菜單收不到「失去焦點」，鼠標在菜單外面按下就自己關
-            var watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
-            watch.Tick += (_, ___) => { if (Forms.Control.MouseButtons != Forms.MouseButtons.None && !MenuCovers(menu, Forms.Cursor.Position)) menu.Close(); };
-            menu.Opened += (_, ___) => watch.Start();
-            Wander.Hold(this, true);   // 選單開著：她待在原地
-            menu.Closed += (_, ___) =>
-            {
-                watch.Stop();
-                Wander.Hold(this, false);
-                if (openMenu == menu) openMenu = null;
-                ui.BeginInvoke(new Action(menu.Dispose));
-            };
-            openMenu = menu;
-            menu.Show(Forms.Cursor.Position);   // 简体模式換字在 FillMenu 裡做了
+            var shift = Forms.Control.ModifierKeys.HasFlag(Forms.Keys.Shift);
+            body.ShowMenu(menu => pet.FillMenu(menu, shift, this));
         }
 
         // ---------------- 大小、藏起來、層級（跟著主桌寵） ----------------
@@ -476,7 +384,7 @@ namespace CrossPet
                 if (Store.Json.DeserializeObject(Store.Json.Deserialize<string>(json)) is Dictionary<string, object> o)
                 {
                     double w0 = Convert.ToDouble(o["w"]), h0 = Convert.ToDouble(o["h"]), foot = Convert.ToDouble(o["foot"]);
-                    if (w0 != pageW || h0 != pageH || foot != pageFoot) dockCut.Clear();
+                    if (w0 != pageW || h0 != pageH || foot != pageFoot) body.ForgetCuts();
                     pageW = w0; pageH = h0; pageFoot = foot;
                 }
             }
@@ -493,12 +401,9 @@ namespace CrossPet
             shownFootPx = footPx;
             if (dock == null) (x, y) = Pet.ClampFigure(x, y, w, h, tossInsets);
             Native.MoveTo(hwnd, x, y);
-            lastHitRects = null;
+            body.ForgetHitRects();
             if (dock != null) ApplyDock(); else SaveOrigin();
         }
-
-        static bool MenuCovers(Forms.ToolStripDropDown d, System.Drawing.Point p) =>
-            d.Visible && (d.Bounds.Contains(p) || d.Items.OfType<Forms.ToolStripDropDownItem>().Any(i => i.HasDropDownItems && MenuCovers(i.DropDown, p)));
 
         public void UpdatePageHidden() => Js($"setPageHidden({(pet.Concealed || pet.SessionLocked ? "true" : "false")})");
 
@@ -529,110 +434,22 @@ namespace CrossPet
 
         // ---------------- 貼邊（規則同主桌寵，見 Pet.Dock.cs；跑不跑出來只看她自己的狀態） ----------------
 
-        public void Undock()
-        {
-            if (dock == null) return;
-            dock = null; dockOut = dockHover = dockTucked = false;
-            Store.Settings.Remove(DockKey); Store.SaveSettings();
-            Js("setTucked(null)");
-        }
-        void CheckDock()
-        {
-            if (!Pet.EdgeDockEnabled || hwnd == IntPtr.Zero) return;
-            Native.GetWindowRect(hwnd, out var r);
-            var side = Pet.DockSide(r, hwnd, tossInsets);
-            if (side != null) SetDock(side);
-        }
-        void SetDock(string side)
-        {
-            if (closed) return;
-            dock = side;
-            dockedAt = DateTime.UtcNow;
-            Store.Settings[DockKey] = side; Store.SaveSettings();
-            dockOut = DockBusy();
-            ApplyDock();
-        }
-        bool DockBusy() => Pet.DockBusy(LastPose.HasValue ? new[] { LastPose.Value } : new (string, DateTime)[0], dockedAt, DateTime.UtcNow);
-        public void UpdateDock()
-        {
-            if (dock == null || closed) return;
-            var busy = DockBusy();
-            if (busy != dockOut) { dockOut = busy; dockHover = false; ApplyDock(); }
-        }
-        async void ApplyDock()
-        {
-            var side = dock;
-            if (side == null || hwnd == IntPtr.Zero || closed) return;
-            Host.ClearHitRects(); lastHitRects = null;
-            Pet.After(500, () => { lastHitRects = null; _ = UpdateHitRects(); });
-            Native.GetWindowRect(hwnd, out var r);
-            int w = r.Right - r.Left, h = r.Bottom - r.Top;
-            var wa = Forms.Screen.FromHandle(hwnd).WorkingArea;
-            int y = Pet.DockClampY(r.Top, h, wa);
-            int edgeX = Pet.DockEdgeX(side, w, wa);
-            if (dockOut) { dockTucked = false; Js("setTucked(null)"); Slide(edgeX, y); return; }
-            // 先整個滑到屏幕邊緣，滑完再縮進去（同主桌寵）
-            if (!dockTucked && (Math.Abs(r.Left - edgeX) > 1 || Math.Abs(r.Top - y) > 1))
-            {
-                Slide(edgeX, y);
-                await Task.Delay(370);
-                if (dock != side || dockOut || closed) return;
-            }
-            dockTucked = true;
-            var peek = dockHover;
-            Js($"setTucked({Pet.Q(side)}, {(peek ? "true" : "false")})");
-            var key = side + (peek ? "-peek" : "");
-            if (!dockCut.TryGetValue(key, out var cut))
-            {
-                await Task.Delay(450);
-                if (dock != side || dockOut || dockHover != peek || closed) return;
-                var res = await Eval($"dockCut({Pet.Q(side)})");
-                if (!double.TryParse(res, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out cut)) return;
-                dockCut[key] = cut;
-            }
-            if (dock != side || dockOut || dockHover != peek || closed) return;
-            int tx = Pet.TuckX(side, cut, (double)w / pageW, wa);
-            Native.GetWindowRect(hwnd, out var now);
-            if (Math.Abs(now.Left - tx) > 1) Slide(tx, y);
-        }
-        DispatcherTimer slideTimer;
-        void Slide(int x, int y)
-        {
-            Native.GetWindowRect(hwnd, out var r);
-            int x0 = r.Left, y0 = r.Top;
-            var start = DateTime.UtcNow;
-            slideTimer?.Stop();
-            slideTimer = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromMilliseconds(15) };   // 動畫計時器用最高優先，不排在頁面消息後面（Hitch.cs）
-            slideTimer.Tick += (_, __) =>
-            {
-                if (closed) { slideTimer.Stop(); return; }
-                var k = Math.Min(1, (DateTime.UtcNow - start).TotalSeconds / 0.35);
-                var e = k < 0.5 ? 2 * k * k : 1 - Math.Pow(-2 * k + 2, 2) / 2;
-                Native.MoveTo(hwnd, (int)(x0 + (x - x0) * e), (int)(y0 + (y - y0) * e));
-                if (k >= 1) slideTimer.Stop();
-            };
-            slideTimer.Start();
-        }
-        void UpdateDockHover()
-        {
-            if (dock == null || dockOut || hwnd == IntPtr.Zero || closed) return;
-            if (Host.HitRectCount == 0) _ = UpdateHitRects();
-            bool inside = Host.MouseOverHit;
-            if (inside)
-            {
-                dockLeaveAt = null;
-                if (dockHover) return;
-                if (dockEnterAt == null) dockEnterAt = DateTime.UtcNow;
-                else if ((DateTime.UtcNow - dockEnterAt.Value).TotalSeconds > 0.15) { dockEnterAt = null; dockHover = true; ApplyDock(); }
-                return;
-            }
-            dockEnterAt = null;
-            if (dockHover)
-            {
-                if (dockLeaveAt == null) dockLeaveAt = DateTime.UtcNow;
-                else if ((DateTime.UtcNow - dockLeaveAt.Value).TotalSeconds > 0.3) { dockHover = false; dockLeaveAt = null; ApplyDock(); }
-            }
-        }
+        public void Undock() => body.Undock();
+        void SetDock(string side) => body.SetDock(side);
+        public void UpdateDock() => body.UpdateDock();
+        void ApplyDock() => body.ApplyDock();
+
+        IntPtr IBodyOwner.Hwnd => hwnd;
+        bool IBodyOwner.Gone => closed;
+        bool IBodyOwner.PageReady => ready;
+        double IBodyOwner.PageW => pageW;
+        Task<string> IBodyOwner.Eval(string code) => Eval(code);
+        string IBodyOwner.DockKey => DockKey;
+        string IBodyOwner.PlaceKey => OriginKey;
+        string IBodyOwner.CutTag => "";
+        IEnumerable<(string pose, DateTime at)> IBodyOwner.DockPoses => LastPose.HasValue ? new[] { LastPose.Value } : new (string, DateTime)[0];
+        double[] IBodyOwner.SnapInsets => tossInsets;
+        void IBodyOwner.SavePlace() => SaveOrigin(force: true);
 
         // ---------------- 丟出去（DeskPet-Lite）：物理和計時器在 Toss.cs ----------------
         IntPtr ITossBody.TossHandle => closed ? IntPtr.Zero : hwnd;

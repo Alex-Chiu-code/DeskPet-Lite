@@ -63,7 +63,9 @@ namespace CrossPet
         double pageFoot = 62;      // 畫布底欄高（網頁像素）
         double shownFootPx;        // 窗口現在的底欄在屏幕上多高（物理像素）；0 = 還沒按畫布設過
 
-        public Pet(CoreWebView2Environment env) { this.env = env; }
+        public Pet(CoreWebView2Environment env) { this.env = env; body = new Body(this); }
+        /// <summary>拖動、貼邊、能點到的區域、右鍵選單開關（每隻桌寵共用，見 Body.cs）</summary>
+        readonly Body body;
 
         // ---------------- 啟動 ----------------
         public void Start()
@@ -85,15 +87,15 @@ namespace CrossPet
             };
             // 拖動 / 單擊 / 右鍵：網頁收到鼠標後交給外殼（pointer 消息，見 HandlePointer），外殼照舊處理（和 macOS 版的 DragView 一樣）
             // 鼠標只在桌寵本體、氣泡、名牌、額度上才接（hitRects），窗口其餘地方穿過去，點擊直接落到後面的窗口
-            Every(TimeSpan.FromMilliseconds(250), () => { _ = UpdateHitRects(); PushVisibleArea(); MeasureNow(); WatchFloor(); if (!concealed) Native.TuckUnderTaskbar(hwnd); if (!dragging && slideTimer?.IsEnabled != true) { RegroundIfPending(); Toss.Settle(this); Toss.KeepAboveFloor(this); } });   // PushVisibleArea：對話框縮進螢幕裡（DeskPet-Lite）
-            Every(TimeSpan.FromMilliseconds(80), UpdateDockHover);
+            Every(TimeSpan.FromMilliseconds(250), () => { _ = UpdateHitRects(); PushVisibleArea(); MeasureNow(); body.WatchFloor(); if (!concealed) Native.TuckUnderTaskbar(hwnd); if (!dragging && !body.Sliding) { RegroundIfPending(); Toss.Settle(this); Toss.KeepAboveFloor(this); } });   // PushVisibleArea：對話框縮進螢幕裡（DeskPet-Lite）
+            Every(TimeSpan.FromMilliseconds(80), body.UpdateDockHover);
             mouseWatch = new Wander.MouseWatch(this);
             Every(TimeSpan.FromMilliseconds(80), () => mouseWatch.Tick(dragging));   // 活潑模式：看滑鼠、在頭上來回摸＝摸頭
             // 換了系統縮放（改了縮放、拖到縮放不同的另一塊屏幕）：窗口按新縮放重設物理像素大小，腳底不動
             Host.DpiChanged += (_, __) => ui.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
             {
                 Store.Log($"系統縮放變了：現在 {Math.Round(Host.DpiScale * 100)}%");
-                lastHitRects = null; dockCut.Clear();
+                body.ForgetHitRects(); body.ForgetCuts();
                 ApplyScale(shownScale > 0 ? shownScale : Scale, Anchor.Feet);
                 if (dock != null) ApplyDock();
             }));

@@ -90,7 +90,7 @@ namespace CrossPet
                 if (fix == null) return;
                 zoomFixes++; zoomFix = fix.Value;
                 web.ZoomFactor = shownZoom * zoomFix;
-                lastHitRects = null; dockCut.Clear();
+                body.ForgetHitRects(); body.ForgetCuts();
                 Store.Log($"網頁多算了一遍縮放：網頁縮放自動改成 {Num(Math.Round(web.ZoomFactor, 3))}（人物大小 {Num(shownZoom)} × {Num(Math.Round(zoomFix, 3))}），再量一次");
                 CheckZoomSoon();
             }
@@ -141,7 +141,7 @@ namespace CrossPet
                     if (Store.Json.DeserializeObject(Store.Json.Deserialize<string>(json)) is Dictionary<string, object> o)
                     {
                         double w = Convert.ToDouble(o["w"]), h = Convert.ToDouble(o["h"]), foot = Convert.ToDouble(o["foot"]);
-                        if (w != pageW || h != pageH || foot != pageFoot) dockCut.Clear();   // 畫布變了：貼邊切口要重新量
+                        if (w != pageW || h != pageH || foot != pageFoot) body.ForgetCuts();   // 畫布變了：貼邊切口要重新量
                         pageW = w; pageH = h; pageFoot = foot;
                     }
                 }

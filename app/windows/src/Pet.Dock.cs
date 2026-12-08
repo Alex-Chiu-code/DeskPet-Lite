@@ -25,11 +25,9 @@ namespace CrossPet
         // 拖到屏幕左 / 右邊緣鬆手：她縮到屏幕外，只露半個身子扒著邊緣（額度、名牌、氣泡都藏起來）。
         // AI 幹活時（或在等你回答）自己跑出來，幹完過約 10 秒縮回去；鼠標移到露出來的那截上她會探出來一點。
         // 拖離邊緣就不貼了。另一塊屏幕接在這邊時不算邊緣。座標都是物理像素
-        string dock;                 // "left" / "right"
-        bool dockOut, dockHover, dockTucked;   // dockTucked：現在是縮著的樣子（之後換探出來不用先挪窗口）
-        DateTime? dockLeaveAt, dockEnterAt;
-        DateTime dockedAt = DateTime.MinValue;   // 剛拖到邊上：之前就在進行的工作不算，先縮進去給個反應，AI 有新動作再跑出來
-        readonly Dictionary<string, double> dockCut = new Dictionary<string, double>();   // 切口位置（網頁像素），按 邊 + 角色 記
+        // 狀態和動作在 Body.cs（每隻桌寵共用）
+        string dock => body.Dock;
+        bool dockOut => body.DockOut;
         /// <summary>DeepSeek 餘額（默認開）：用別家訂閱（OpenCode Go……）跑 DeepSeek 模型時官方賬戶沒錢，她會一直沒精神，可以關掉</summary>
         /// <summary>省電模式（默認關）：特效每秒 15 幀、閒著 10 秒就停（平時 30 幀、30 秒）</summary>
         static bool PowerSave => Store.Settings.TryGetValue("powerSave", out var v) && v is bool b && b;
@@ -128,20 +126,10 @@ namespace CrossPet
             t.Start();
         }
 
-        void Undock()
-        {
-            if (dock == null) return;
-            dock = null; dockOut = dockHover = dockTucked = false;
-            Store.Settings.Remove("dock"); Store.SaveSettings();
-            Js("setTucked(null)");
-        }
-        void CheckDock()
-        {
-            if (!EdgeDockEnabled || hwnd == IntPtr.Zero) return;
-            Native.GetWindowRect(hwnd, out var r);
-            var side = DockSide(r, hwnd, tossInsets);
-            if (side != null) SetDock(side);
-        }
+        void Undock() => body.Undock();
+        void SetDock(string side) => body.SetDock(side);
+        void UpdateDock() => body.UpdateDock();
+        void ApplyDock() => body.ApplyDock();
 
         // ---- 貼邊的計算（純函數）：主桌寵和多桌寵的額外那幾只（Companion.cs）共用，和 macOS 的 App+Dock.swift 一一對應 ----
 
@@ -188,97 +176,5 @@ namespace CrossPet
         /// <summary>縮進去時窗口的左邊：切口（網頁像素 × zoom）對齊屏幕邊緣</summary>
         internal static int TuckX(string side, double cut, double zoom, System.Drawing.Rectangle wa) =>
             side == "left" ? wa.Left - (int)(cut * zoom) : wa.Right - (int)(cut * zoom);
-        void SetDock(string side)
-        {
-            dock = side;
-            dockedAt = DateTime.UtcNow;
-            Store.Settings["dock"] = side; Store.SaveSettings();
-            dockOut = DockBusy();
-            ApplyDock();
-        }
-        /// <summary>AI 在幹活 / 等你回答 / 剛乾完（10 秒內）：跑出來</summary>
-        bool DockBusy() => DockBusy(lastPose.Values, dockedAt, DateTime.UtcNow);
-        void UpdateDock()
-        {
-            if (dock == null) return;
-            var busy = DockBusy();
-            if (busy != dockOut) { dockOut = busy; dockHover = false; ApplyDock(); }
-        }
-        async void ApplyDock()
-        {
-            var side = dock;
-            if (side == null || hwnd == IntPtr.Zero) return;
-            Host?.ClearHitRects(); lastHitRects = null;   // 換了樣子，可點區域重新量（舊的範圍會讓她誤以為鼠標在身上，來回閃）
-            After(500, () => { lastHitRects = null; _ = UpdateHitRects(); });   // 新圖換好後再量一次
-            Native.GetWindowRect(hwnd, out var r);
-            int w = r.Right - r.Left, h = r.Bottom - r.Top;
-            var wa = Forms.Screen.FromHandle(hwnd).WorkingArea;
-            int y = DockClampY(r.Top, h, wa);
-            int edgeX = DockEdgeX(side, w, wa);
-            if (dockOut) { dockTucked = false; Js("setTucked(null)"); Slide(edgeX, y); return; }
-            // 窗口還沒到邊上（剛拖過來鬆手 / 剛乾完活）：先整個滑到屏幕邊緣，滑完再縮進去。一次只做一個動作，不然窗口在滑、人物也在窗口裡滑，看著亂
-            if (!dockTucked && (Math.Abs(r.Left - edgeX) > 1 || Math.Abs(r.Top - y) > 1))
-            {
-                Slide(edgeX, y);
-                await Task.Delay(370);
-                if (dock != side || dockOut) return;
-            }
-            dockTucked = true;
-            // 鼠標移上來：換成探出來更多的那張（edge_*_peek），切口照樣對齊屏幕邊緣（不能光把窗口往外挪，切口會露在屏幕中間）
-            var peek = dockHover;
-            Js($"setTucked({Q(side)}, {(peek ? "true" : "false")})");
-            var key = side + (peek ? "-peek" : "") + current;
-            if (!dockCut.TryGetValue(key, out var cut))
-            {
-                await Task.Delay(450);   // 換成貼邊立繪後再量切口（圖要先載入），量過的記下來
-                if (dock != side || dockOut || dockHover != peek) return;
-                var res = await Eval($"dockCut({Q(side)})");
-                if (!double.TryParse(res, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out cut)) return;
-                dockCut[key] = cut;
-            }
-            if (dock != side || dockOut || dockHover != peek) return;
-            double zoom = (double)w / pageW;   // 網頁像素 → 物理像素
-            int tx = TuckX(side, cut, zoom, wa);
-            Native.GetWindowRect(hwnd, out var now);
-            if (Math.Abs(now.Left - tx) > 1) Slide(tx, y);
-        }
-        DispatcherTimer slideTimer;
-        void Slide(int x, int y)
-        {
-            Native.GetWindowRect(hwnd, out var r);
-            int x0 = r.Left, y0 = r.Top;
-            var start = DateTime.UtcNow;
-            slideTimer?.Stop();
-            slideTimer = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromMilliseconds(15) };   // 動畫計時器用最高優先，不排在頁面消息後面（Hitch.cs）
-            slideTimer.Tick += (_, __) =>
-            {
-                var k = Math.Min(1, (DateTime.UtcNow - start).TotalSeconds / 0.35);
-                var e = k < 0.5 ? 2 * k * k : 1 - Math.Pow(-2 * k + 2, 2) / 2;
-                Native.MoveTo(hwnd, (int)(x0 + (x - x0) * e), (int)(y0 + (y - y0) * e));
-                if (k >= 1) slideTimer.Stop();
-            };
-            slideTimer.Start();
-        }
-        /// <summary>縮著時鼠標在露出來的那截上停 0.15 秒：探出來；移開 0.3 秒後縮回去</summary>
-        void UpdateDockHover()
-        {
-            if (dock == null || dockOut || hwnd == IntPtr.Zero) return;
-            if (Host != null && Host.HitRectCount == 0) _ = UpdateHitRects();   // 剛換了圖：馬上量能點的範圍，探出來 / 縮回去才跟得上鼠標
-            bool inside = Host != null && Host.MouseOverHit;   // 只算露出來的那截（能點的區域），窗口其餘是透明的
-            if (inside)
-            {
-                dockLeaveAt = null;
-                if (dockHover) return;
-                if (dockEnterAt == null) dockEnterAt = DateTime.UtcNow;   // 停一小會兒才探出來，路過不算
-                else if ((DateTime.UtcNow - dockEnterAt.Value).TotalSeconds > 0.15) { dockEnterAt = null; dockHover = true; ApplyDock(); }
-                return;
-            }
-            dockEnterAt = null;
-            if (dockHover)
-            {
-                if (dockLeaveAt == null) dockLeaveAt = DateTime.UtcNow;
-                else if ((DateTime.UtcNow - dockLeaveAt.Value).TotalSeconds > 0.3) { dockHover = false; dockLeaveAt = null; ApplyDock(); }
-            }
-        }
     }
 }

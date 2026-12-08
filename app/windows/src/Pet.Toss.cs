@@ -1,12 +1,23 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
 namespace CrossPet
 {
     // ---------------- 丟出去（DeskPet-Lite）：主桌寵這一隻。物理和計時器在 Toss.cs ----------------
-    sealed partial class Pet : ITossBody
+    sealed partial class Pet : IBodyOwner
     {
+        IntPtr IBodyOwner.Hwnd => hwnd;
+        bool IBodyOwner.Gone => false;
+        bool IBodyOwner.PageReady => ready;
+        double IBodyOwner.PageW => pageW;
+        string IBodyOwner.DockKey => "dock";
+        string IBodyOwner.PlaceKey => "position";
+        string IBodyOwner.CutTag => current;
+        IEnumerable<(string pose, DateTime at)> IBodyOwner.DockPoses => lastPose.Values;
+        double[] IBodyOwner.SnapInsets => FigureInsets;
+        void IBodyOwner.SavePlace() => SavePosition();
         IntPtr ITossBody.TossHandle => hwnd;
         double ITossBody.TossDpi => Host?.DpiScale ?? 1;
         bool ITossBody.TossReady => Host != null && hwnd != IntPtr.Zero && !concealed && !mainAway && !sessionLocked && dock == null;
@@ -75,15 +86,6 @@ namespace CrossPet
             Native.GetWindowRect(window, out var r);
             return ClampFigure(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, ins);
         }
-        void SnapIntoScreen()
-        {
-            Native.GetWindowRect(hwnd, out var r);
-            var (x, y) = SnapTarget(hwnd, FigureInsets);
-            if (x == r.Left && y == r.Top) return;
-            Slide(x, y);
-            Store.Settings["position"] = new System.Collections.Generic.Dictionary<string, object> { ["x"] = x, ["y"] = y };
-            Store.SaveSettings();
-        }
         /// <summary>拖的時候按滑鼠算窗口在哪（DeskPet-Lite）：拖動走的是系統的移窗口，放手時系統會把頂邊超出螢幕的窗口推回來
         /// （窗口上面有一大截留給對話框，頭頂頂到上緣，放手就被推下來一截）。按下時記下滑鼠在窗口裡的哪裡，之後位置 = 滑鼠 − 這個偏移</summary>
         internal static (int dx, int dy) GrabOffset(IntPtr window)
@@ -105,16 +107,8 @@ namespace CrossPet
             if (x != r.Left || y != r.Top) Native.MoveTo(window, x, y);
         }
         int measureTick;
-        bool dragging, floorFull;
+        bool dragging => body.Dragging;
         Wander.MouseWatch mouseWatch;
-        /// <summary>全屏結束（工作列回來了）：站在工作列位置上的她滑回工作列上面</summary>
-        void WatchFloor()
-        {
-            var full = Native.FullscreenBounds() != null;
-            if (full == floorFull) return;
-            floorFull = full;
-            if (!full && dock == null && !dragging && !Toss.IsMoving(this)) SnapIntoScreen();
-        }
         /// <summary>每秒量一次看得見的人物（換了圖、名牌開關、立繪剛量好）：夾位置、對話框、撞牆都用最新的</summary>
         void MeasureNow() { if (++measureTick % 4 == 0 && !Toss.IsMoving(this) && !Play.Holds(this)) _ = MeasureToss(); }
 
