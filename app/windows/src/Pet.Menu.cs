@@ -98,17 +98,27 @@ namespace CrossPet
             var gatherAll = Item("集合！", GatherCompanions);
             if (others.Count > RecommendedCompanions) gatherAll.ToolTipText = $"會叫出 {others.Count} 隻，超過建議的 {RecommendedCompanions} 隻（打遊戲時較吃資源）";
             menu.Items.Add(Group("夥伴", call, gatherAll, pageGathering ? Item("解散", DismissCompanions) : null));
-            // 玩（活潑模式才有）：擺出器材（擺著的打勾，再點一下收起）、丟一顆球下來（在場時多一個「收起球」）
-            if (Modes.IsLively)
+            // 玩：擺出器材（擺著的打勾，再點一下收起）、丟一顆球下來（在場時多一個「收起球」）只在活潑模式；陪讀兩種模式都有
             {
-                Forms.ToolStripMenuItem gear = null;
-                if (Gears.Specs.Count > 0)
+                Forms.ToolStripMenuItem gear = null, ball = null, ballAway = null;
+                if (Modes.IsLively && Gears.Specs.Count > 0)
                 {
                     gear = new Forms.ToolStripMenuItem("擺出器材");
                     foreach (var spec in Gears.Specs) { var gid = spec.Id; gear.DropDownItems.Add(Item(spec.Name, () => Gears.Toggle(gid), Gears.IsPlaced(gid))); }
                     if (Gears.Specs.Any(s => Gears.IsPlaced(s.Id))) { gear.DropDownItems.Add(new Forms.ToolStripSeparator()); gear.DropDownItems.Add(Item("全部收起", Gears.RemoveAll)); }
                 }
-                menu.Items.Add(Group("玩", gear, Item("丟一顆球下來", Balls.Drop), Balls.HasLoose ? Item("收起球", Balls.RemoveLoose) : null));
+                if (Modes.IsLively) { ball = Item("丟一顆球下來", Balls.Drop); if (Balls.HasLoose) ballAway = Item("收起球", Balls.RemoveLoose); }
+                // 陪讀（Pet.Study.cs）
+                Forms.ToolStripItem study;
+                if (Studying) study = Item($"陪讀中（剩 {StudyLeft} 分）— 結束", () => EndStudy(false));
+                else
+                {
+                    var s = new Forms.ToolStripMenuItem("陪讀");
+                    s.DropDownItems.Add(Item("25 分鐘", () => StartStudy(25)));
+                    s.DropDownItems.Add(Item("50 分鐘", () => StartStudy(50)));
+                    study = s;
+                }
+                menu.Items.Add(Group("玩", gear, ball, ballAway, (gear != null || ball != null) ? new Forms.ToolStripSeparator() : null, study));
             }
 
             // 換衣服：點的那隻的角色有別的衣服（皮膚）時列出來，原版排第一。衣服按角色記，同一個角色的幾隻一起換（Wear）

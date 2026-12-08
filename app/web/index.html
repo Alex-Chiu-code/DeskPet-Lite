@@ -1043,6 +1043,7 @@ function renderQuota() {
 // 不然一條要跑好幾分鐘的命令中途她演了個招呼，之後一直沒有新事件，就會站著不動
 function restPose() {
   if (aiActivity()) { const p = charState[charId].pose; return p === 'listening' ? 'thinking' : p }
+  if (studying()) return studyPoseNow   // 陪讀中：閒著就是在讀書
   return quota[charId]?.low ? 'tired' : 'idle'
 }
 // 這個角色有沒有某個姿態的專屬立繪
@@ -2939,6 +2940,48 @@ function gearCheer() { if (wanderFree() && !wandering) { show('happy', true); ho
 // 蹺蹺板上有人在等伴（外殼問閒著的同伴）：她閒著就去玩（外殼會讓她坐另一頭）
 function gearInvite(what) { if (!wandering && wanderFree()) startWander('play', what) }   // what = 'ball'：散球停下來叫她，先去踢球
 // 玩完一次（外殼發，只有主桌寵頁面收）：成就預留——發一個事件，現在沒有東西接，不碰小本子和好感度
+// ---- 陪讀（DeskPet-Lite，外殼 Pet.Study.cs）：閒著的樣子換成讀書／思考，不走動、不睡；名牌顯示剩幾分鐘 ----
+let studyUntil = 0, studyPoseNow = 'reading', studyNextAt = 0
+const studying = () => Date.now() < studyUntil
+const STUDY_LINES = {
+  start: ['陪你專心 {m} 分鐘！', '一起加油吧～', '開始囉，我也來看書'],
+  done: ['辛苦了！休息 5 分鐘吧～', '時間到！站起來動一動吧', '好認真！去喝口水休息一下'],
+  stop: ['好，先到這裡～', '今天就讀到這邊吧'],
+}
+function pickStudyPose() {
+  const opts = ['reading', 'thinking'].filter(hasPose)   // 不用 writing：它旁邊會跳出小終端機，像 AI 在工作
+  studyPoseNow = opts.length ? pick(opts) : 'idle'
+  studyNextAt = Date.now() + 60000 + Math.random() * 40000
+  return studyPoseNow
+}
+function studyCaption() {
+  const c = char()
+  if (!c || egg) return
+  $('caption').textContent = studying() ? `${c.name}・陪讀 ${Math.max(1, Math.ceil((studyUntil - Date.now()) / 60000))} 分` : c.name
+}
+// ev：'start' | 'done' | 'stop' | null（只是對一次狀態）；speak：這次由她開口
+function setStudy(until, ev, speak, minutes) {
+  const was = studying()
+  studyUntil = until || 0
+  if (studying()) {
+    if (!was) {
+      if (wandering) toShell({ wander: 'stop' })
+      pickStudyPose()
+      if (!aiActivity() && !egg && !tucked) { setPose(studyPoseNow, true); say(speak ? pick(STUDY_LINES.start).replace('{m}', minutes || '') : '') }
+    }
+  } else if (was) {
+    if (ev === 'done') { show('happy', true); if (speak) say(pick(STUDY_LINES.done)); hop() }
+    else if (!aiActivity()) { setPose(restPose(), true); if (speak && ev === 'stop') say(pick(STUDY_LINES.stop)); else say('') }
+  }
+  studyCaption()
+}
+function studyBreakOver() { if (!aiActivity() && !egg) { show('hum', true); say('休息夠了嗎？要再來一輪陪讀嗎？') } }
+setInterval(() => {
+  if (!studyUntil) return
+  if (!studying()) { studyUntil = 0; studyCaption(); return }   // 外殼的結束訊息沒到（睡眠醒來…）：自己收
+  studyCaption()
+  if (['reading', 'writing', 'thinking', 'idle'].includes(pose) && !aiActivity() && Date.now() > studyNextAt && !egg && !tucked) setPose(pickStudyPose())
+}, 20000)
 // ---- 餵食（DeskPet-Lite，外殼 Food.cs）：只有表情和臺詞，不碰小本子、好感度 ----
 const FOOD_LINES = {
   food: ['好好吃！', '謝謝你的{n}～', '嗯～{n}好香', '還想再吃一口……', '{n}！我最喜歡了'],
