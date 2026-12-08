@@ -1115,6 +1115,17 @@ function show(p, urgent) {
 // ---- 由 Swift 調用 ----
 // 預載過的立繪不再載（使用者 2026-12-08：換衣服時每隻都把全部角色的圖重載一遍，別隻的動畫會卡）
 const preloadedUrls = new Set()
+// 卡頓記錄（使用者 2026-12-08，外殼 Hitch.cs）：頁面一格畫超過 80 毫秒就告訴外殼記下來，附上是哪段程式。事件觸發，不輪詢
+try {
+  new PerformanceObserver(list => {
+    for (const e of list.getEntries()) {
+      if (e.duration < 80) continue
+      const top = [...(e.scripts || [])].sort((a, b) => b.duration - a.duration)[0]
+      const who = top ? `${top.invoker || ''} ${top.sourceFunctionName || ''} ${Math.round(top.duration)}ms` : '（不是程式：排版、解碼、畫圖）'
+      toShell({ longTask: Math.round(e.duration), doing: `${who}・${pose}${wandering ? '・' + wandering : ''}` })
+    }
+  }).observe({ type: 'long-animation-frame', buffered: false })
+} catch {}
 function init(m) {
   manifest = m
   for (const c of Object.values(m.characters))

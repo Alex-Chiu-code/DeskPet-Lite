@@ -227,6 +227,7 @@ namespace CrossPet
         void HandleMessage(Dictionary<string, object> m)
         {
             if (m.ContainsKey("wander")) { Wander.Handle(this, m); return; }   // 活潑模式走動（Wander.cs）
+            if (m.ContainsKey("longTask")) { Hitch.Page("夥伴 " + Character, m); return; }   // 卡頓記錄（Hitch.cs）
             if (m.ContainsKey("game")) { Games.Handle(this, m); return; }   // 小遊戲（Games.cs）
             if (m.ContainsKey("beingPet")) { Mood.Petted(this); Wallet.Reward("pat"); return; }   // 被摸了：別隻可能吃醋（Mood.cs）、一點 Token
             if (m.TryGetValue("aiWorking", out var aw) && aw is bool awb) { Wallet.SetWorking(this, m.TryGetValue("char", out var ac) ? ac as string : null, awb); return; }   // 演 AI 工作：Token 兩倍
@@ -429,6 +430,7 @@ namespace CrossPet
 
         void ShowMenu()
         {
+            Hitch.Mark("開右鍵選單（夥伴）");
             openMenu?.Close();
             var menu = new Forms.ContextMenuStrip();
             // 和主桌寵同一份選單（DeskPet-Lite：所有在場角色的右鍵一致）；按著 Shift 右鍵多出開發者項目

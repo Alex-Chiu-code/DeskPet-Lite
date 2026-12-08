@@ -226,6 +226,7 @@ namespace CrossPet
                         if (!(Store.Json.DeserializeObject(a.WebMessageAsJson) is Dictionary<string, object> m)) return;
                         if (HandlePointer(m)) return;
                         if (m.ContainsKey("wander")) { Wander.Handle(this, m); return; }
+                        if (m.ContainsKey("longTask")) { Hitch.Page("主桌寵 " + current, m); return; }   // 卡頓記錄（Hitch.cs）
                         if (m.ContainsKey("game")) { Games.Handle(this, m); return; }   // 小遊戲（Games.cs）
                         if (m.ContainsKey("beingPet")) { Mood.Petted(this); Wallet.Reward("pat"); return; }   // 被摸了：別隻可能吃醋（Mood.cs）、一點 Token
                         if (m.TryGetValue("aiWorking", out var aw) && aw is bool awb) { Wallet.SetWorking(this, m.TryGetValue("char", out var ac) ? ac as string : null, awb); return; }   // 演 AI 工作：Token 兩倍

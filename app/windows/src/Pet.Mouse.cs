@@ -95,6 +95,7 @@ namespace CrossPet
 
         void ShowMenu(bool shift)
         {
+            Hitch.Mark("開右鍵選單");
             openMenu?.Close();
             var menu = new Forms.ContextMenuStrip();
             FillMenu(menu, shift);

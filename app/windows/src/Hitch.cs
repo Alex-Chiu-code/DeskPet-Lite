@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Windows.Threading;
@@ -13,13 +14,20 @@ namespace CrossPet
     /// </summary>
     static class Hitch
     {
-        const int Threshold = 150;   // 毫秒
+        const int Threshold = 60;   // 毫秒
         static readonly Stopwatch clock = Stopwatch.StartNew();
         static string note = "";
         static long noteAt = -10000;
 
         /// <summary>記一下現在在做什麼（卡住時一起寫進記錄）</summary>
         public static void Mark(string what) { note = what; noteAt = clock.ElapsedMilliseconds; }
+        /// <summary>頁面自己卡了（網頁的 longtask，index.html 的 watchLongTasks）</summary>
+        public static void Page(string who, Dictionary<string, object> m)
+        {
+            var ms = m.TryGetValue("longTask", out var v) ? Convert.ToDouble(v) : 0;
+            var what = m.TryGetValue("doing", out var d) ? d as string : "";
+            Store.Log($"頁面卡了 {ms:0} 毫秒（{who}）{(string.IsNullOrEmpty(what) ? "" : "，最近在做：" + what)}");
+        }
 
         static bool started;
         public static void Start(Dispatcher ui)
