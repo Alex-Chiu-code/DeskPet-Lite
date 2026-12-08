@@ -50,6 +50,7 @@ namespace CrossPet
         string OriginKey => "origin-" + Key;
         string DockKey => "dock-" + Key;
         public bool IsOpen => !closed && hwnd != IntPtr.Zero;
+        internal IntPtr Hwnd => hwnd;
 
         /// <summary>info：主桌寵頁面 companions 列表裡的一項 { id, key, character, client, quota, label }（Pet.SyncCompanions 已檢查過 id 和角色）。
         /// parked：先在屏幕外開好、頁面藏著，等列表裡真有她了再 Adopt（見 Pet.PrepareCompanions）</summary>
@@ -180,7 +181,7 @@ namespace CrossPet
             if (!ready || closed) return;
             try { web?.CoreWebView2?.ExecuteScriptAsync(code); } catch (Exception e) { Store.Log("額外桌寵 JS 出錯: " + e.Message); }
         }
-        async Task<string> Eval(string code)
+        internal async Task<string> Eval(string code)
         {
             try { return !ready || closed || web?.CoreWebView2 == null ? "null" : await web.CoreWebView2.ExecuteScriptAsync(code); }
             catch { return "null"; }
@@ -407,6 +408,25 @@ namespace CrossPet
         }
 
         public void UpdatePageHidden() => Js($"setPageHidden({(pet.Concealed || pet.SessionLocked ? "true" : "false")})");
+
+        /// <summary>跑到螢幕外的拉回來（雙擊托盤）；貼著邊的不動</summary>
+        public void Rescue() { if (IsOpen && body.Dock == null && !body.Dragging && !Toss.IsMoving(this)) body.SnapIntoScreen(); }
+        /// <summary>選單「回到右下角」：放回主螢幕右下角，量好人物範圍後落地</summary>
+        public void GoHome()
+        {
+            if (!IsOpen) return;
+            body.StopSlide();
+            body.Undock();
+            Native.GetWindowRect(hwnd, out var r);
+            int w = r.Right - r.Left, h = r.Bottom - r.Top;
+            var wa = Forms.Screen.PrimaryScreen.WorkingArea;
+            var (x, y) = Pet.ClampFigure(wa.Right - w - 40, wa.Bottom - h - 100, w, h, tossInsets);
+            Native.MoveTo(hwnd, x, y);
+            body.ForgetHitRects();
+            regroundUntil = DateTime.Now.AddSeconds(8);
+            SaveOrigin(true);
+            Raise();
+        }
 
         /// <summary>重新放到最頂層（主桌寵 Raise 時一起）</summary>
         public void Raise() { if (!closed && !concealedShown && Host.Topmost && hwnd != IntPtr.Zero) Native.BringToTop(hwnd); }

@@ -50,9 +50,10 @@ namespace CrossPet
                 foreach (var i in items) if (i != null) g.DropDownItems.Add(i);
                 return g;
             }
-            var target = who?.Character ?? current;
-            Action<string> hers = js => { if (who != null) who.Js(js); else Js(js); };
-            menu.Items.Add(Item("我們的小本子", () => { if (who != null) who.OpenOwnNotebook(); else OpenOwnNotebook(); }));
+            // 大家平級：who 是點的那隻（托盤是最近互動的那隻）。畫面上一隻都沒有時 who = null，跟「這一隻」有關的項目都不列
+            var target = who?.Character ?? FocusCharacter;
+            Action<string> hers = js => who?.Js(js);
+            if (who != null) menu.Items.Add(Item("我們的小本子", who.OpenOwnNotebook));
             // Token：錢包、顯卡、抽卡、圖鑑（兩種模式都有；和小本子一樣是開一個視窗，放最上層）
             menu.Items.Add(Item("Token…", () =>
             {
@@ -62,8 +63,7 @@ namespace CrossPet
             }));
 
             // 秘書模式（設定 →「連線」頁的同一個開關）：開著才演她連著的 AI 的工作
-            var secOn = IsSecretary(target);
-            menu.Items.Add(Item("秘書模式（演 AI 工作）", () => ToggleSecretary(target), secOn));
+            if (who != null) menu.Items.Add(Item("秘書模式（演 AI 工作）", () => ToggleSecretary(target), IsSecretary(target)));
 
             // 餵食（Food.cs）：點的那隻吃；一份 60 Token
             var feedWho = who;
@@ -104,7 +104,8 @@ namespace CrossPet
             var gatherAll = Item("集合！", GatherCompanions);
             if (others.Count > RecommendedCompanions) gatherAll.ToolTipText = $"會叫出 {others.Count} 隻，超過建議的 {RecommendedCompanions} 隻（打遊戲時較吃資源）";
             menu.Items.Add(Group("夥伴", call, gatherAll, pageGathering ? Item("解散", DismissCompanions) : null));
-            // 玩：擺出器材（擺著的打勾，再點一下收起）、丟一顆球下來（在場時多一個「收起球」）只在活潑模式；陪讀兩種模式都有
+            // 玩：要有一隻來玩（who）。擺出器材（擺著的打勾，再點一下收起）、丟一顆球下來（在場時多一個「收起球」）只在活潑模式；陪讀兩種模式都有
+            if (who != null)
             {
                 Forms.ToolStripMenuItem gear = null, ball = null, ballAway = null;
                 if (Modes.IsLively && Gears.Specs.Count > 0)
@@ -126,7 +127,7 @@ namespace CrossPet
                 }
                 // 小遊戲（Games.cs、games.js）：賽跑會移動大家的視窗，只在活潑模式
                 var games = new Forms.ToolStripMenuItem("小遊戲");
-                var gameWho = who != null ? (ITossBody)who : this;
+                var gameWho = (ITossBody)who;
                 foreach (var (gid, gname) in Games.List)
                     if (gid != "race" || Modes.IsLively) games.DropDownItems.Add(Item(gname, () => Games.Start(gameWho, gid)));
                 // 陽台（Balcony.cs）：不分模式
@@ -134,7 +135,7 @@ namespace CrossPet
                 if (Balconies.Count < Balconies.Max) balcony.DropDownItems.Add(Item("擺一個陽台", Balconies.Add));
                 if (Balconies.Count > 0)
                 {
-                    var putWho = who != null ? (ITossBody)who : this;
+                    var putWho = (ITossBody)who;
                     if (Platforms.OnBalcony(putWho)) balcony.DropDownItems.Add(Item("從陽台下來", () => { Platforms.Leave(putWho); Toss.Settle(putWho); }));
                     else balcony.DropDownItems.Add(Item("站到陽台上", () => Balconies.PutOn(putWho)));
                     balcony.DropDownItems.Add(new Forms.ToolStripSeparator());
@@ -144,7 +145,7 @@ namespace CrossPet
             }
 
             // 換衣服：點的那隻的角色有別的衣服（皮膚）時列出來，原版排第一。衣服按角色記，同一個角色的幾隻一起換（Wear）
-            if (Store.SkinChoices.TryGetValue(target, out var outfits) && outfits.Count > 0)
+            if (who != null && Store.SkinChoices.TryGetValue(target, out var outfits) && outfits.Count > 0)
             {
                 var wornNow = Store.Skins != null && Store.Skins.TryGetValue(target, out var wn) ? wn as string ?? "" : "";
                 var baseOutfit = Store.BaseOutfit.TryGetValue(target, out var bon) && bon != null ? bon : "原版";
@@ -156,12 +157,12 @@ namespace CrossPet
             // 換角色（使用者 2026-12-08：不分主次）：每一隻都一樣，換掉被點的那隻、原地換。
             // 畫面上已經有的角色（主桌寵、夥伴都算）灰掉。主桌寵在家時她的角色不算在畫面上。
             // 一個角色一行：換過去穿她最近一次的衣服（衣服按角色記，見 Wear），沒換過就是原版（使用者 2026-12-08）
-            if (Characters().Count > 1)
+            if (who != null && Characters().Count > 1)
             {
                 var me = target;
                 var onScreen = new HashSet<string>(companions.Values.Where(c => c != who).Select(c => c.Character));
-                var whoId = who?.Id;
-                Action<string> become = cid => { if (whoId != null) Js($"recastCompanion({Q(whoId)}, {Q(cid)})"); else SwitchTo(cid, "manual", "menu"); };
+                var whoId = who.Id;
+                Action<string> become = cid => Js($"recastCompanion({Q(whoId)}, {Q(cid)})");
                 var switchTo = new Forms.ToolStripMenuItem("換角色");
                 foreach (var (id, name) in Characters())
                 {
@@ -172,7 +173,6 @@ namespace CrossPet
                     else if (onScreen.Contains(cid)) { item.Enabled = false; item.ToolTipText = "她已經在畫面上了"; }
                     switchTo.DropDownItems.Add(item);
                 }
-                if (who == null) { switchTo.DropDownItems.Add(new Forms.ToolStripSeparator()); switchTo.DropDownItems.Add(Item("看圖選…", OpenCharacterWindow)); }
                 menu.Items.Add(switchTo);
             }
             // 讓她先回去（同伴才有，放最上層好找）：交給主桌寵頁面判（她這個客戶端開始新的一輪活之前不再出現），頁面再發 companionLeave 讓她走
@@ -190,7 +190,7 @@ namespace CrossPet
                 layer.DropDownItems.Add(Item(title, () => { Store.Settings["layer"] = m; Store.SaveSettings(); ApplyLayer(); }, LayerMode == m));
             }
             menu.Items.Add(Group("顯示", layer,
-                Item("回到右下角", Recenter),
+                who != null ? Item("回到右下角", () => Recenter(who)) : Item("大家出來", Recenter),
                 Item(HotkeyLabel != null ? $"暫時隱藏（{HotkeyLabel}）" : "暫時隱藏", () => SetUserHidden(true))));
             if (developer)
             {
@@ -205,7 +205,7 @@ namespace CrossPet
             }
             menu.Items.Add(Item("設置…", () => { uiFor = target; OpenSettings(); PushSettings(); }));
             menu.Items.Add(Item("退出 DeskPet-Lite", UserQuit));
-            MenuStyle.Apply(menu, UiTheme.For(who?.Character ?? current));   // 圓角、跟著角色的顏色、小圖示（MenuStyle.cs；要在換简体字之前，圖示照繁體字找）
+            MenuStyle.Apply(menu, UiTheme.For(target));   // 圓角、跟著角色的顏色、小圖示（MenuStyle.cs；要在換简体字之前，圖示照繁體字找）
             Lang.Apply(menu.Items);   // 简体模式：整份選單（含子選單）顯示前換字
         }
 

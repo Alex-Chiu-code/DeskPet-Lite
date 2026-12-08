@@ -81,7 +81,7 @@ namespace CrossPet
             if (Host == null || hwnd == IntPtr.Zero) return;
             if (userHidden) return;   // 你用快捷鍵藏起來了：什麼都別把她翻出來
             // 全屏時隱藏；全屏的是 AI 程序（對照表裡有的，專心和 AI 幹活）照常顯示，和 macOS 一致
-            var hide = HideFullscreen && !fullscreenOverride && !frontIsAI && Native.InFullscreen(hwnd);
+            var hide = HideFullscreen && !fullscreenOverride && !frontIsAI && companions.Values.Any(c => c.IsOpen && Native.InFullscreen(c.Hwnd));   // 有一隻站在全屏的那塊螢幕上：大家一起藏（打遊戲時省資源）
             if (hide != hiddenForFullscreen)
             {
                 hiddenForFullscreen = hide;
@@ -91,7 +91,7 @@ namespace CrossPet
             var top = ZOrderRule.Top(LayerMode, LayerMode == "ai" && AIActive(), frontIsShell);   // 「跟著 AI」時前臺是桌面也置頂（見 ZOrderRule.Top）
             if (Host.Topmost == top || surfacing) return;
             // 原本被別的窗口擋著、要浮上來：先藏起來，換完層級再淡入（沒被擋住就直接換，免得閃一下）
-            if (top && !hiddenForFullscreen && Native.Covered(hwnd)) { _ = Surface(); return; }
+            if (top && !hiddenForFullscreen && companions.Values.Any(c => c.IsOpen && Native.Covered(c.Hwnd))) { _ = Surface(); return; }
             Host.Topmost = top;
             if (top) Raise();
         }
@@ -102,15 +102,17 @@ namespace CrossPet
             surfacing = true;
             try
             {
-                await Eval("sink()");
+                var open = companions.Values.Where(c => c.IsOpen).ToList();
+                await Task.WhenAll(open.Select(c => c.Eval("sink()")));   // 畫面上的她們先淡出
                 await Task.Delay(50);
                 Host.Topmost = true;
+                SyncCompanionWindows();   // 她們跟著置頂
                 Raise();
             }
             finally
             {
                 surfacing = false;
-                Js("surface()");
+                CompanionsJs("surface()");
             }
         }
     }

@@ -55,15 +55,17 @@ namespace CrossPet
             if (!hidden) RefreshCodexQuota(CodexWhy.Tick);   // 藏著時沒查：叫回來補一次（自帶間隔，不會多問）
         }
 
-        public void Recenter()
+        /// <summary>雙擊托盤、再開一次程式：大家都出來（藏著的露出來、跑到螢幕外的拉回來；一隻都沒有就叫最後互動的那隻）</summary>
+        public void Recenter() => Recenter(null);
+        /// <summary>who：選單「回到右下角」點的那隻，只把她放回主螢幕右下角</summary>
+        internal void Recenter(Companion who)
         {
-            Undock();
-            Store.Settings.Remove("position"); Store.SaveSettings();
-            RestorePosition();
             if (userHidden) SetUserHidden(false);   // 快捷鍵藏起來的：一起恢復（包括動畫）
-            CallMainBack();   // 回家了的主桌寵也叫回來
-            fullscreenOverride = true; hiddenForFullscreen = false;   // 你主動叫她：全屏時也出來，前臺窗口換了再按規則藏
+            fullscreenOverride = true; hiddenForFullscreen = false;   // 你主動叫她們：全屏時也出來，前臺窗口換了再按規則藏
             SetConcealed(false);
+            if (who != null) { who.GoHome(); return; }
+            CallMainBack();
+            foreach (var c in companions.Values) c.Rescue();
         }
         bool fullscreenOverride;
     }

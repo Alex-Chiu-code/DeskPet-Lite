@@ -102,7 +102,7 @@ namespace CrossPet
             tray = new Forms.NotifyIcon { Text = "DeskPet-Lite", Visible = true };
             try { tray.Icon = new System.Drawing.Icon(Path.Combine(Store.Install, "AppIcon.ico")); } catch { tray.Icon = System.Drawing.SystemIcons.Application; }
             var trayMenu = new Forms.ContextMenuStrip();
-            trayMenu.Opening += (_, e) => { FillMenu(trayMenu, false); e.Cancel = false; };
+            trayMenu.Opening += (_, e) => { FillMenu(trayMenu, false, FocusPet); e.Cancel = false; };   // 大家平級：托盤選單 = 最近互動的那隻的選單；一隻都沒有時只有共用的項目
             tray.ContextMenuStrip = trayMenu;
             tray.DoubleClick += (_, __) => Recenter();
             tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) CallMainBack(); };   // 畫面上一隻都沒有時：點托盤圖示叫最後互動的那隻回來
