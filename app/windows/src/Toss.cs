@@ -76,7 +76,7 @@ namespace CrossPet
         /// 每 0.25 秒問一次，兩種模式都管；在動、在走、在拖、貼邊、藏起來的不管。底下接著別的螢幕時不算陷下去</summary>
         public static void KeepAboveFloor(ITossBody b)
         {
-            if (!b.TossReady || moving.ContainsKey(b) || Wander.IsWalking(b) || Play.IsPlaying(b) || !Read(b, out var m)) return;
+            if (!b.TossReady || moving.ContainsKey(b) || Wander.IsWalking(b) || Play.IsPlaying(b) || RaceTrack.Runs(b) || !Read(b, out var m)) return;
             RefreshScreensSoon();
             var floor = TossPhysics.Nearest(screens, (m.Left + m.Right) / 2, (m.Top + m.Bottom) / 2).Work;
             if (!TossPhysics.Grounded(m, screens) || m.Bottom <= floor.B + 1) return;
@@ -127,7 +127,7 @@ namespace CrossPet
         /// 已經在動、在拖、在滑回螢幕的不管。回傳 true = 開始掉了</summary>
         public static bool Settle(ITossBody b)
         {
-            if (!Gravity || !b.TossReady || moving.ContainsKey(b) || Platforms.IsRiding(b) || Play.IsPlaying(b) || !Read(b, out var m)) return false;
+            if (!Gravity || !b.TossReady || moving.ContainsKey(b) || Platforms.IsRiding(b) || Play.IsPlaying(b) || RaceTrack.Runs(b) || !Read(b, out var m)) return false;   // 賽跑中：跑道錯開懸在半空，不掉
             RefreshScreensSoon();
             if (TossPhysics.Grounded(m, screens)) return false;
             if (TossPhysics.OnLedge(m, Platforms.Ledges) >= 0) { Platforms.TryRide(b); return false; }   // 站在視窗頂上（例如重開後）：跟著那個視窗

@@ -25,15 +25,17 @@ namespace CrossPet
         /// <summary>右鍵「玩 ▸ 小遊戲」</summary>
         public static void Start(ITossBody b, string kind)
         {
-            if (Wallet.S == null || !b.TossReady || RaceTrack.Running) return;
-            var runners = "null";
+            if (Wallet.S == null || !b.TossReady || RaceTrack.Running || RaceTrack.Gathering) return;
             if (kind == "race")
             {
-                var rs = RaceTrack.Gather(b);
-                runners = "[" + string.Join(",", rs.Select(r => Pet.Q(Foods.CharOf(r) ?? ""))) + "]";
+                // 選手到齊（臨時請來的也站好了）才開始下注
+                RaceTrack.Gather(b, rs => Send(b, kind, "[" + string.Join(",", rs.Select(r => Pet.Q(Foods.CharOf(r) ?? ""))) + "]"));
+                return;
             }
-            b.TossJs($"gameStart({Pet.Q(kind)}, {Pet.Num(Wallet.S.Tokens)}, {Pet.Num(Wallet.S.BB)}, {MaxBB}, {runners})");
+            Send(b, kind, "null");
         }
+        static void Send(ITossBody b, string kind, string runners) =>
+            b.TossJs($"gameStart({Pet.Q(kind)}, {Pet.Num(Wallet.S.Tokens)}, {Pet.Num(Wallet.S.BB)}, {MaxBB}, {runners})");
 
         /// <summary>網頁發來的 game 訊息</summary>
         public static void Handle(ITossBody b, Dictionary<string, object> m)
@@ -73,7 +75,8 @@ namespace CrossPet
     }
 
     /// <summary>
-    /// 寵物賽跑（照 HD）：最多 4 隻（她自己 + 場上的夥伴，不夠就少幾隻；HD 會臨時請人來湊，Lite 只用場上的）。
+    /// 寵物賽跑（照 HD）：固定 4 隻（先找場上閒著的，不夠就臨時請沒在場上的角色來湊，跑完請回去）。
+    /// 跑的時候不受重力（Toss.Settle 跳過），用平常走路的動畫往右移。
     /// 下注後全體移到她那塊螢幕的左邊，排好跑道（她在最前面那條、貼著地面），往右跑。
     /// 跑完大家先待在終點；「再跑一場」用同一批；不玩了才放回原位。
     /// 每隻每段的速度先抽好（RacePlan），每隻贏的機率一樣。只在跑的時候開計時器。
@@ -86,6 +89,8 @@ namespace CrossPet
 
         static ITossBody host;
         static List<ITossBody> runners = new List<ITossBody>();
+        static readonly List<string> guests = new List<string>();   // 臨時請來的（角色 id）
+        public static bool Gathering { get; private set; }
         static readonly Dictionary<ITossBody, (int x, int y)> home = new Dictionary<ITossBody, (int, int)>();   // 賽跑前的位置
         static double[] laneY, offL;
         static double x0, x1;
@@ -103,15 +108,45 @@ namespace CrossPet
         static bool Free(ITossBody b) =>
             b.TossReady && !Toss.IsMoving(b) && !Wander.IsWalking(b) && !Play.IsPlaying(b) && !Games.Busy(b) && Toss.TryRead(b, out _);
 
-        /// <summary>找選手：她自己 + 場上閒著的夥伴（亂排，最多 3 隻），她排最後（最前面那條跑道）</summary>
-        public static List<ITossBody> Gather(ITossBody h)
+        /// <summary>找選手（照 HD 的 gather）：場上閒著的夥伴亂排取 3 隻；不夠就請沒在場上的角色來湊（最多等 10 秒），
+        /// 她排最後（最前面那條跑道、貼著地面）。到齊了調 ready</summary>
+        public static void Gather(ITossBody h, Action<List<ITossBody>> ready)
         {
             if (host != null) End(host);
             host = h;
-            var others = Toss.Bodies.Where(b => b != h && Free(b)).OrderBy(_ => rnd.Next()).Take(N - 1).ToList();
-            others.Add(h);
-            runners = others;
-            return runners;
+            var rs = Toss.Bodies.Where(b => b != h && Free(b)).OrderBy(_ => rnd.Next()).Take(N - 1).ToList();
+            var need = N - 1 - rs.Count;
+            var main = Pet.Main;
+            if (need <= 0 || main == null) { Done(h, rs, ready); return; }
+            var onScreen = new HashSet<string>(Toss.Bodies.Select(Foods.CharOf).Where(c => c != null));
+            var want = main.RaceCandidates(onScreen).Take(need).ToList();
+            if (want.Count == 0) { Done(h, rs, ready); return; }
+            Gathering = true;
+            h.TossJs("say('等等，我去叫人來一起跑～')");
+            guests.AddRange(want);
+            foreach (var id in want) main.RaceCall(id);
+            var until = Toss.Now + 10;
+            void Wait()
+            {
+                if (h != host) { Gathering = false; return; }
+                var came = Toss.Bodies.Where(b => b is Companion && want.Contains(Foods.CharOf(b)) && b.TossReady && b.TossInsets != null).ToList();
+                if (came.Count < want.Count && Toss.Now < until) { Pet.After(300, Wait); return; }
+                Pet.After(900, () =>   // 剛登場：等她噗一下站好
+                {
+                    Gathering = false;
+                    if (h != host) return;
+                    rs.AddRange(came.Where(b => !rs.Contains(b) && b.TossReady));
+                    Done(h, rs, ready);
+                });
+            }
+            Pet.After(600, Wait);
+        }
+        static void Done(ITossBody h, List<ITossBody> rs, Action<List<ITossBody>> ready)
+        {
+            foreach (var r in rs) Toss.Stop(r);   // 走到一半、丟到一半的：先停下
+            rs.Add(h);
+            runners = rs;
+            ready(runners);
         }
 
         /// <summary>網頁說押好了：排跑道、開跑</summary>
@@ -226,11 +261,20 @@ namespace CrossPet
             runners = new List<ITossBody>();
             home.Clear();
             host = null;
+            SendGuestsHome();
+        }
+
+        /// <summary>臨時請來的請回去</summary>
+        static void SendGuestsHome()
+        {
+            if (guests.Count > 0) Pet.Main?.RaceSendHome(guests);
+            guests.Clear();
+            Gathering = false;
         }
 
         public static void Forget(ITossBody b)
         {
-            if (b == host) { timer?.Stop(); foreach (var r in runners.Where(r => r != b)) { r.TossJs("raceCue('done')"); if (home.TryGetValue(r, out var p)) Native.MoveTo(r.TossHandle, p.x, p.y); } runners = new List<ITossBody>(); home.Clear(); host = null; return; }
+            if (b == host) { timer?.Stop(); foreach (var r in runners.Where(r => r != b)) { r.TossJs("raceCue('done')"); if (home.TryGetValue(r, out var p)) Native.MoveTo(r.TossHandle, p.x, p.y); } runners = new List<ITossBody>(); home.Clear(); host = null; SendGuestsHome(); return; }
             if (runners.Contains(b) && Running) Abort();
         }
     }

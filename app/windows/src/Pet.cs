@@ -37,6 +37,7 @@ namespace CrossPet
         /// <summary>主桌寵現在置不置頂（額外那幾只跟著）</summary>
         public bool Topmost => Host?.Topmost ?? false;
         bool ready;
+        internal static Pet Main;   // 主桌寵（賽跑要請人來湊時用）
         static bool achHooked;   // 成就通知只接一次（頁面重載會再跑一次初始化）
         string current;
         bool paused;
@@ -198,6 +199,7 @@ namespace CrossPet
                     ready = true;
                     if (mainAway) { UpdatePageHidden(); Js("setMainAway(true)"); }
                     if (!achHooked) { achHooked = true; Wallet.Unlocked += t => Js($"achievementUnlocked({Q(t)})"); }   // 成就（Economy.cs）：她說恭喜
+                    Main = this;
                     Wallet.Init();   // Token 錢包（Wallet.cs）：開始掛機
                     Foods.StartTreats();   // 活潑模式偶爾互相請客（Food.cs）
                     Gears.Init(this);   // 遊樂器材：擺著的擺回去（活潑模式才出現）   // 主桌寵在家：頁面照常跑，但當成藏著（不演動畫）、不算在場

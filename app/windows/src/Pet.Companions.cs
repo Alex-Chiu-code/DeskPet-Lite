@@ -519,5 +519,15 @@ namespace CrossPet
             if (target != id || id == current || generation != followEventGeneration || !ready || Paused || Native.ForegroundExe() != exe) return;
             SwitchTo(id, why, exe);
         }
+        // ---------------- 寵物賽跑請人來湊（Games.cs 的 RaceTrack；照 HD：場上不夠 4 隻就臨時請沒在場上的角色，跑完請回去） ----------------
+        /// <summary>沒在場上的角色（不含彩蛋），亂排</summary>
+        internal List<string> RaceCandidates(ICollection<string> onScreen)
+        {
+            var rnd = new Random();
+            return Characters().Select(c => c.id).Where(id => id != CurrentCharacter && !onScreen.Contains(id)).OrderBy(_ => rnd.Next()).ToList();
+        }
+        internal void RaceCall(string id) => CallCompanion(id);
+        /// <summary>臨時來的請回去（頁面從集合名單拿掉，外殼照新名單關窗口）</summary>
+        internal void RaceSendHome(IEnumerable<string> ids) { if (ready) Js($"raceSendHome({Store.Json.Serialize(ids.ToArray())})"); }
     }
 }

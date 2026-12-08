@@ -47,6 +47,9 @@ html, body { margin: 0; background: transparent; overflow: hidden; -webkit-user-
 #gameCard .btns { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(4px * var(--k)); margin-top: calc(4px * var(--k)); }
 #gameCard .btns button { font: inherit; font-size: calc(12px * var(--k)); border: 1px solid #e6d3c2; background: #fff8f0; color: #6a4232; border-radius: calc(9px * var(--k));
   padding: calc(2px * var(--k)) calc(7px * var(--k)); min-height: calc(22px * var(--k)); cursor: pointer; }
+#gameCard .btns.two, #gameCard .btns.three { display: grid; grid-template-columns: 1fr 1fr; }
+#gameCard .btns.three { grid-template-columns: 1fr 1fr 1fr; }
+#gameCard .btns.two button:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; }   /* 5 個：最後一個置中 */
 #gameCard .btns button.go { background: #f6d8b8; border-color: #e0b48a; font-weight: 600; }
 body.gaming #bubble { visibility: hidden; }
 #stage { position: relative; width: 250px; height: 241px; transition: transform .32s ease, opacity .32s ease; }
@@ -658,7 +661,7 @@ let visArea = null
 function setVisibleArea(l, t, r, b) {
   const same = visArea && visArea.l === l && visArea.t === t && visArea.r === r && visArea.b === b
   visArea = { l, t, r, b }
-  if (!same) drawBubble()
+  if (!same) { drawBubble(); placeGameCard() }   // 小遊戲的卡片也縮進來（games.js）
 }
 // side／top：DPA 外框在 #bubble 外面多畫出去的寬度（耳朵、卷軸）。回傳往右挪了多少（尾巴要往回指）
 function placeBubble(side, top) {
@@ -2063,6 +2066,12 @@ function callCompanion(id) {
     updateCompanions()
   })
   return true
+}
+// 寵物賽跑臨時請來湊人數的（外殼 Pet.RaceSendHome）：跑完從集合名單拿掉，外殼照新名單請她們回去
+function raceSendHome(ids) {
+  if (role !== 'main' || !Array.isArray(ids)) return
+  setGathered(gathered.filter(x => !ids.includes(x)))
+  updateCompanions()
 }
 // 解散：集合來的輪流說 bye、一隻只離開（後來的先走），主桌寵留下；收編的客戶端還在幹活的那隻不走，轉成幹活那隻（decide 裡）
 function dismiss() {

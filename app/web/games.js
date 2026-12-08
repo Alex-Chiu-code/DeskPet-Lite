@@ -50,7 +50,8 @@ function gameRender() {
   }
   const t = document.createElement('div'); t.className = 'txt'; t.textContent = g.text || ''; c.appendChild(t)
   if (g.opts?.length) {
-    const row = document.createElement('div'); row.className = 'btns'
+    const n = g.opts.length, row = document.createElement('div')
+    row.className = 'btns' + (n === 4 || n === 5 ? ' two' : n === 6 ? ' three' : '')   // 4、5 個排兩欄，6 個排三欄
     for (const o of g.opts) {
       const b = document.createElement('button'); b.dataset.g = o.k; if (o.main) b.className = 'go'
       b.textContent = (o.e ? o.e + ' ' : '') + o.t; row.appendChild(b)
@@ -59,6 +60,23 @@ function gameRender() {
   }
   c.classList.remove('hidden')
   document.body.classList.add('gaming')
+  placeGameCard()
+}
+// 卡片縮進看得到的範圍（螢幕 ∩ 窗口，外殼 setVisibleArea 給的；和氣泡的 placeBubble 一樣）：她站在螢幕邊上時不會被切掉
+function placeGameCard() {
+  const c = $('gameCard')
+  if (!c || c.classList.contains('hidden')) return
+  c.style.translate = ''
+  if (!visArea) { c.style.maxWidth = ''; return }
+  const cw = canvasW || innerWidth, ch = canvasH || innerHeight
+  const area = { l: Math.max(0, visArea.l), t: Math.max(0, visArea.t), r: Math.min(cw, visArea.r), b: Math.min(ch, visArea.b) }
+  c.style.maxWidth = `min(calc(236px * var(--k)), ${Math.max(120, area.r - area.l - 6).toFixed(1)}px)`
+  const r = toCanvas(c.getBoundingClientRect())
+  let dx = 0, dy = 0
+  if (r.left + r.width > area.r - 2) dx = area.r - 2 - (r.left + r.width)
+  if (r.left + dx < area.l + 2) dx = area.l + 2 - r.left
+  if (r.top < area.t + 2) dy = area.t + 2 - r.top
+  if (dx || dy) c.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`
 }
 // 問一個問題（timeout 毫秒沒選＝不理她，結束；0＝一直等）
 function gameAsk(text, opts, onPick, timeout = 20000) {
@@ -118,7 +136,7 @@ function gameWallet(bal, bb) { if (game) { game.bal = bal; game.bb = bb } }
 function gameRound() {
   const g = game
   if (g.kind === 'race' && g.runners.length < 2) {
-    gameInfo('人不夠，跑不起來……\n先叫幾隻夥伴出來再比吧～')
+    gameInfo('人不夠，跑不起來……\n沒有其他角色可以請來一起跑')
     gameLater(4000, () => gameEnd(true))
     return
   }
