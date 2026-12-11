@@ -1324,7 +1324,7 @@ function greetDue(id) {
 function arrivalGreeting(id, c, busy) {
   const roll = role === 'companion' && /@gather(#\d+)?$/.test(roleInfo?.id || '')
   if (roll) rollCall(c, busy)
-  else if (!timeGreet(id, busy)) say(greetDue(id) ? (c.greeting || `${c.name} 在這兒～`) : '')
+  else if (!timeGreet(id, busy)) say(greetDue(id) ? (c.lines?.summon && Math.random() < 0.6 ? pick(c.lines.summon) : c.greeting || `${c.name} 在這兒～`) : '')
 }
 // 舉手答到：有專屬圖就用（art/姿態/roll_call.md），沒有用 proud；show 會按 TRANSIENT 回到常態。正在幹活不換圖、只說
 function rollCall(c, busy) { if (!busy) show(hasPose('roll_call') ? 'roll_call' : 'proud', true); say(`${c.name}到！`) }
@@ -1765,6 +1765,10 @@ function setPageHidden(h) {
   if (h && !pageHidden) hiddenSince = Date.now()
   // 藏了夠久（屏幕睡著、被你藏起來）算起來過了：久坐重新計時
   // 藏了夠久：久坐從頭算。只由總管算一次（大家一起藏、一起出來，總管也收到）
+  // 藏了兩分鐘以上再出來：有寫 summon 的角色說一句（莉莉絲原版「我回來啦～想我了嗎？」）
+  if (!h && pageHidden && hiddenSince && !director && Date.now() - hiddenSince > 2 * 60000 && char()?.lines?.summon
+      && !egg && !tucked && farewellLine === null && !aiActivity() && ['idle', 'tired'].includes(pose))
+    setTimeout(() => sayBrief(pick(char().lines.summon)), 600)
   if (!h && pageHidden && hiddenSince) { if (director) { const b = loadBreaks(); saveBreaks({ cfg: b.cfg, state: BreakReminders.back(b.state, Date.now() - hiddenSince, Date.now()) }) } hiddenSince = 0 }
   pageHidden = h; applyFxRate()
   if (h) voiceStop()
@@ -3148,9 +3152,18 @@ function tumbleFrame(now) {
 // 放音樂時活潑模式一陣一陣跟著跳（跳 12～25 秒、休息 15～35 秒，休息時照常走動玩耍；走路、玩遊戲、被拎著時不跳），
 // 陪伴模式不亂動，只有頭上偶爾冒 ♪。總管（看不見）什麼都不做。不記小本子、不動好感度 ----
 let musicOn = false, dancing = false, danceUntil = 0, danceNext = 0, nextNote = 0
-function setMusic(on) { musicOn = !!on; if (!musicOn) stopDance() }
+function setMusic(on) { musicOn = !!on; if (!musicOn) { stopDance(); musicFirst = true } }
 function musicDjStart() { if (!director) sayBrief(pick(['我來放音樂！🎧', '今天由我當 DJ～', '想聽什麼？我來放！', '交給我吧～♪'])) }
-function musicSong(t) { if (!director && t) sayBrief(pick([`🎵 ${t}`, `下一首是「${t}」～`, `🎵 ${t}！我喜歡這首`])) }
+// DJ 報歌：角色有 musicStart（剛開台的第一首）／musicSong（聊這首歌）時用她自己的話，musicSong 和報歌名一半一半
+let musicFirst = true
+function musicSong(t) {
+  if (director || !t) return
+  const L = char()?.lines || {}
+  const first = musicFirst; musicFirst = false
+  if (first && L.musicStart) sayBrief(pick(L.musicStart))
+  else if (L.musicSong && Math.random() < 0.5) sayBrief(pick(L.musicSong))
+  else sayBrief(pick([`🎵 ${t}`, `下一首是「${t}」～`, `🎵 ${t}！我喜歡這首`]))
+}
 // 說一句、過一陣自己收起來（字越多留越久：2.5 秒 + 每字 0.15 秒，最多 7 秒）。不管對話框是哪種樣式都會收（使用者 2026-12-09：DJ 報歌名一直不消失）
 let briefTimer = 0
 function sayBrief(line) {
@@ -3307,6 +3320,12 @@ const STUDY_LINES = {
   done: ['辛苦了！休息 5 分鐘吧～', '時間到！站起來動一動吧', '好認真！去喝口水休息一下'],
   stop: ['好，先到這裡～', '今天就讀到這邊吧'],
 }
+// 角色有自己的番茄鐘台詞（studyStart / studyDone / studyStop）就用；寫了「N 分鐘」的那句只在剛好是 N 分鐘時說
+function studyLine(ev, minutes) {
+  const own = (char()?.lines?.['study' + ev[0].toUpperCase() + ev.slice(1)] || [])
+    .filter(l => !/\d+ ?分鐘/.test(l) || (minutes && new RegExp(`(^|\\D)${minutes} ?分鐘`).test(l)))
+  return (own.length ? pick(own) : pick(STUDY_LINES[ev])).replace('{m}', minutes || '')
+}
 function pickStudyPose() {
   const opts = ['reading', 'thinking'].filter(hasPose)   // 不用 writing：它旁邊會跳出小終端機，像 AI 在工作
   studyPoseNow = opts.length ? pick(opts) : 'idle'
@@ -3326,11 +3345,11 @@ function setStudy(until, ev, speak, minutes) {
     if (!was) {
       if (wandering) toShell({ wander: 'stop' })
       pickStudyPose()
-      if (!aiActivity() && !egg && !tucked) { setPose(studyPoseNow, true); say(speak ? pick(STUDY_LINES.start).replace('{m}', minutes || '') : '') }
+      if (!aiActivity() && !egg && !tucked) { setPose(studyPoseNow, true); say(speak ? studyLine('start', minutes) : '') }
     }
   } else if (was) {
-    if (ev === 'done') { show('happy', true); if (speak) say(pick(STUDY_LINES.done)); hop() }
-    else if (!aiActivity()) { setPose(restPose(), true); if (speak && ev === 'stop') say(pick(STUDY_LINES.stop)); else say('') }
+    if (ev === 'done') { show('happy', true); if (speak) say(studyLine('done')); hop() }
+    else if (!aiActivity()) { setPose(restPose(), true); if (speak && ev === 'stop') say(studyLine('stop')); else say('') }
   }
   studyCaption()
 }
@@ -3918,6 +3937,8 @@ setInterval(() => {
   const quiet = Date.now() - lastActive
   if (quiet > SLEEP_AFTER && !neverSleep) { setPose('sleeping'); say(pick(linesOf('sleeping') || [''])); return }
   if (Math.random() > .42) return
+  // 打個小噴嚏：有寫 sneeze 的角色偶爾來一下（莉莉絲原版）
+  if (char()?.lines?.sneeze && Math.random() < 0.08) { playFace('surprised', 4000, 'none', pick(char().lines.sneeze)); return }
   const builtin = ['hum', 'stretch', ...(quiet > 3 * 60 * 1000 ? ['yawn'] : [])]
   const own = (char()?.idleActions || []).filter(hasPose)
   const pool = own.length ? [...own, ...own, ...builtin] : builtin  // 有專屬動作時優先用專屬的
