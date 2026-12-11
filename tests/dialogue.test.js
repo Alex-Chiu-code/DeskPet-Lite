@@ -50,3 +50,10 @@ test('repo 裡的 dialogue.json 都讀得進來、寫了 voice 的音檔都在',
   }
   for (const [folder, d] of Object.entries(raw)) walk(d, folder)
 })
+
+test('互聊：別人的皮膚和她的整套可以寫在她自己的資料夾（skinPairsWith）', () => {
+  const P = require('../app/web/pair-chat.js')
+  const tiers = [[[['x', '一'], ['claude', '二']]], [], []]
+  P.load({ x: { pairChat: { skinPairsWith: { 'claude-saint': tiers } } } })
+  try { assert.deepEqual(P.SKIN_PAIRS['claude-saint'].x, tiers) } finally { P.load(D.fromDisk()) }
+})

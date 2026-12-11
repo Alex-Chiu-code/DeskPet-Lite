@@ -26,6 +26,7 @@
   // 都在各角色資料夾的 dialogue.json 的 pairChat 那一節（格式見 characters/對話資料說明.md）：
   //   pairs：每一對 { '甲+乙'（按字母序）: 三檔（0–3 顆心生疏、4–7 熟絡、8–10 親密），每檔若干段，每段 [[誰, 說什麼(, 立繪)], …] }，寫在哪一隻的資料夾都行
   //   skinPairs：性格不一樣的皮膚，穿著這套時她所在的每一對整套換成這裡的 { 對方: 三檔 }（對方常接著她的道具、口吻說，所以兩邊一起換）
+  //   skinPairsWith：同上，反過來寫在對方的資料夾 { 皮膚: 三檔 }（新角色把「別人的皮膚和她」也寫在自己那份，不用改別人的檔）
   //   combos：兩邊都穿著特定的衣服時專門寫的（優先）{ '甲穿的+乙穿的': 三檔 }（皮膚 id，沒穿皮膚就是角色 id）
   //   outfitReplies：只是換裝的皮膚：原版臺詞照用，每檔多一段「對方誇新衣服 → 她按這套衣服回一句」；praise：她怎麼誇別人的新衣服
   //   levelUp：一對剛升到 認識了 / 好朋友 / 摯友 時她說的 [{ text, pose }]（對誰都說這句，換上 pose 那張立繪，程序在她身邊飄一圈心）
@@ -35,6 +36,8 @@
   function load(raw) {
     LINES = Dlg.pairTable(raw, 'pairChat', 'pairs')
     SKIN_PAIRS = Dlg.table(raw, 'pairChat', 'skinPairs')
+    for (const folder of Object.keys(raw || {})) for (const [skin, tiers] of Object.entries(raw[folder]?.pairChat?.skinPairsWith || {}))
+      (SKIN_PAIRS[skin] = SKIN_PAIRS[skin] || {})[folder] = tiers
     COMBOS = Dlg.pairTable(raw, 'pairChat', 'combos')
     OUTFITS = Dlg.table(raw, 'pairChat', 'outfitReplies')
     PRAISE = Dlg.table(raw, 'pairChat', 'praise')
