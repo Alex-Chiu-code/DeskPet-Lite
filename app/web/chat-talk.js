@@ -64,7 +64,8 @@ function chatSay(line, then) {
   if (!text) { then?.(); return }
   gameInfo(text)
   const e = typeof line === 'object' ? line : {}
-  if (e.pose && hasPose(e.pose)) setPose(e.pose, true)   // 只換圖（show 會順便說那個表情的話）
+  const p = e.pose && hasPose(e.pose) ? e.pose : 'idle'   // 說話時放下「在聽」的樣子；setPose 只換圖（show 會順便說那個表情的話）
+  if (pose !== p) setPose(p, true)
   voiceStop(true)
   if (e.voice) {
     const c = char()
