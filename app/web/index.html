@@ -577,6 +577,7 @@ function setShowName(on) { document.documentElement.classList.toggle('no-name', 
 // 文字大小（設置裡和人物大小分開調）：外殼交來人物大小、文字大小、鎖沒鎖；這裡定好文字區域放大多少（--k），
 // 把畫布尺寸交回外殼去設窗口（窗口 = 畫布 × 人物大小）。規則在 text-size.js；鎖著時 k = 1，和以前一樣
 function setSizes(size, textSize, linked) {
+  sizeChanged(size)
   const L = TextSize.layout(size, TextSize.effectiveText(size, textSize, linked))
   document.documentElement.style.setProperty('--k', String(L.k))
   canvasW = L.w; canvasH = L.h
@@ -686,30 +687,49 @@ function farewell(line, ms = 2000) {
 function say(line) {
   if (farewellLine !== null && line !== farewellLine) return
   const b = $('bubble')
-  if (!line) { b.classList.add('hide'); return }
+  if (!line) {
+    // 時間到要收氣泡、她的配音還沒說完：等說完再收（被互動打斷的走 voiceStop，馬上停）
+    if (voicePlaying() && b.textContent === voiceLine) { voiceHidePending = true; return }
+    b.classList.add('hide'); return
+  }
+  voiceHidePending = false
+  if (line !== voiceLine) voiceStop()   // 換一句話：上一句的配音停掉
   b.textContent = line
   b.classList.remove('hide')
   playVoice(line)
   // DPA 風格：跟動畫版一樣，字越多留越久（2.5 秒 + 每字 0.15 秒，最多 7 秒），時間到自己收起；道別、更新中照舊釘著
   clearTimeout(bubbleHideTimer)
   if (bubbleStyle === 'dpa' && farewellLine === null && !updatingNow) {
-    bubbleHideTimer = setTimeout(() => { if (b.textContent === line) b.classList.add('hide') }, Math.min(7000, 2500 + [...line].length * 150))
+    bubbleHideTimer = setTimeout(() => { if (b.textContent === line) say('') }, Math.min(7000, 2500 + [...line].length * 150))
   }
   drawBubble()
 }
 // ---- 角色語音（2026-12-11）：角色資料夾有 voice/voice.json 時，台詞一字不差就放那段配音；外殼 setVoice('off' | 'soft' | 'normal' | 'loud') ----
-// 同一隻換了一句就把上一句停掉；氣泡收起不打斷，讓她把話說完
+// 跟台詞一樣：換一句、被互動打斷（拎起來、摸、戳、甩、丟、貼邊、換角色）就停，接著說新狀態的那句；
+// 只是時間到要收氣泡的話，等她說完再收（say('') 會等，voiceHidePending）
 const VOICE_VOLUME = { off: 0, soft: 0.35, normal: 0.7, loud: 1 }
-let voiceLevel = 'normal', voiceAudio = null
-function setVoice(level) { voiceLevel = level in VOICE_VOLUME ? level : 'normal'; if (voiceAudio && !VOICE_VOLUME[voiceLevel]) voiceAudio.pause() }
+let voiceLevel = 'normal', voiceAudio = null, voiceLine = null, voiceHidePending = false
+function setVoice(level) { voiceLevel = level in VOICE_VOLUME ? level : 'normal'; if (!VOICE_VOLUME[voiceLevel]) voiceStop() }
+const voicePlaying = () => !!(voiceAudio && !voiceAudio.paused && !voiceAudio.ended)
+function voiceStop() {
+  if (voiceAudio) { voiceAudio.onended = null; voiceAudio.pause() }
+  voiceAudio = null; voiceLine = null
+  if (voiceHidePending) { voiceHidePending = false; $('bubble').classList.add('hide') }
+}
 function playVoice(line) {
+  if (line === voiceLine && voicePlaying()) return
   const url = char()?.voice?.[String(line).trim()]
   const vol = VOICE_VOLUME[voiceLevel]
-  if (!url || !vol) return
-  if (voiceAudio) voiceAudio.pause()
-  voiceAudio = new Audio(url)
-  voiceAudio.volume = vol
-  voiceAudio.play().catch(() => {})
+  if (!url || !vol || pageHidden || director) return
+  const a = new Audio(url)
+  a.volume = vol
+  a.onended = () => {
+    if (voiceAudio !== a) return
+    voiceAudio = null; voiceLine = null
+    if (voiceHidePending) { voiceHidePending = false; if ($('bubble').textContent === line) $('bubble').classList.add('hide') }
+  }
+  voiceAudio = a; voiceLine = line
+  a.play().catch(() => { if (voiceAudio === a) { voiceAudio = null; voiceLine = null } })
 }
 // ---- DPA 風格對話框（DeskPet-Lite）：外殼 setBubbleStyle('dpa' | 'crosspet')。主桌寵、陪伴角色各自畫自己的 ----
 // 樣式照 DeskPet 動畫版 render.py 的 THEMES／make_bubble；沒列的角色（豆包、自訂角色）用預設的暖白底、角色主題色的框
@@ -903,7 +923,15 @@ function remindTodo(text, asker, kind) {
   const key = kind === 'timer' ? (text ? 'remindTimer' : 'remindTimerPlain') : kind === 'late' ? 'remindTodoLate' : asker ? 'remindTodoFor' : 'remindTodo'
   const line = pick(linesOf(key) || LOCAL_LINES[key]).replaceAll('{t}', text).replaceAll('{a}', asker || '')
   if (!aiActivity()) setPose('surprised', true)
-  say(line)
+  // 角色有「鬧鐘」台詞（alarm，莉莉絲的原聲）：先喊一句，喊完（配音說完、沒有配音就 4 秒）再說是什麼事
+  const alarm = kind !== 'late' && char()?.lines?.alarm
+  if (alarm) {
+    const first = pick(alarm)
+    say(first)
+    const next = () => { if ($('bubble').textContent === first) say(line) }
+    const wait = () => voicePlaying() && voiceLine === first ? setTimeout(wait, 300) : next()
+    setTimeout(wait, 4000)
+  } else say(line)
   revertTimer = characterTimeout(() => { if (!aiActivity()) setPose(restPose()); if ($('bubble').textContent === line) say('') }, TODO_SHOW_MS)
 }
 setInterval(() => {
@@ -1509,7 +1537,7 @@ function setTucked(side, peek = false) {
   cl.toggle('tucked-left', side === 'left'); cl.toggle('tucked-right', side === 'right')
   cl.toggle('tucked-art', !!side && !!char()?.poses?.[`edge_${side}`])
   clearTimeout(thinkTimer); clearTimeout(pending); clearTimeout(revertTimer)
-  if (side) { say(''); setPose(`edge_${side}${tuckedPeek ? '_peek' : ''}`, true) }
+  if (side) { voiceStop(); say(''); setPose(`edge_${side}${tuckedPeek ? '_peek' : ''}`, true) }
   else if (was) { pose = null; show(restPose(), true) }
   slideFrom(before, edge)
   if (!!side !== !!was) { repaintNow(); repaintSoon() }
@@ -1739,6 +1767,7 @@ function setPageHidden(h) {
   // 藏了夠久：久坐從頭算。只由總管算一次（大家一起藏、一起出來，總管也收到）
   if (!h && pageHidden && hiddenSince) { if (director) { const b = loadBreaks(); saveBreaks({ cfg: b.cfg, state: BreakReminders.back(b.state, Date.now() - hiddenSince, Date.now()) }) } hiddenSince = 0 }
   pageHidden = h; applyFxRate()
+  if (h) voiceStop()
 }
 applyFxRate()
 
@@ -2918,6 +2947,7 @@ function handleClick(kind, x, y) {
   }
   if (egg) { catchEgg(); return }
   lastActive = Date.now()
+  voiceStop()
   // 摸頭記給友誼：主桌寵自己記；額外那隻告訴外殼，外殼轉給主桌寵頁面 notePat(角色)
   if (kind === 'pat') { if (role === 'main') notePat(mainCharacter()); else toShell({ patted: true }) }
   if (kind === 'pat' && lively) toShell({ beingPet: true })   // 心情：別隻可能吃醋（外殼 Mood.cs 判，只有表情；不碰小本子）
@@ -2927,7 +2957,11 @@ function handleClick(kind, x, y) {
     if (role === 'companion') { toShell({ eggWanted: 'pat' }); return }   // 大家平級：交給外殼（主角隨機挑，見 Pet.Egg.cs）
     if (playEgg(true)) return
   }
-  if (pose === 'sleeping') { show('yawn', true); say('唔…你回來啦'); return }
+  if (pose === 'sleeping') {
+    // 有夢話的角色（莉莉絲）：前兩下只說夢話不醒，第三下才醒
+    if (sleepNudged()) { say(pick(linesOf('sleepTouch'))); return }
+    show('yawn', true); say(pick(linesOf('wakeUp') || ['唔…你回來啦'])); return
+  }
   if (kind === 'pat' && (sulking || angerNow() >= 20)) { coaxHer(); return }   // 生著氣的時候摸她 = 哄她
   const pokePose = char()?.pokePose && hasPose(char().pokePose) ? char().pokePose : 'surprised'
   show(kind === 'poke' ? pokePose : 'pat', true)
@@ -2976,6 +3010,8 @@ function react(afterWork) {
 function shaken() {
   if (egg || tucked || farewellLine !== null || updatingNow || devHeld()) return
   lastActive = Date.now()
+  voiceStop()
+  if (pose === 'sleeping' && sleepNudged('sleepShake')) { say(pick(linesOf('sleepShake'))); return }
   addAnger(7)
   if (multi) { complain('shakeMulti', ['我已經夠亂了！']); wobbleCards(); return }
   const ai = aiActivity()
@@ -3435,6 +3471,44 @@ function sleepNow() {
   sleepNoNote = true; setPose('sleeping'); sleepNoNote = false
   if (pose === 'sleeping') say(pick(linesOf('sleeping') || ['zZz']))
 }
+// 睡著時被碰（摸、戳 sleepTouch／甩 sleepShake／拎 sleepGrab）：角色有那組夢話時，前兩下說夢話不醒，第三下照平常醒來。
+// 睡著時隔幾分鐘自己說一句夢話（sleepTalk）。都是有寫這些台詞的角色才有（莉莉絲）
+let sleepNudges = 0
+function sleepNudged(key = 'sleepTouch') {
+  if (!char()?.lines?.[key]) return false
+  return ++sleepNudges <= 2
+}
+;(function sleepTalkLoop() {
+  setTimeout(() => {
+    try {
+      if (pose !== 'sleeping') sleepNudges = 0
+      else if (!director && !egg && !tucked && !pageHidden && farewellLine === null && $('bubble').classList.contains('hide') && char()?.lines?.sleepTalk)
+        say(pick(char().lines.sleepTalk))
+    } finally { sleepTalkLoop() }
+  }, (3 + Math.random() * 4) * 60000)
+})()
+// 整點報時：角色的 character.json 有 "chime"（24 句，0 點到 23 點）時，整點閒著就說那一句；忙著的話這個小時的前 10 分鐘內再找機會
+let chimedHour = null
+setInterval(() => {
+  const c = char(), now = new Date(), h = now.getHours()
+  if (director || !c?.chime?.[h] || pageHidden || chimedHour === h || now.getMinutes() >= 10) return
+  if (pose === 'sleeping' || breakBusy()) return
+  chimedHour = h
+  playFace(h < 5 || h >= 22 ? 'yawn' : 'happy', 6000, 'none', c.chime[h])
+}, 20000)
+// 變大變小（設定的人物大小）：拉完停一下才說；有寫 grow / shrink（拉到最大 growMax）的角色才說
+let sizeSeen = null, sizeTimer = null
+function sizeChanged(size) {
+  if (sizeSeen === null) { sizeSeen = size; return }
+  clearTimeout(sizeTimer)
+  sizeTimer = setTimeout(() => {
+    const was = sizeSeen; sizeSeen = size
+    if (director || Math.abs(size - was) < 0.05 || egg || tucked || farewellLine !== null || aiActivity()) return
+    const key = size > was ? (size >= 1.55 && linesOf('growMax') ? 'growMax' : 'grow') : 'shrink'
+    const lines = char()?.lines?.[key]
+    if (lines) playFace(size > was ? 'happy' : 'surprised', 4000, 'none', pick(lines))
+  }, 1200)
+}
 function wakeNow() {
   if (director || !charId || pose !== 'sleeping') return
   lastActive = Date.now()
@@ -3549,6 +3623,7 @@ function tossFree() {
 function tossed(lean, sec, hard, vx = 0, tumble = false, rise = 0) {
   if (tumble) tumbleStart(vx, sec); else tossLean(lean, sec)
   lastActive = Date.now()
+  voiceStop()
   flight = null
   if (rise > 0 && hangReacts() && angerNow() < 45) { flyUp(rise); workResume(8000); return }   // 往上甩：飛高高（在生氣就照平常）；在工作的落地後回去
   workResume(4000)   // 在工作被丟出去：落地（landed）再回去，這裡是保底
@@ -3579,6 +3654,7 @@ function grabbed(caught) {
   stopHang()
   flight = null
   if (!lively || tucked || egg) return
+  voiceStop()
   const h = $('hang'), f = $('figure').getBoundingClientRect(), a = artRect()
   const [gx, gy] = grabXY || [f.left + f.width / 2, f.top + f.height * 0.3]
   h.classList.remove('flyspin', 'ccw')
@@ -3595,6 +3671,7 @@ function grabbed(caught) {
     shakingUntil = Date.now() + 60000
     clearTimeout(shakeEndTimer)
   }
+  if (pose === 'sleeping' && !caught && sleepNudged('sleepGrab')) { say(pick(linesOf('sleepGrab'))); return }   // 睡著被拎起來：說夢話，不醒
   if (caught) playFace('happy', 3000, 'friend_up', pick(linesOf('catch')))   // 在空中被接住：冒愛心
   else playFace('surprised', 3000, 'none', pick(linesOf('grab')))
 }
