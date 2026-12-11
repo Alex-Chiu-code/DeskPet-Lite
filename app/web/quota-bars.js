@@ -78,7 +78,15 @@
     if (result.note) el.append(div('qnote', result.note))
   }
 
-  const api = { level, shortWhen, of, render }
+  // 現在還算不算「快用完」：low 是寫檔那一刻算的。快用完的那幾個窗口都過了重置時間、還沒新數據（AI 程式沒再動）時算恢復了，
+  // 和上面額度條「過了重置時間算滿」同一個規則。沒有 bars、或 low 不是哪個窗口造成的（例如餘額），照原本的 low
+  function lowNow(q, nowSec) {
+    if (!q?.low) return false
+    const tight = (Array.isArray(q.bars) ? q.bars : []).filter(b => (+b.left || 0) <= 0.1)
+    return !(tight.length && tight.every(b => b.reset && b.reset <= nowSec))
+  }
+
+  const api = { level, shortWhen, of, render, lowNow }
   root.QuotaBars = api
   if (typeof module !== 'undefined') module.exports = api
 })(typeof window !== 'undefined' ? window : globalThis)

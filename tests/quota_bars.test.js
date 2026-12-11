@@ -77,3 +77,14 @@ function fakeEl() {
   global.document = { createElement: make }
   return make('div')
 }
+
+test('快用完：過了重置時間、還沒新數據就算恢復（姿態別一直累）', () => {
+  const five = { label: '5小時', left: 0.03, reset: now + 3600 }, week = { label: '本週', left: 0.8, reset: now + 5 * 86400 }
+  assert.equal(B.lowNow({ low: true, bars: [five, week] }, now), true)
+  assert.equal(B.lowNow({ low: true, bars: [five, week] }, now + 3601), false)   // 5 小時窗口重置了
+  assert.equal(B.lowNow({ low: true, bars: [five, { ...week, left: 0.05 }] }, now + 3601), true)   // 本週也快用完、還沒重置
+  assert.equal(B.lowNow({ low: false, bars: [five] }, now), false)
+  assert.equal(B.lowNow({ low: true, text: '餘額 ¥1' }, now + 99999), true)   // 沒有 bars（餘額）：照原本的
+  assert.equal(B.lowNow({ low: true, bars: [{ label: '5小時', left: 0.02 }] }, now + 99999), true)   // 不知道什麼時候重置：照原本的
+  assert.equal(B.lowNow(null, now), false)
+})

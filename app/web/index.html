@@ -514,7 +514,7 @@ const workPoseNow = p => {
   return p === cur || (cur === 'listening' && p === 'thinking')
 }
 function setPose(p, instant, work) {
-  if (p === 'sleeping' && neverSleep) p = quota[charId]?.low ? 'tired' : 'idle'   // 設置裡關了睡覺：AI 會話結束、閒太久都不睡，醒著待機
+  if (p === 'sleeping' && neverSleep) p = quotaLow() ? 'tired' : 'idle'   // 設置裡關了睡覺：AI 會話結束、閒太久都不睡，醒著待機
   if (tucked) p = `edge_${tucked}${tuckedPeek ? '_peek' : ''}`   // 縮在邊上：一直扒著，別的動作等她出來再演
   const w = work === undefined ? workPoseNow(p) : !!work
   if (p === pose) { if (w !== poseWork) { poseWork = w; setFx(p, true) } return }
@@ -1178,7 +1178,7 @@ function renderQuota() {
   el.replaceChildren(...(q?.text || '').split(/\s*｜\s*/).filter(Boolean).map(t => {
     const line = document.createElement('div'); line.textContent = t; return line
   }))
-  el.className = q?.low ? 'low' : ''
+  el.className = QuotaBars.lowNow(q, Date.now() / 1000) ? 'low' : ''
   appendResetNotice(el)
   appendPeakBar(el)
 }
@@ -1190,8 +1190,10 @@ function restPose() {
   if (studying()) return studyPoseNow   // 陪讀中：閒著就是在讀書
   if (stackRole === 'bottom') return 'tired'                              // 被踩著：最底下累、中間的嘟嘴（沒畫嘟嘴就也累）
   if (stackRole === 'mid') return hasPose('pout') ? 'pout' : 'tired'
-  return quota[charId]?.low ? 'tired' : 'idle'
+  return quotaLow() ? 'tired' : 'idle'
 }
+// 她那家 AI 現在額度快用完了沒（過了重置時間的算恢復，見 QuotaBars.lowNow）
+const quotaLow = (id = charId) => QuotaBars.lowNow(quota[id], Date.now() / 1000)
 // 這個角色有沒有某個姿態的專屬立繪
 const hasPose = p => !!char()?.poses?.[p]
 // 角色外觀相關的 CSS 變量：氣泡邊框、讀書時飄的字符顏色
@@ -2803,7 +2805,7 @@ function setQuota(id, q) {
   showQuota(id, q)
 }
 function showQuota(id, q) {
-  const wasLow = quota[id]?.low
+  const wasLow = quotaLow(id)
   quota[id] = q
   const ev = quotaEvent(id, q)
   // 官方宣佈之後真的重置了：額度下方那一行收起。開發者控制檯演「額度提前 reset」用的是假額度，不算（不然真實的宣佈會被當成已經執行了）
@@ -2812,9 +2814,16 @@ function showQuota(id, q) {
   if (egg) return
   if (id === charId || quotaAggregate || standsIn(id)) renderQuota()   // 聚合 / 代演時別家額度變了也要重畫
   if (id !== charId) return
-  if (q?.low && pose === 'idle') { setPose('tired'); if (!wasLow) say(pick(linesOf('tired') || [''])) }
-  if (!q?.low && pose === 'tired') setPose('idle')
+  const low = quotaLow(id)
+  if (low && pose === 'idle') { setPose('tired'); if (!wasLow) say(pick(linesOf('tired') || [''])) }
+  if (!low && pose === 'tired' && restPose() === 'idle') setPose('idle')
 }
+// 額度過了重置時間：AI 程式沒再動就不會有新數據，每分鐘自己看一次，累的樣子收起來、額度小窗重畫
+setInterval(() => {
+  if (!charId || egg || !quota[charId]?.low || quotaLow()) return
+  renderQuota()
+  if (pose === 'tired' && restPose() === 'idle') setPose('idle')
+}, 60000)
 
 // x、y：外殼交來的點擊位置（網頁座標，已經除掉人物大小的縮放）；不帶座標時和以前一樣
 function handleClick(kind, x, y) {
