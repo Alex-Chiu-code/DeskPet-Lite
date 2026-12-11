@@ -7,6 +7,7 @@
 <body class="shut">
 <div id="root"></div>
 <script src="notebook-themes.js"></script>
+<script src="dialogue.js"></script><!-- 下面三個的文字在 characters/*/dialogue.json，只給 ?demo= 用 -->
 <script src="notebook-friends.js"></script>
 <script src="notebook-events.js"></script><!-- 同上，只給 ?demo= 造假事 -->
 <script src="notebook-lines.js"></script><!-- 只給 ?demo= 開發預覽挑批註用；正式打開時批註由主桌寵頁面挑好送來 -->
@@ -186,6 +187,12 @@ if (demo) {
   const friendOf = { claude: 'deepseek', deepseek: 'claude', gpt: 'gemini', gemini: 'gpt', glm: 'qwen', grok: 'deepseek', qwen: 'glm', kimi: 'deepseek', doubao: 'kimi' }
   const names = { claude: 'Claude', deepseek: 'DeepSeek', gpt: 'GPT', gemini: 'Gemini', glm: 'GLM', grok: 'Grok', qwen: '千問', kimi: 'Kimi', doubao: '豆包' }
   const f = friendOf[demo] || 'claude', skin = new URLSearchParams(location.search).get('skin') || ''
+  // 文字在各資料夾的 dialogue.json：開發預覽時直接同步讀（讀不到的資料夾跳過）
+  const raw = {}
+  for (const id of ['_default', ...Object.keys(names), ...(skin ? [skin] : [])]) {
+    try { const x = new XMLHttpRequest(); x.open('GET', `../../characters/${id}/dialogue.json`, false); x.send(); if (x.status === 200 || x.status === 0) raw[id] = JSON.parse(x.responseText) } catch {}
+  }
+  Dialogue.install(raw)
   const view = {
     id: demo, name: names[demo] || demo, firstMet: now - 36 * day, daysKnown: 37, rounds: 312, workMs: 41 * 3_600_000, minutes: 96 * 60,
     pats: 128, pokes: 23, angry: 4, busiest: { date: '2026-11-03', rounds: 46 }, longestMs: 133 * 60_000,
