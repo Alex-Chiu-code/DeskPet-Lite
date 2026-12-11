@@ -158,8 +158,8 @@
   const GROUP_CHANCE = 0.4
 
   // 三隻以上都閒著、兩兩至少「認識了」（levelOf(鍵) >= 1）、離上一段閒聊夠久、擲中了：挑一個話題拼 3–4 句 → { id, lines } 或 null
-  function groupPick({ present, busy = [], levelOf, nowMs, lastAt = 0, recent = [], rnd = Math.random, wear = () => '' }) {
-    if (nowMs - lastAt < PC.GAP_MS) return null
+  function groupPick({ present, busy = [], levelOf, nowMs, lastAt = 0, recent = [], rnd = Math.random, wear = () => '', gapMs = PC.GAP_MS }) {
+    if (nowMs - lastAt < gapMs) return null
     const idle = [...new Set(present)].filter(ch => SEVEN.includes(ch) && !busy.includes(ch))
     if (idle.length < 3 || rnd() >= GROUP_CHANCE) return null
     // 打亂後一隻只往裡放：和已經在組裡的每一隻都認識才放，最多四隻

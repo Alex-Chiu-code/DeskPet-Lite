@@ -113,7 +113,7 @@ const only = (wear, present, hearts = 0) => {
   const seen = new Set()
   for (let i = 0; i < 40; i++) {
     const r = [0, 0, ...Array(40).fill(0)].map((_, k) => k < 2 ? 0 : ((i * 7 + k) % 10) / 10)
-    const got = P.pick({ present, hearts10: () => hearts, wear: ch => wear[ch] || '', nowMs: 1e9, recent: [...seen], rnd: seq(r) })
+    const got = P.pick({ ownShare: 1, present, hearts10: () => hearts, wear: ch => wear[ch] || '', nowMs: 1e9, recent: [...seen], rnd: seq(r) })
     seen.add(got.id)
   }
   return [...seen]
@@ -122,7 +122,7 @@ const only = (wear, present, hearts = 0) => {
 test('穿聖女的 Claude 和 DeepSeek：用聖女那套，不用原版', () => {
   const ids = only({ claude: 'claude-saint' }, ['claude', 'deepseek'])
   assert.ok(ids.length >= 2 && ids.every(id => id.startsWith('claude-saint+deepseek/0/')), ids.join())
-  const got = P.pick({ present: ['claude', 'deepseek'], hearts10: () => 0, wear: ch => ch === 'claude' ? 'claude-saint' : '', nowMs: 1e9, rnd: () => 0 })
+  const got = P.pick({ ownShare: 1, present: ['claude', 'deepseek'], hearts10: () => 0, wear: ch => ch === 'claude' ? 'claude-saint' : '', nowMs: 1e9, rnd: () => 0 })
   assert.deepEqual(got.lines.map(([w, t]) => [w, t]), P.SKIN_PAIRS['claude-saint'].deepseek[0][0])
 })
 
@@ -139,7 +139,7 @@ test('只是換裝：原版臺詞照用，再多一段對方誇衣服、她按�
   const ids = only({ deepseek: 'deepseek-knit' }, ['deepseek', 'grok'])
   assert.ok(ids.includes('deepseek-knit+grok/outfit') && ids.some(id => id.startsWith('deepseek+grok/0/')), ids.join())
   let got
-  for (let i = 0; i < 50 && !(got && got.id.endsWith('/outfit')); i++) got = P.pick({ present: ['deepseek', 'grok'], hearts10: () => 0, wear: ch => ch === 'deepseek' ? 'deepseek-knit' : '', nowMs: 1e9, rnd: seq([0, 0, 0.99, i % 2 ? 0.9 : 0]) })
+  for (let i = 0; i < 50 && !(got && got.id.endsWith('/outfit')); i++) got = P.pick({ ownShare: 1, present: ['deepseek', 'grok'], hearts10: () => 0, wear: ch => ch === 'deepseek' ? 'deepseek-knit' : '', nowMs: 1e9, rnd: seq([0, 0, 0.99, i % 2 ? 0.9 : 0]) })
   assert.equal(got.lines[0][0], 'grok'); assert.equal(got.lines[0][1], P.PRAISE.grok)
   assert.equal(got.lines[1][0], 'deepseek'); assert.ok(P.OUTFITS['deepseek-knit'].includes(got.lines[1][1]))
 })
@@ -150,7 +150,7 @@ test('說話時挑立繪：寫了用寫的，沒寫按字面（胖 → 鼓臉，
   assert.equal(P.poseOf('就碰一下嘛 :3'), 'happy')
   assert.equal(P.poseOf('那件衛衣……是我的？'), 'listening')
   assert.equal(P.poseOf('……規矩的卷軸。'), null)
-  const got = P.pick({ present: ['claude', 'gpt'], hearts10: () => 9, wear: ch => ch === 'gpt' ? 'gpt-onesie' : '', nowMs: 1e9, rnd: seq([0, 0, 0.6]) })
+  const got = P.pick({ ownShare: 1, present: ['claude', 'gpt'], hearts10: () => 9, wear: ch => ch === 'gpt' ? 'gpt-onesie' : '', nowMs: 1e9, rnd: seq([0, 0, 0.6]) })
   assert.deepEqual(got.lines[1], ['gpt', '嗯……軟的哦。', 'pat'])
 })
 
@@ -207,4 +207,55 @@ test('一段的時間表：後一句等前一句顯示一陣再接', () => {
   assert.deepEqual(s.map(x => x.ms), lines.map(([, t]) => P.bubbleMs(t)))
   assert.equal(P.replyAfter('吃了嗎？'), 4400)
   assert.equal(P.replyAfter('字'.repeat(30)), 5400)
+})
+
+// ---- 朝 AIC 方向（2026-12-11）：任何兩隻都能聊（通用對話）、時段對話、互相摸頭 ----
+test('通用對話：三檔、每段兩到三句、兩個人輪著說；時段對話也是', () => {
+  assert.equal(P.GENERIC.length, 3)
+  const check = lines => {
+    assert.ok(lines.length >= 2 && lines.length <= 3)
+    lines.forEach(([who, text], i) => { assert.equal(who, i % 2); assert.ok(text.length <= 20, text) })
+  }
+  for (const tier of P.GENERIC) { assert.ok(tier.length >= 6); tier.forEach(check) }
+  for (const list of Object.values(P.TIMED)) { assert.ok(list.length >= 3); list.forEach(check) }
+})
+
+test('時段：早上 5–11、晚上 21–2、深夜 0–5', () => {
+  assert.deepEqual(P.slotsOf(4), ['late'])
+  assert.deepEqual(P.slotsOf(5), ['morning'])
+  assert.deepEqual(P.slotsOf(10), ['morning'])
+  assert.deepEqual(P.slotsOf(11), [])
+  assert.deepEqual(P.slotsOf(21), ['night'])
+  assert.deepEqual(P.slotsOf(1), ['night', 'late'])
+  assert.deepEqual(P.slotsOf(3), ['late'])
+})
+
+test('沒有專屬臺詞的一對（自訂角色）也會聊：說通用的，按心數分檔', () => {
+  const got = P.pick({ present: ['claude', 'someone'], hearts10: () => 9, nowMs: 1e9, hour: 15, rnd: () => 0 })
+  assert.equal(got.key, 'claude+someone'); assert.equal(got.tier, 2)
+  assert.ok(got.id.startsWith('any/2/'), got.id)
+  assert.deepEqual(new Set(got.lines.map(l => l[0])), new Set(['claude', 'someone']))
+})
+
+test('有專屬臺詞的一對：七成說專屬的、其餘說通用的；晚上會出現時段對話', () => {
+  const pickWith = (share, hour) => P.pick({ present: ['claude', 'gpt'], hearts10: () => 0, nowMs: 1e9, hour, rnd: seq([0, 0, share, 0, 0]) })
+  assert.ok(pickWith(0.69, 15).id.startsWith('claude+gpt/0/'))
+  assert.ok(pickWith(0.7, 15).id.startsWith('any/0/'))
+  const ids = new Set()
+  for (let i = 0; i < 60; i++) ids.add(P.pick({ present: ['claude', 'gpt'], hearts10: () => 0, nowMs: 1e9, hour: 22, ownShare: 0, rnd: seq([0, 0, 0, 0, i / 60]) }).id)
+  assert.ok([...ids].some(id => id.startsWith('time/night/')), [...ids].join())
+})
+
+test('間隔、機率可以由總管頁給（活潑：不等、每次都說）', () => {
+  assert.ok(P.pick({ ...base, lastAt: base.nowMs - 1000, gapMs: 0, chance: 1, rnd: () => 0.99 }))
+  assert.equal(P.pick({ ...base, lastAt: base.nowMs - 60_000, gapMs: 120_000, chance: 1, rnd: () => 0 }), null)
+})
+
+test('互相摸頭：摸的人開心、被摸的換摸頭圖；三檔都有', () => {
+  assert.equal(P.PATS.length, 3)
+  for (const tier of [0, 1, 2]) {
+    const lines = P.patLines('claude', 'gpt', tier, () => 0)
+    assert.equal(lines[0][0], 'claude'); assert.equal(lines[0][2], 'happy')
+    assert.equal(lines[1][0], 'gpt'); assert.equal(lines[1][2], 'pat')
+  }
 })

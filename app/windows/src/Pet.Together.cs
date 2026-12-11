@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -13,6 +14,25 @@ namespace CrossPet
     sealed partial class Pet
     {
         List<Companion> OnScreen() => companions.Values.Where(c => c.IsReady).ToList();
+
+        // ---- 她們自己的互動（總管頁 tryPairChat，活潑模式，像 AIC）----
+        /// <summary>閒聊前走近：walker 走到 target 旁邊，到了（或走不了）回 meetReady(token) 讓總管頁開始說</summary>
+        void MeetUp(Dictionary<string, object> d)
+        {
+            var token = d.TryGetValue("token", out var t) ? Convert.ToInt32(t) : 0;
+            void Ready() => Js($"meetReady({token})");
+            if (!(d.TryGetValue("walker", out var w) && w is string wid && companions.TryGetValue(wid, out var walker) && walker.IsReady)
+                || !(d.TryGetValue("target", out var g) && g is string gid && companions.TryGetValue(gid, out var target) && target.IsReady)
+                || EggRunning || RaceTrack.Running || RaceTrack.Gathering || TagGame.Running) { Ready(); return; }
+            Wander.Meet(walker, target, d.TryGetValue("speed", out var s) ? s as string : null, Ready);
+        }
+
+        /// <summary>自己玩起鬼抓人（擲骰中了）：和選單同樣的條件，湊不到兩隻就算了</summary>
+        void AutoTag()
+        {
+            if (!Modes.IsLively || TagGame.Running || EggRunning || RaceTrack.Running || RaceTrack.Gathering || OnScreen().Count < 2) return;
+            TagGame.Start(OnScreen().Cast<ITossBody>().ToList(), null, quiet: true);
+        }
 
         void LineUpAll(Companion near) => Lineup.Start(OnScreen().Cast<ITossBody>().ToList(), near);
 

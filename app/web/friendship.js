@@ -8,10 +8,10 @@
   const PATS_MS = 300_000
   // 同時幹活：同一對 10 分鐘內只算一次
   const COWORK_GAP = 600_000
-  // 每對每天（本地日期）最多加這麼多，別漲太快：天天一起幹活，約 1 個月滿 10 顆心（11-03 從 25 降下來，以前 10 天就滿了）
-  const DAILY_CAP = 15
-  const POINTS = { together: 1, cowork: 2, cofinish: 2, pats: 2 }
-  // 第 1–10 顆心各要累計多少分：前面快、越往後越慢。天天拿滿上限時大約第 1、3、5、7、10、14、17、21、26、30 天
+  // 每天沒有上限（使用者 2026-12-11：朝 AIC 方向，一起待得越久、聊得越多就越熟）。today 只記今天加了多少，不截
+  // chat：她們自己聊了一段、互相摸頭（pair-chat.js；總管頁 tryPairChat 記）
+  const POINTS = { together: 1, cowork: 2, cofinish: 2, pats: 2, chat: 1 }
+  // 第 1–10 顆心各要累計多少分：前面快、越往後越慢
   const THRESHOLDS = [15, 35, 65, 105, 150, 200, 255, 315, 380, 450]
 
   function pairKey(a, b) {
@@ -35,8 +35,8 @@
       if (prev.lastCowork && nowMs - prev.lastCowork < COWORK_GAP) return store
       rec.lastCowork = nowMs
     }
-    // 只加不減；到上限的部分截掉
-    const gain = Math.max(0, Math.min(POINTS[kind], DAILY_CAP - rec.today))
+    // 只加不減
+    const gain = POINTS[kind]
     rec.points += gain
     rec.today += gain
     return { ...store, [key]: rec }

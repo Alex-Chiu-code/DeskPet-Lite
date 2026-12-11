@@ -36,11 +36,12 @@ namespace CrossPet
         public static bool Running => players.Count > 0;
         public static bool Plays(ITossBody b) => players.ContainsKey(b);
 
-        public static void Start(IList<ITossBody> pets, ITossBody near)
+        /// <summary>quiet：她們自己玩起來的（總管頁擲骰，像 AIC），湊不到兩隻就算了，不說「沒人陪我玩」</summary>
+        public static void Start(IList<ITossBody> pets, ITossBody near, bool quiet = false)
         {
             if (Running || !Modes.IsLively) return;
             var free = pets.Where(b => b.TossReady && !RaceTrack.Runs(b) && !Wallet.IsWorking(b) && Toss.TryRead(b, out _)).ToList();   // 在演 AI 工作的不找
-            if (free.Count < 2) { if (free.Count == 1) free[0].TossJs("tagAlone()"); return; }
+            if (free.Count < 2) { if (free.Count == 1 && !quiet) free[0].TossJs("tagAlone()"); return; }
             var refB = near != null && free.Contains(near) ? near : free[0];
             Toss.TryRead(refB, out var rm);
             field = Toss.FloorOf(rm);

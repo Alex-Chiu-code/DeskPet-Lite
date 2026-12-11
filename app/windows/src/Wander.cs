@@ -33,7 +33,7 @@ namespace CrossPet
         const double FriendGap = 12;      // 走到朋友旁邊時留的空隙（DIP）
         const double JumpHeight = 70;     // 原地跳多高（DIP）
 
-        sealed class Walk { public double TargetX, Speed, Until; public int Dir; public ITossBody Friend; public bool Clearing, Cuddle, Treat; public FoodWindow Food; }
+        sealed class Walk { public double TargetX, Speed, Until; public int Dir; public ITossBody Friend; public bool Clearing, Cuddle, Treat; public FoodWindow Food; public Action Meet; }
         const double MaxWalk = 15;        // 一趟最多走幾秒（兩隻互相找、目標一直動時也會停）
         static readonly Dictionary<ITossBody, Walk> walks = new Dictionary<ITossBody, Walk>();
         static DispatcherTimer timer;
@@ -159,7 +159,13 @@ namespace CrossPet
         }
 
         /// <summary>被抓起來、被丟出去：不演完，直接停（網頁收到 wanderDone('cancel')）</summary>
-        public static void Cancel(ITossBody b) { if (walks.Remove(b)) b.TossJs("wanderDone('cancel')"); }
+        public static void Cancel(ITossBody b)
+        {
+            if (!walks.TryGetValue(b, out var w)) return;
+            walks.Remove(b);
+            b.TossJs("wanderDone('cancel')");
+            w.Meet?.Invoke();
+        }
 
         // 右鍵選單開著（使用者 2026-12-08）：她待在原地——正在走、正在玩器材的先停下，選單關掉前不接「去走走、去玩、去撿球、去吃」。
         // 賽跑中的不管（Games.cs 在帶）。選單裡選了動作（餵食…）時選單已經關了，照常會去
@@ -185,9 +191,29 @@ namespace CrossPet
 
         static void Finish(ITossBody b, string why)
         {
-            if (!walks.Remove(b)) return;
+            if (!walks.TryGetValue(b, out var w)) return;
+            walks.Remove(b);
             b.TossJs($"wanderDone({Pet.Q(why)})");
             b.TossStopped();
+            w.Meet?.Invoke();   // 閒聊前走近：不管走到了沒（被抓起來、AI 開始工作…）都開始聊
+        }
+
+        // ---- 閒聊前走近（活潑模式，像 AIC：太遠的先走過去再說；總管頁 tryPairChat → Pet.Together.cs MeetUp）----
+        const double NearGap = 160;   // 兩隻之間空隙在這以內算站得近，直接聊（DIP；AIC 是中心距 320px 左右）
+        const double MeetMax = 1400;  // 太遠（多半在別的螢幕那頭）就不走了，原地聊
+        /// <summary>b 走到 target 旁邊；走到了、走不了、半路停下都調 done 一次</summary>
+        public static void Meet(ITossBody b, ITossBody target, string speed, Action done)
+        {
+            if (!Modes.IsLively || walks.ContainsKey(b) || IsHeld(b) || Play.IsPlaying(b) || Toss.IsMoving(b) || !Motion.Free(b, ridingOk: true)
+                || Platforms.OnBalcony(b) || !Toss.TryRead(b, out var me) || !target.TossReady || !Toss.TryRead(target, out var tm)) { done(); return; }
+            if (Math.Abs((tm.Top + tm.Bottom) / 2 - (me.Top + me.Bottom) / 2) > (me.Bottom - me.Top)) { done(); return; }   // 不在同一層：原地聊
+            var gap = Math.Abs((tm.Left + tm.Right) / 2 - (me.Left + me.Right) / 2) - (me.Right - me.Left) / 2 - (tm.Right - tm.Left) / 2;
+            if (gap <= NearGap * b.TossDpi || gap > MeetMax * b.TossDpi) { done(); return; }
+            var w = new Walk { Friend = target, Speed = SpeedOf(speed) * b.TossDpi, Until = Toss.Now + MaxWalk, Meet = done };
+            if (!Retarget(b, me, w)) { done(); return; }
+            walks[b] = w;
+            b.TossJs($"meetWalk({w.Dir})");
+            Begin();
         }
 
         static ITossBody NearestFriend(ITossBody b, TossPhysics.Mover me)

@@ -115,6 +115,8 @@ namespace CrossPet
             }
             if (m.TryGetValue("companionsPrepare", out var prep) && prep is Dictionary<string, object> pd) { Hitch.Mark("先備夥伴視窗"); PrepareCompanions(pd); }
             if (m.TryGetValue("companionCall", out var call) && call is Dictionary<string, object> cd) CompanionCall(cd);
+            if (m.TryGetValue("meet", out var mt) && mt is Dictionary<string, object> md) MeetUp(md);   // 閒聊前走近（Pet.Together.cs）
+            if (m.TryGetValue("autoTag", out var atg) && atg is bool atb && atb) AutoTag();
             if (m.TryGetValue("friendship", out var fr) && fr is object[] rows) { friendshipRows = rows; PushSettings(); }
             if (m.TryGetValue("friendshipStore", out var fs) && fs is Dictionary<string, object> store) SaveFriendshipFile(store);
             HandleNotebookMessage(m);   // 小本子：notebookStore、notebookBackfill（Pet.Notebook.cs）

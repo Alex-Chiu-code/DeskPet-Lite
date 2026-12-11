@@ -836,25 +836,113 @@
     return list
   }
 
+  // ---- 通用對話（像 AIC 的「*」）：不指定角色，任何兩隻都能說，自訂角色也能參加。0 / 1 是兩個人（說的時候隨機誰先）----
+  // 也按心數分三檔（生疏、熟絡、親密），好感解鎖照舊
+  const GENERIC = [
+    [
+      [[0, '今天天氣不錯呢。'], [1, '……嗯，是啊。']],
+      [[0, '你也在這裡啊。'], [1, '嗯，借個位置。']],
+      [[0, '那個……你好。'], [1, '啊，你好。'], [0, '嗯……就這樣。']],
+      [[0, '你在忙嗎？'], [1, '還好，有事嗎？'], [0, '沒、沒事。']],
+      [[0, '這裡的風景不錯。'], [1, '桌面嗎？……還行吧。']],
+      [[0, '可以站你旁邊嗎？'], [1, '隨意。']],
+      [[0, '你平常都做些什麼？'], [1, '幫主人做事。你呢？'], [0, '我也是。']],
+      [[0, '（偷看）'], [1, '……有事？'], [0, '沒有沒有！']],
+    ],
+    [
+      [[0, '今天也一起加油吧！'], [1, '好～誰先偷懶誰請客。']],
+      [[0, '欸，剛剛那個你看到了嗎？'], [1, '看到了，差點笑出來。']],
+      [[0, '好無聊～'], [1, '那來玩接龍？'], [0, '你先！']],
+      [[0, '主人今天好像很忙。'], [1, '嗯，我們安靜一點。']],
+      [[0, '你頭髮翹起來了。'], [1, '咦？哪裡哪裡！'], [0, '騙你的～']],
+      [[0, '肚子有點餓了。'], [1, '等等一起去找點心吧。']],
+      [[0, '你最近好像變厲害了。'], [1, '真的？被你這麼說有點開心。']],
+      [[0, '要不要一起去走走？'], [1, '好啊，走慢一點喔。']],
+    ],
+    [
+      [[0, '有你在旁邊，就覺得很安心。'], [1, '……我也是。']],
+      [[0, '累了嗎？靠過來一點。'], [1, '嗯……一下下就好。']],
+      [[0, '欸，我們認識多久了？'], [1, '不記得了，反正很久了。'], [0, '也是。']],
+      [[0, '以後也要一直在一起喔。'], [1, '說什麼呢，當然啊。']],
+      [[0, '今天的你也很可愛。'], [1, '突、突然說什麼啦！']],
+      [[0, '手給我。'], [1, '幹嘛？'], [0, '沒幹嘛，想牽一下。']],
+      [[0, '下次換我照顧你。'], [1, '那我就不客氣了～']],
+      [[0, '（靠著打瞌睡）'], [1, '……睡吧，我不動。']],
+    ],
+  ]
+  // 時段對話（像 AIC）：早上 5–11 點、晚上 21–2 點、深夜 0–5 點；在那個時段併進通用的候選，不分檔
+  const TIMED = {
+    morning: [
+      [[0, '早安～'], [1, '早……還好睏。']],
+      [[0, '早餐吃了嗎？'], [1, '還沒，一起去？']],
+      [[0, '新的一天開始了！'], [1, '先讓我醒一下……']],
+      [[0, '早上的陽光好舒服。'], [1, '嗯，適合發呆。']],
+    ],
+    night: [
+      [[0, '晚上了呢。'], [1, '今天也辛苦了。']],
+      [[0, '主人還不睡嗎？'], [1, '我們小聲一點陪著吧。']],
+      [[0, '晚上好安靜。'], [1, '嗯，適合說悄悄話。']],
+      [[0, '今天過得怎麼樣？'], [1, '還不錯，你呢？'], [0, '嗯，也不錯。']],
+    ],
+    late: [
+      [[0, '……好睏。'], [1, '這麼晚了，主人該睡了吧。']],
+      [[0, '（打哈欠）'], [1, '別硬撐了。']],
+      [[0, '深夜的桌面，好像只剩我們了。'], [1, '嗯，有點像祕密基地。']],
+      [[0, '你還醒著？'], [1, '嗯，陪你。']],
+    ],
+  }
+  const slotsOf = hour => [
+    ...(hour >= 5 && hour < 11 ? ['morning'] : []),
+    ...(hour >= 21 || hour < 2 ? ['night'] : []),
+    ...(hour < 5 ? ['late'] : []),
+  ]
+  // 這一對能說的通用段：{ id, lines }（誰先說隨機）
+  function generic(a, b, tier, hour, rnd) {
+    const who = rnd() < 0.5 ? [a, b] : [b, a]
+    const fill = lines => lines.map(([i, text]) => [who[i], text])
+    return [
+      ...GENERIC[tier].map((lines, i) => ({ id: `any/${tier}/${i}`, lines: fill(lines) })),
+      ...slotsOf(hour).flatMap(s => TIMED[s].map((lines, i) => ({ id: `time/${s}/${i}`, lines: fill(lines) }))),
+    ]
+  }
+  // 有專屬臺詞的一對：這麼多機會說專屬的，其餘說通用的（AIC 是 70%）
+  const OWN_SHARE = 0.7
+
+  // ---- 互相摸頭（活潑模式擲骰，像 AIC）：要「認識了」才會；[摸的人說, 被摸的說]，按心數分檔 ----
+  const PATS = [
+    [['你頭上有片葉子……我幫你拿掉。', '啊，謝、謝謝。'], ['……（輕輕拍一下）', '咦？怎麼了？']],
+    [['摸摸～', '欸嘿嘿'], ['乖喔～', '我又不是小孩子！'], ['借我摸一下頭。', '……就一下喔。']],
+    [['辛苦了，摸摸頭。', '……再一下下。'], ['今天也很棒喔。', '嘿嘿，被誇了～'], ['過來，摸摸。', '（蹭）']],
+  ]
+  function patLines(a, b, tier, rnd) {
+    const list = PATS[tier], [x, y] = list[Math.floor(rnd() * list.length)]
+    return [[a, x, 'happy'], [b, y, 'pat']]
+  }
+
   // 挑一段：present 在場的角色，busy 正在幹活的角色，hearts10(鍵) → 這一對的心數（0–10），wear(角色) → 穿的皮膚，
   // lastAt 上次說的時間，recent 最近說過的段 id 不重複，rnd 隨機數（測試用）。返回 { key, tier, id, lines: [[誰, 說什麼, 立繪或 null]] }
   // extra(a, b, tier) → [{ id, lines }]：別處給的候選（pet-talk.js 的看數字說話），並進這一對這一檔
-  function pick({ present, busy = [], hearts10, wear = () => '', nowMs, lastAt = 0, recent = [], rnd = Math.random, extra }) {
-    if (nowMs - lastAt < GAP_MS) return null
+  // gapMs、chance：和上一段至少隔多久、這次擲多少（活潑、陪伴模式由總管頁給；不給是原本的 8 分鐘、35%）。hour：現在幾點（時段對話；不給按 nowMs）
+  // 任何兩隻都能聊：有專屬臺詞的一對 OWN_SHARE 機會說專屬的（含 extra），其餘和沒有專屬臺詞的（自訂角色）說通用的
+  // ownShare：有專屬臺詞時說專屬的機會（不給是 OWN_SHARE；1 = 只說專屬的，不擲）
+  function pick({ present, busy = [], hearts10, wear = () => '', nowMs, lastAt = 0, recent = [], rnd = Math.random, extra, gapMs = GAP_MS, chance = CHANCE, hour, ownShare = OWN_SHARE }) {
+    if (nowMs - lastAt < gapMs) return null
     const idle = [...new Set(present)].filter(ch => !busy.includes(ch))
     const pairs = []
-    for (let i = 0; i < idle.length; i++) for (let j = i + 1; j < idle.length; j++) if (LINES[keyOf(idle[i], idle[j])]) pairs.push([idle[i], idle[j]])
-    if (!pairs.length || rnd() >= CHANCE) return null
+    for (let i = 0; i < idle.length; i++) for (let j = i + 1; j < idle.length; j++) pairs.push([idle[i], idle[j]])
+    if (!pairs.length || rnd() >= chance) return null
     const [a, b] = pairs[Math.floor(rnd() * pairs.length)]
     const key = keyOf(a, b), tier = tierOf(hearts10(key) || 0)
-    const all = [...exchanges(a, b, tier, wear, rnd), ...(extra ? extra(a, b, tier) : [])]
+    const own = LINES[key] ? [...exchanges(a, b, tier, wear, rnd), ...(extra ? extra(a, b, tier) : [])] : []
+    const useOwn = own.length > 0 && (ownShare >= 1 || rnd() < ownShare)
+    const all = useOwn ? own : generic(a, b, tier, hour ?? new Date(nowMs).getHours(), rnd)
     const fresh = all.filter(x => !recent.includes(x.id))
     const pool = fresh.length ? fresh : all
     const got = pool[Math.floor(rnd() * pool.length)]
     return { key, tier, id: got.id, lines: withPoses(got.lines) }
   }
 
-  const api = { LINES, SKIN_PAIRS, COMBOS, OUTFITS, PRAISE, LEVEL_LINES, LEVEL_POSES, pick, levelUp, poseOf, withPoses, tierOf, keyOf, GAP_MS, CHANCE, REPLY_MS, bubbleMs, replyAfter, schedule }
+  const api = { LINES, SKIN_PAIRS, COMBOS, OUTFITS, PRAISE, LEVEL_LINES, LEVEL_POSES, GENERIC, TIMED, PATS, OWN_SHARE, pick, levelUp, poseOf, withPoses, tierOf, keyOf, slotsOf, generic, patLines, GAP_MS, CHANCE, REPLY_MS, bubbleMs, replyAfter, schedule }
   root.PairChat = api
   if (typeof module !== 'undefined') module.exports = api
 })(typeof window !== 'undefined' ? window : globalThis)

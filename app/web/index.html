@@ -2641,17 +2641,64 @@ function tryPairChat() {
       return
     }
   }
+  // 活潑模式先擲一次（像 AIC）：12% 互相摸頭（要認識了）、5% 自己玩起鬼抓人（10 分鐘最多一次），其餘聊天
+  const idleNow = presentCharacters().filter(ch => !busy.includes(ch))
+  if (lively) {
+    const r = Math.random()
+    if (r < LIVELY_PAT) { if (petEachOther(idleNow, store)) return }
+    else if (r < LIVELY_PAT + LIVELY_TAG && idleNow.length >= 2 && nowMs - autoTagAt > AUTO_TAG_GAP) { autoTagAt = pairChatAt = nowMs; toShell({ autoTag: true }); return }
+  }
   // 三隻以上閒著：先試群聊（按話題每人一句）；沒中再挑一對，候選裡多幾段「看數字說話」（填小本子裡的數）
   const levelOf = key => Friendship.level(store[key]?.points || 0)
-  const got = PetTalk.groupPick({ present: presentCharacters(), busy, levelOf, nowMs, lastAt: pairChatAt, recent: pairChatRecent, wear })
-    || PairChat.pick({ present: presentCharacters(), busy, nowMs, lastAt: pairChatAt, recent: pairChatRecent,
+  const pace = lively ? { gapMs: 0, chance: 1 } : { gapMs: CALM_GAP, chance: CALM_CHANCE }
+  const got = PetTalk.groupPick({ present: presentCharacters(), busy, levelOf, nowMs, lastAt: pairChatAt, recent: pairChatRecent, wear, gapMs: pace.gapMs })
+    || PairChat.pick({ present: presentCharacters(), busy, nowMs, lastAt: pairChatAt, recent: pairChatRecent, ...pace,
                        hearts10: key => Friendship.hearts(store[key]?.points || 0), wear, extra: (a, b) => PetTalk.dataExchanges(a, b, noteFacts(a, b, nowMs), wear) })
   if (!got) return
   pairChatAt = nowMs
   pairChatRecent.push(got.id)
-  if (pairChatRecent.length > 12) pairChatRecent.shift()
-  speak(got.lines)
+  if (pairChatRecent.length > 20) pairChatRecent.shift()
+  // 聊了一段：參加的每一對 +1 好感（使用者 2026-12-11）。兩個人的：活潑模式太遠就先走過去再說
+  const who = [...new Set(got.lines.map(l => l[0]))]
+  friendAward(pairsOf(who), 'chat')
+  if (who.length === 2) { const [a, b] = Math.random() < .5 ? who : [who[1], who[0]]; meetThen(a, b, () => speak(got.lines)) }
+  else speak(got.lines)
 }
+// ---- 她們自己的互動節奏（使用者 2026-12-11，朝 AIC 方向）----
+// 活潑：每 25–50 秒看一次、不設間隔，平均約 45 秒一段；陪伴：每分鐘看一次、隔 2 分鐘、50%，約 3 分鐘一段。升級對話照舊（不等、不擲骰）
+const CALM_GAP = 2 * 60_000, CALM_CHANCE = 0.5, LIVELY_PAT = 0.12, LIVELY_TAG = 0.05, AUTO_TAG_GAP = 10 * 60_000, MEET_MAX_MS = 17_000
+let autoTagAt = 0, meetSeq = 0
+const meetWait = {}
+// 互相摸頭：挑一對認識了的，a 走過去摸 b；+1 好感
+function petEachOther(idle, store) {
+  const pairs = pairsOf(idle).filter(([a, b]) => Friendship.level(store[Friendship.pairKey(a, b)]?.points || 0) >= 1)
+  if (!pairs.length) return false
+  const [a, b] = (p => Math.random() < .5 ? p : [p[1], p[0]])(pairs[Math.floor(Math.random() * pairs.length)])
+  const tier = PairChat.tierOf(Friendship.hearts(store[Friendship.pairKey(a, b)]?.points || 0))
+  pairChatAt = Date.now()
+  friendAward([[a, b]], 'chat')
+  meetThen(a, b, () => speak(PairChat.patLines(a, b, tier, Math.random)))
+  return true
+}
+// 活潑模式：a 先走到 b 旁邊（外殼 Wander.Meet；站得近、走不了就馬上回）再 go；陪伴模式、找不到她們直接 go。路上不開始別段
+function meetThen(a, b, go) {
+  const pa = companionsState?.pets.find(p => p.character === a), pb = companionsState?.pets.find(p => p.character === b)
+  if (!lively || !pa || !pb) { go(); return }
+  const token = ++meetSeq
+  meetWait[token] = go
+  speakingUntil = Date.now() + MEET_MAX_MS
+  setTimeout(() => meetReady(token), MEET_MAX_MS)
+  toShell({ meet: { walker: pa.id, target: pb.id, speed: livelySpeed, token } })
+}
+function meetReady(token) {
+  const go = meetWait[token]
+  if (!go) return
+  delete meetWait[token]
+  speakingUntil = 0
+  go()
+}
+// 總管頁要她走去找朋友（外殼 Wander.Meet）：和散步一樣演，走完外殼調 wanderDone
+function meetWalk(dir) { wandering = 'meet'; wanderDir(dir); $('lean').classList.add('walking') }
 // ---- 對彼此的事有反應（臺詞和挑法在 pet-talk.js）----
 // 事主（actor）身上發生了 kind（done 幹完大活 / redhot 紅溫 / jealous 吃醋 / sleep 睡著 / poke 被戳 / oops 出錯）：旁邊閒著的朋友說一句、她回一句。
 // 演彩蛋、頁面藏著、正在說一段時不說，也不記冷卻；忙著的（主桌寵在幹活也算）不當說話的那隻；冷卻（每種事每對 10 分鐘、全部 2 分鐘）記在 reactLast
@@ -2730,7 +2777,9 @@ function chat(line, look, fx, ms) {
   clearTimeout(chatTimer)
   chatTimer = setTimeout(() => { if ($('bubble').textContent === line) say('') }, CHAT_MS)
 }
-setInterval(tryPairChat, FRIEND_TICK)
+;(function chatLoop() {
+  setTimeout(() => { try { tryPairChat() } finally { chatLoop() } }, lively ? 25_000 + Math.random() * 25_000 : FRIEND_TICK)
+})()
 
 // ---- 額度裡的「社區梗」時刻 ----
 // GPT：某個額度窗口在預定重置時間之前突然恢復一大截（官方 reset / 重置卡）→ reset
