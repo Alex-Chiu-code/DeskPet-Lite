@@ -2641,6 +2641,9 @@ function tryPairChat() {
       return
     }
   }
+  // 照設定的互動頻率（這個模式的）：離上一段夠久、擲中了才互動；「不聊」就只剩上面的升級對話
+  const pace = paceNow()
+  if (!pace || nowMs - pairChatAt < pace.gapMs || Math.random() >= pace.chance) return
   // 活潑模式先擲一次（像 AIC）：12% 互相摸頭（要認識了）、5% 自己玩起鬼抓人（10 分鐘最多一次），其餘聊天
   const idleNow = presentCharacters().filter(ch => !busy.includes(ch))
   if (lively) {
@@ -2650,33 +2653,42 @@ function tryPairChat() {
   }
   // 三隻以上閒著：先試群聊（按話題每人一句）；沒中再挑一對，候選裡多幾段「看數字說話」（填小本子裡的數）
   const levelOf = key => Friendship.level(store[key]?.points || 0)
-  const pace = lively ? { gapMs: 0, chance: 1 } : { gapMs: CALM_GAP, chance: CALM_CHANCE }
-  const got = PetTalk.groupPick({ present: presentCharacters(), busy, levelOf, nowMs, lastAt: pairChatAt, recent: pairChatRecent, wear, gapMs: pace.gapMs })
-    || PairChat.pick({ present: presentCharacters(), busy, nowMs, lastAt: pairChatAt, recent: pairChatRecent, ...pace,
+  const got = PetTalk.groupPick({ present: presentCharacters(), busy, levelOf, nowMs, lastAt: pairChatAt, recent: pairChatRecent, wear, gapMs: 0 })
+    || PairChat.pick({ present: presentCharacters(), busy, nowMs, lastAt: pairChatAt, recent: pairChatRecent, gapMs: 0, chance: 1,
                        hearts10: key => Friendship.hearts(store[key]?.points || 0), wear, extra: (a, b) => PetTalk.dataExchanges(a, b, noteFacts(a, b, nowMs), wear) })
   if (!got) return
   pairChatAt = nowMs
   pairChatRecent.push(got.id)
   if (pairChatRecent.length > 20) pairChatRecent.shift()
-  // 聊了一段：參加的每一對 +1 好感（使用者 2026-12-11）。兩個人的：活潑模式太遠就先走過去再說
+  // 兩個人的：活潑模式太遠就先走過去再說（聊天本身不加好感，使用者 2026-12-11）
   const who = [...new Set(got.lines.map(l => l[0]))]
-  friendAward(pairsOf(who), 'chat')
   if (who.length === 2) { const [a, b] = Math.random() < .5 ? who : [who[1], who[0]]; meetThen(a, b, () => speak(got.lines)) }
   else speak(got.lines)
 }
-// ---- 她們自己的互動節奏（使用者 2026-12-11，朝 AIC 方向）----
-// 活潑：每 25–50 秒看一次、不設間隔，平均約 45 秒一段；陪伴：每分鐘看一次、隔 2 分鐘、50%，約 3 分鐘一段。升級對話照舊（不等、不擲骰）
-const CALM_GAP = 2 * 60_000, CALM_CHANCE = 0.5, LIVELY_PAT = 0.12, LIVELY_TAG = 0.05, AUTO_TAG_GAP = 10 * 60_000, MEET_MAX_MS = 17_000
+// ---- 她們自己的互動節奏（使用者 2026-12-11，朝 AIC 方向）：設定「模式」裡每個模式各選一檔（外殼 setChatPace，Modes.cs 的 chat）----
+// tick 每隔多久看一次 [最短, 最長]、gapMs 和上一段至少隔多久、chance 看的時候多少機會。升級對話不受影響（不等、不擲骰）
+const CHAT_PACE = {
+  often: { tick: [25_000, 50_000], gapMs: 0, chance: 1 },              // 約 45 秒一段（像 AIC）
+  some: { tick: [60_000, 60_000], gapMs: 2 * 60_000, chance: 0.5 },   // 約 3 分鐘
+  rare: { tick: [60_000, 60_000], gapMs: 8 * 60_000, chance: 0.35 },  // 約 10 分鐘（原本的）
+  off: null,                                                            // 不聊
+}
+let chatPace = { calm: 'some', lively: 'often' }
+function setChatPace(calm, livelyPace) {
+  const ok = v => Object.prototype.hasOwnProperty.call(CHAT_PACE, v)
+  chatPace = { calm: ok(calm) ? calm : 'some', lively: ok(livelyPace) ? livelyPace : 'often' }
+}
+const paceNow = () => CHAT_PACE[lively ? chatPace.lively : chatPace.calm]
+const LIVELY_PAT = 0.12, LIVELY_TAG = 0.05, AUTO_TAG_GAP = 10 * 60_000, MEET_MAX_MS = 17_000
 let autoTagAt = 0, meetSeq = 0
 const meetWait = {}
-// 互相摸頭：挑一對認識了的，a 走過去摸 b；+1 好感
+// 互相摸頭：挑一對認識了的，a 走過去摸 b（不加好感）
 function petEachOther(idle, store) {
   const pairs = pairsOf(idle).filter(([a, b]) => Friendship.level(store[Friendship.pairKey(a, b)]?.points || 0) >= 1)
   if (!pairs.length) return false
   const [a, b] = (p => Math.random() < .5 ? p : [p[1], p[0]])(pairs[Math.floor(Math.random() * pairs.length)])
   const tier = PairChat.tierOf(Friendship.hearts(store[Friendship.pairKey(a, b)]?.points || 0))
   pairChatAt = Date.now()
-  friendAward([[a, b]], 'chat')
   meetThen(a, b, () => speak(PairChat.patLines(a, b, tier, Math.random)))
   return true
 }
@@ -2778,7 +2790,8 @@ function chat(line, look, fx, ms) {
   chatTimer = setTimeout(() => { if ($('bubble').textContent === line) say('') }, CHAT_MS)
 }
 ;(function chatLoop() {
-  setTimeout(() => { try { tryPairChat() } finally { chatLoop() } }, lively ? 25_000 + Math.random() * 25_000 : FRIEND_TICK)
+  const t = paceNow()?.tick || [FRIEND_TICK, FRIEND_TICK]
+  setTimeout(() => { try { tryPairChat() } finally { chatLoop() } }, t[0] + Math.random() * (t[1] - t[0]))
 })()
 
 // ---- 額度裡的「社區梗」時刻 ----

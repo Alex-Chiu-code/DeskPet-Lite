@@ -44,7 +44,7 @@ test('10 分鐘內兩次 cowork 只加 2；過了 10 分鐘再加', () => {
   assert.equal(s['claude+gpt'].points, 4)
 })
 
-test('每天沒有上限（2026-12-11）；聊一段 +1；today 記今天加了多少，跨天重新算', () => {
+test('每天沒有上限（2026-12-11）；today 記今天加了多少，跨天重新算', () => {
   let s = {}
   for (let i = 0; i < 14; i++) s = F.award(s, 'gpt', 'claude', 'together', at(31, 10))
   assert.equal(s['claude+gpt'].points, 14)
@@ -52,9 +52,10 @@ test('每天沒有上限（2026-12-11）；聊一段 +1；today 記今天加了�
   assert.equal(s['claude+gpt'].points, 16)
   s = F.award(s, 'gpt', 'claude', 'pats', at(31, 12))
   assert.equal(s['claude+gpt'].points, 18)
-  for (let i = 0; i < 30; i++) s = F.award(s, 'gpt', 'claude', 'chat', at(31, 13))
+  for (let i = 0; i < 15; i++) s = F.award(s, 'gpt', 'claude', 'pats', at(31, 13))
   assert.equal(s['claude+gpt'].points, 48)
   assert.equal(s['claude+gpt'].today, 48)
+  assert.equal(F.award(s, 'gpt', 'claude', 'chat', at(31, 14)), s)   // 聊天不加好感
   // 別的對不受影響
   s = F.award(s, 'gpt', 'deepseek', 'pats', at(31, 12))
   assert.equal(s['deepseek+gpt'].points, 2)

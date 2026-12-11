@@ -240,10 +240,14 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
   <h2>模式</h2>
   <div class="item"><div class="label">陪伴／活潑<small>陪伴：安靜待著，不搶你的注意力；活潑：會走會跳、會玩，互動多一點。所有角色一起切，右鍵「模式」也能切</small></div>
     <div class="ctl"><div class="seg" id="mode"><button data-v="calm">陪伴</button><button data-v="lively">活潑</button></div></div></div>
+  <div class="item indent"><div class="label">陪伴模式的互動頻率<small>她們自己聊天多常一次（陪伴模式不走動、不摸頭、不玩鬼抓人）</small></div>
+    <div class="ctl"><div class="seg" id="chatCalm"><button data-v="often">常常</button><button data-v="some">偶爾</button><button data-v="rare">很少</button><button data-v="off">不聊</button></div></div></div>
   <div class="item indent"><div class="label">陪伴模式的重力<small>開著時，放手或丟出去後她會掉到工作列上站好；關著時停在放手的地方</small></div>
     <div class="ctl"><label class="switch"><input type="checkbox" id="gravityCalm" aria-label="陪伴模式的重力"><span></span></label></div></div>
   <div class="item indent"><div class="label">活潑模式的重力</div>
     <div class="ctl"><label class="switch"><input type="checkbox" id="gravityLively" aria-label="活潑模式的重力"><span></span></label></div></div>
+  <div class="item indent"><div class="label">活潑模式的互動頻率<small>她們自己聊天、互相摸頭、玩鬼抓人多常一次。常常約 45 秒、偶爾約 3 分鐘、很少約 10 分鐘</small></div>
+    <div class="ctl"><div class="seg" id="chatLively"><button data-v="often">常常</button><button data-v="some">偶爾</button><button data-v="rare">很少</button><button data-v="off">不聊</button></div></div></div>
   <div class="item indent"><div class="label">走路速度<small>活潑模式下她們走來走去的速度</small></div>
     <div class="ctl"><div class="seg" id="walkSpeed"><button data-v="slow">慢</button><button data-v="mid">中</button><button data-v="fast">快</button></div></div></div>
   <div class="item indent"><div class="label">多常動<small>偶爾：大約十幾秒動一次；常常：幾秒就動一次。AI 在工作時，演工作的那隻會先停下來演</small></div>
@@ -403,6 +407,8 @@ function setState(s) {
   $('gravityLively').checked = s.modes ? !!s.modes.lively?.gravity : true
   for (const b of $('walkSpeed').children) b.classList.toggle('on', b.dataset.v === (s.modes?.lively?.walkSpeed || 'mid'))
   for (const b of $('activity').children) b.classList.toggle('on', b.dataset.v === (s.modes?.lively?.activity || 'some'))
+  for (const b of $('chatCalm').children) b.classList.toggle('on', b.dataset.v === (s.modes?.calm?.chat || 'some'))
+  for (const b of $('chatLively').children) b.classList.toggle('on', b.dataset.v === (s.modes?.lively?.chat || 'often'))
   for (const b of $('tossFloor').children) b.classList.toggle('on', b.dataset.v === (s.tossFloor || 'wood'))
   for (const b of $('tossEdge').children) b.classList.toggle('on', b.dataset.v === (s.tossEdge || 'bounce'))
   for (const b of $('dockReach').children) b.classList.toggle('on', b.dataset.v === (s.dockReach || 'touch'))
@@ -606,6 +612,10 @@ for (const b of $('mode').children) b.onclick = () => {
 }
 for (const [id, mode] of [['gravityCalm', 'calm'], ['gravityLively', 'lively']])
   $(id).onchange = () => post({ cmd: 'set', key: 'modeSet', value: { mode, key: 'gravity', value: $(id).checked } })
+for (const [id, mode] of [['chatCalm', 'calm'], ['chatLively', 'lively']]) for (const b of $(id).children) b.onclick = () => {
+  for (const x of $(id).children) x.classList.toggle('on', x === b)
+  post({ cmd: 'set', key: 'modeSet', value: { mode, key: 'chat', value: b.dataset.v } })
+}
 for (const id of ['walkSpeed', 'activity']) for (const b of $(id).children) b.onclick = () => {
   for (const x of $(id).children) x.classList.toggle('on', x === b)
   post({ cmd: 'set', key: 'modeSet', value: { mode: 'lively', key: id, value: b.dataset.v } })

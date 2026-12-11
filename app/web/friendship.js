@@ -8,9 +8,8 @@
   const PATS_MS = 300_000
   // 同時幹活：同一對 10 分鐘內只算一次
   const COWORK_GAP = 600_000
-  // 每天沒有上限（使用者 2026-12-11：朝 AIC 方向，一起待得越久、聊得越多就越熟）。today 只記今天加了多少，不截
-  // chat：她們自己聊了一段、互相摸頭（pair-chat.js；總管頁 tryPairChat 記）
-  const POINTS = { together: 1, cowork: 2, cofinish: 2, pats: 2, chat: 1 }
+  // 每天沒有上限（使用者 2026-12-11：朝 AIC 方向，一起待得越久越熟）。today 只記今天加了多少，不截
+  const POINTS = { together: 1, cowork: 2, cofinish: 2, pats: 2 }
   // 第 1–10 顆心各要累計多少分：前面快、越往後越慢
   const THRESHOLDS = [15, 35, 65, 105, 150, 200, 255, 315, 380, 450]
 

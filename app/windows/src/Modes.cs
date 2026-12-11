@@ -16,8 +16,8 @@ namespace CrossPet
         /// <summary>每個模式的預設值。加新開關：在這裡加一行預設，用 Get / Set 讀寫</summary>
         static readonly Dictionary<string, Dictionary<string, object>> Defaults = new Dictionary<string, Dictionary<string, object>>
         {
-            [Calm] = new Dictionary<string, object> { ["gravity"] = false },
-            [Lively] = new Dictionary<string, object> { ["gravity"] = true, ["walkSpeed"] = "mid", ["activity"] = "some" },
+            [Calm] = new Dictionary<string, object> { ["gravity"] = false, ["chat"] = "some" },
+            [Lively] = new Dictionary<string, object> { ["gravity"] = true, ["walkSpeed"] = "mid", ["activity"] = "some", ["chat"] = "often" },
         };
 
         public static bool Valid(string mode) => mode == Calm || mode == Lively;
@@ -50,7 +50,7 @@ namespace CrossPet
             Store.SaveSettings();
         }
 
-        /// <summary>設定頁改的值合不合法：gravity 開關；walkSpeed 慢／中／快；activity 偶爾／常常</summary>
+        /// <summary>設定頁改的值合不合法：gravity 開關；walkSpeed 慢／中／快；activity 偶爾／常常；chat 她們自己互動多常（常常約 45 秒、偶爾約 3 分鐘、很少約 10 分鐘、不聊）</summary>
         public static bool ValidSetting(string key, object value)
         {
             switch (key)
@@ -58,13 +58,15 @@ namespace CrossPet
                 case "gravity": return value is bool;
                 case "walkSpeed": return value is string s && (s == "slow" || s == "mid" || s == "fast");
                 case "activity": return value is string a && (a == "some" || a == "often");
+                case "chat": return value is string c && (c == "often" || c == "some" || c == "rare" || c == "off");
                 default: return false;
             }
         }
 
         /// <summary>網頁的 setLively(活潑?, 重力?, 走路速度, 多常動)</summary>
         public static string LivelyJs =>
-            $"setLively({(IsLively ? "true" : "false")}, {(Gravity ? "true" : "false")}, {Pet.Q(Get<string>(Lively, "walkSpeed") ?? "mid")}, {Pet.Q(Get<string>(Lively, "activity") ?? "some")})";
+            $"setLively({(IsLively ? "true" : "false")}, {(Gravity ? "true" : "false")}, {Pet.Q(Get<string>(Lively, "walkSpeed") ?? "mid")}, {Pet.Q(Get<string>(Lively, "activity") ?? "some")}); "
+            + $"setChatPace({Pet.Q(Get<string>(Calm, "chat") ?? "some")}, {Pet.Q(Get<string>(Lively, "chat") ?? "often")})";   // 她們自己互動多常（總管頁 tryPairChat）
 
         /// <summary>現在的模式有沒有重力</summary>
         public static bool Gravity => Get<bool>(Current, "gravity");
