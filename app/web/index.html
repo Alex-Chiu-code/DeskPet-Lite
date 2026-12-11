@@ -689,12 +689,27 @@ function say(line) {
   if (!line) { b.classList.add('hide'); return }
   b.textContent = line
   b.classList.remove('hide')
+  playVoice(line)
   // DPA 風格：跟動畫版一樣，字越多留越久（2.5 秒 + 每字 0.15 秒，最多 7 秒），時間到自己收起；道別、更新中照舊釘著
   clearTimeout(bubbleHideTimer)
   if (bubbleStyle === 'dpa' && farewellLine === null && !updatingNow) {
     bubbleHideTimer = setTimeout(() => { if (b.textContent === line) b.classList.add('hide') }, Math.min(7000, 2500 + [...line].length * 150))
   }
   drawBubble()
+}
+// ---- 角色語音（2026-12-11）：角色資料夾有 voice/voice.json 時，台詞一字不差就放那段配音；外殼 setVoice('off' | 'soft' | 'normal' | 'loud') ----
+// 同一隻換了一句就把上一句停掉；氣泡收起不打斷，讓她把話說完
+const VOICE_VOLUME = { off: 0, soft: 0.35, normal: 0.7, loud: 1 }
+let voiceLevel = 'normal', voiceAudio = null
+function setVoice(level) { voiceLevel = level in VOICE_VOLUME ? level : 'normal'; if (voiceAudio && !VOICE_VOLUME[voiceLevel]) voiceAudio.pause() }
+function playVoice(line) {
+  const url = char()?.voice?.[String(line).trim()]
+  const vol = VOICE_VOLUME[voiceLevel]
+  if (!url || !vol) return
+  if (voiceAudio) voiceAudio.pause()
+  voiceAudio = new Audio(url)
+  voiceAudio.volume = vol
+  voiceAudio.play().catch(() => {})
 }
 // ---- DPA 風格對話框（DeskPet-Lite）：外殼 setBubbleStyle('dpa' | 'crosspet')。主桌寵、陪伴角色各自畫自己的 ----
 // 樣式照 DeskPet 動畫版 render.py 的 THEMES／make_bubble；沒列的角色（豆包、自訂角色）用預設的暖白底、角色主題色的框

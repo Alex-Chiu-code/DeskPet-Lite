@@ -104,6 +104,8 @@ namespace CrossPet
             foreach (var c in companions.Values) c.Js(LinksJs);
             PushSettings();
         }
+        // 角色語音（有配音的角色才用得到）：off / soft / normal / loud
+        internal static string VoiceLevel => Store.Settings.TryGetValue("voice", out var vl) && vl is string vs && (vs == "off" || vs == "soft" || vs == "loud") ? vs : "normal";
         internal static string BubbleStyle => Store.Settings.TryGetValue("bubbleStyle", out var v) && v as string == "crosspet" ? "crosspet" : "dpa";
         static bool CodexResets => false;   // DeskPet-Lite：Codex 重置提醒關閉（原版會連第三方網站 codex-resets.com）
         /// <summary>按時段換衣服：{ 角色: { peak: 皮膚, valley: 皮膚 } }（"" = 原版，沒寫 = 不換）。判斷在網頁層（peak-hours.js），這裡只存（和 macOS 的 cleanPeakSkins 一致）</summary>

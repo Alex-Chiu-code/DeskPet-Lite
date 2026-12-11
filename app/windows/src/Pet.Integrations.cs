@@ -146,7 +146,7 @@ namespace CrossPet
                 ["size"] = Scale, ["textSize"] = TextScale, ["textLinked"] = TextLinked, ["showName"] = ShowName, ["showMinis"] = ShowMinis, ["minisFrom"] = MinisFrom, ["eggs"] = EggsEnabled, ["hideFullscreen"] = HideFullscreen, ["aura"] = AuraMode,
                 ["followApps"] = Store.Flag("followApps"), ["followEvents"] = Store.Flag("followEvents"),
                 ["gptQuota"] = Store.Flag("gptQuota"), ["agyQuota"] = Store.Flag("agyQuota"), ["agyQuotaMode"] = AgyQuotaMode, ["gptQuotaNote"] = codexNote,
-                ["login"] = LoginEnabled, ["edgeDock"] = EdgeDockEnabled, ["dsQuota"] = DsQuotaEnabled, ["quotaAggregate"] = QuotaAggregate, ["codexResets"] = CodexResets, ["peakStyle"] = PeakStyle, ["quotaStyle"] = QuotaStyle, ["lang"] = Lang.Code, ["toss"] = Toss.Enabled, ["tossFloor"] = Toss.Floor, ["tossEdge"] = Toss.Edge, ["tossSpin"] = Toss.Spin, ["mode"] = Modes.Current, ["modes"] = Modes.State(), ["bubbleStyle"] = BubbleStyle, ["uiTheme"] = UiTheme.Code, ["dockReach"] = DockReach, ["links"] = Links, ["peakSkins"] = PeakSkins, ["appVersion"] = Store.Version, ["whatsNewSeen"] = Store.Settings.TryGetValue("whatsNewSeen", out var wns) && wns is string ws ? ws : Store.Version, ["powerSave"] = PowerSave, ["noSleep"] = NoSleep, ["treats"] = Foods.TreatsOn,
+                ["login"] = LoginEnabled, ["edgeDock"] = EdgeDockEnabled, ["dsQuota"] = DsQuotaEnabled, ["quotaAggregate"] = QuotaAggregate, ["codexResets"] = CodexResets, ["peakStyle"] = PeakStyle, ["quotaStyle"] = QuotaStyle, ["lang"] = Lang.Code, ["toss"] = Toss.Enabled, ["tossFloor"] = Toss.Floor, ["tossEdge"] = Toss.Edge, ["tossSpin"] = Toss.Spin, ["mode"] = Modes.Current, ["modes"] = Modes.State(), ["bubbleStyle"] = BubbleStyle, ["voice"] = VoiceLevel, ["voiced"] = Store.HasVoice, ["uiTheme"] = UiTheme.Code, ["dockReach"] = DockReach, ["links"] = Links, ["peakSkins"] = PeakSkins, ["appVersion"] = Store.Version, ["whatsNewSeen"] = Store.Settings.TryGetValue("whatsNewSeen", out var wns) && wns is string ws ? ws : Store.Version, ["powerSave"] = PowerSave, ["noSleep"] = NoSleep, ["treats"] = Foods.TreatsOn,
                 ["sitRemind"] = Store.Flag("sitRemind"), ["sitEvery"] = BreakEvery("sitEvery", 45), ["waterRemind"] = Store.Flag("waterRemind"), ["waterEvery"] = BreakEvery("waterEvery", 60),
                 ["mealRemind"] = Store.Flag("mealRemind"), ["sleepRemind"] = Store.Flag("sleepRemind"), ["sleepAt"] = SleepAt,
                 ["hideHotkey"] = HideHotkey, ["hotkeyFailed"] = hotkeyFailed,
@@ -271,6 +271,13 @@ namespace CrossPet
                             break;
                         case "uiTheme":   // 視窗配色（DeskPet-Lite UI 改版）：跟著角色／原本的暖色
                             if (value is string ut && (ut == "character" || ut == "classic")) { Store.Settings["uiTheme"] = ut; Store.SaveSettings(); }
+                            break;
+                        case "voice":   // 角色語音的音量（有配音的角色）；畫面上每一隻都要知道
+                            if (value is string vv && (vv == "off" || vv == "soft" || vv == "normal" || vv == "loud"))
+                            {
+                                Store.Settings["voice"] = vv; Store.SaveSettings(); Js($"setVoice({Q(vv)})");
+                                foreach (var pet in companions.Values) pet.Js($"setVoice({Q(vv)})");
+                            }
                             break;
                         case "bubbleStyle":   // 對話框樣式（DeskPet-Lite）
                             if (value is string bs && (bs == "dpa" || bs == "crosspet")) { Store.Settings["bubbleStyle"] = bs; Store.SaveSettings(); Js($"setBubbleStyle({Q(bs)})"); }

@@ -260,6 +260,8 @@ input[type=range] { width: 150px; accent-color: var(--accent); }
   <h2>基本</h2>
   <div class="item"><div class="label">介面語言<small>預設繁體；切換後所有視窗馬上換字，小本子也換回各語言原本的字型</small></div>
     <div class="ctl"><div class="seg" id="lang" data-keep-lang><button data-v="zh-Hant">繁體</button><button data-v="zh-Hans">简体</button></div></div></div>
+  <div class="item hidden" id="voiceRow"><div class="label">角色語音<small>有配音的角色說話時會出聲</small></div>
+    <div class="ctl"><div class="seg" id="voice"><button data-v="off">關</button><button data-v="soft">小聲</button><button data-v="normal">中</button><button data-v="loud">大聲</button></div></div></div>
   <div class="item"><div class="label" id="loginLabel">登錄時自動啟動</div>
     <div class="ctl"><label class="switch"><input type="checkbox" data-key="login"><span></span></label></div></div>
   <div class="item hidden" data-only="hotkeys"><div class="label">隱藏 / 顯示的快捷鍵<small id="hotkeyNote">按一下藏起來，再按一下出來；也可以點菜單欄的爪印（Windows 雙擊托盤圖標）叫她出來</small></div>
@@ -414,6 +416,8 @@ function setState(s) {
   for (const b of $('dockReach').children) b.classList.toggle('on', b.dataset.v === (s.dockReach || 'touch'))
   $('dockReachRow').classList.toggle('hidden', s.edgeDock === false)
   for (const b of $('bubbleStyle').children) b.classList.toggle('on', b.dataset.v === (s.bubbleStyle || 'dpa'))
+  for (const b of $('voice').children) b.classList.toggle('on', b.dataset.v === (s.voice || 'normal'))
+  $('voiceRow').classList.toggle('hidden', !s.voiced)
   for (const b of $('uiTheme').children) b.classList.toggle('on', b.dataset.v === (s.uiTheme || 'character'))
   for (const b of $('tossSpin').children) b.classList.toggle('on', b.dataset.v === (s.tossSpin || 'tumble'))
   for (const id of ['tossFloorRow', 'tossSpinRow', 'tossEdgeRow']) $(id).classList.toggle('hidden', s.toss === false)
@@ -602,7 +606,7 @@ document.querySelector('input[data-key=toss]').addEventListener('change', e => {
   for (const id of ['tossFloorRow', 'tossSpinRow', 'tossEdgeRow']) $(id).classList.toggle('hidden', !e.target.checked)
 })
 document.querySelector('input[data-key=edgeDock]').addEventListener('change', e => $('dockReachRow').classList.toggle('hidden', !e.target.checked))
-for (const id of ['tossFloor', 'tossSpin', 'tossEdge', 'bubbleStyle', 'dockReach', 'uiTheme']) for (const b of $(id).children) b.onclick = () => {
+for (const id of ['tossFloor', 'tossSpin', 'tossEdge', 'bubbleStyle', 'voice', 'dockReach', 'uiTheme']) for (const b of $(id).children) b.onclick = () => {
   for (const x of $(id).children) x.classList.toggle('on', x === b)
   post({ cmd: 'set', key: id, value: b.dataset.v })
 }

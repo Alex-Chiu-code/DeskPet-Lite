@@ -209,9 +209,26 @@ namespace CrossPet
                 if (!egg) BaseOutfit[id] = info.TryGetValue("outfit", out var o) ? o as string : null;
                 if (!egg && Names.TryGetValue(id, out var custom) && custom is string s && s.Trim() != "") info["name"] = s.Trim();
                 info["poses"] = poses; info["blink"] = blink; info["blinkBase"] = blinkBase;
+                var voice = Voices(dir);
+                if (voice != null) { info["voice"] = voice; HasVoice = true; }
                 chars[id] = info;
             }
             return new Dictionary<string, object> { ["characters"] = chars };
+        }
+
+        // 角色配音（2026-12-11）：characters/<id>/voice/voice.json 寫「台詞 → 音檔」，台詞一字不差時說話會出聲。
+        // 沒有這個資料夾的角色照舊只有字；設定頁的「角色語音」只在有配音的角色時出現
+        public static bool HasVoice;
+        static Dictionary<string, object> Voices(string dir)
+        {
+            var map = ReadJson(Path.Combine(dir, "voice", "voice.json"));
+            if (map == null) return null;
+            var id = Path.GetFileName(dir);
+            var urls = new Dictionary<string, object>();
+            foreach (var kv in map)
+                if (kv.Value is string f && File.Exists(Path.Combine(dir, "voice", f)))
+                    urls[kv.Key.Trim()] = $"https://{DataHost}/characters/{Uri.EscapeDataString(id)}/voice/{Uri.EscapeDataString(f)}";
+            return urls.Count > 0 ? urls : null;
         }
     }
 }
