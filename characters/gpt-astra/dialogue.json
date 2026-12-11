@@ -1,0 +1,6 @@
+{
+  "pairChat": {
+    "outfitReplies": ["……裙襬上的星光，好看吧。","觀星服。尾巴很舒服。"],
+    "levelUp": [{"text":"……星圖上，記下你的名字。","pose":"hum"},{"text":"好朋友。星盤留了你的位置。","pose":"forgiven"},{"text":"摯友。今夜整片星空都分你。","pose":"proud"}]
+  }
+}
