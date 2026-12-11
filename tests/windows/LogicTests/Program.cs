@@ -30,6 +30,13 @@ static class Program
         Check("character.json 不給", !SpritePath.TryResolve(root, "/characters/gpt/character.json", out file, out mime));
         Check("數據目錄裡別的文件不給", !SpritePath.TryResolve(root, "/settings.json", out file, out mime));
         Check("多一層目錄不給", !SpritePath.TryResolve(root, "/characters/a/b/c.webp", out file, out mime));
+        Check("配音", SpritePath.TryResolve(root, "/characters/lilith/voice/g1.ogg", out file, out mime)
+            && file == Path.GetFullPath(Path.Combine(root, "lilith", "voice", "g1.ogg")) && mime == "audio/ogg");
+        Check("配音資料夾只給 .ogg", !SpritePath.TryResolve(root, "/characters/lilith/voice/voice.json", out file, out mime));
+        Check("配音資料夾不給圖", !SpritePath.TryResolve(root, "/characters/lilith/voice/a.webp", out file, out mime));
+        Check("別的資料夾不給 .ogg", !SpritePath.TryResolve(root, "/characters/lilith/raw/a.ogg", out file, out mime));
+        Check("角色目錄直接放 .ogg 不給", !SpritePath.TryResolve(root, "/characters/lilith/a.ogg", out file, out mime));
+        Check("配音檔名是 ..", !SpritePath.TryResolve(root, "/characters/lilith/voice/%2E%2E", out file, out mime));
         Check("空的文件名", !SpritePath.TryResolve(root, "/characters/claude/", out file, out mime));
         Check("結尾是點", !SpritePath.TryResolve(root, "/characters/claude./idle.webp", out file, out mime));
         Check("控制字符", !SpritePath.TryResolve(root, "/characters/claude/a%00.webp", out file, out mime));

@@ -95,6 +95,11 @@ namespace CrossPet
             }
         }
 
+        // 角色配音要能自己出聲：Chromium 預設沒點過網頁就不准放聲音。兩處建環境（啟動、WebView2 掛掉重建）用同一組設定，
+        // 同一個資料夾的環境設定不一樣會建失敗
+        internal static CoreWebView2EnvironmentOptions WebOptions() =>
+            new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
+
         // [STAThread] 必須緊挨著 Main：WPF 和 WebView2 都要求主線程是 STA（中間插了別的函數，Main 就成了 MTA，啟動報 RPC_E_CHANGED_MODE）
         [STAThread]
         static void Main(string[] args)
@@ -149,7 +154,7 @@ namespace CrossPet
                 {
                     try
                     {
-                        var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Store.Data, "webview2"));
+                        var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Store.Data, "webview2"), WebOptions());
                         var pet = new Pet(env);
                         pet.Start();
                         new Thread(() =>

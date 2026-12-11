@@ -272,7 +272,7 @@ namespace CrossPet
                 var old = Host.ReplaceWeb();
                 web = Host.Web;
                 try { old.Dispose(); } catch { }
-                env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Store.Data, "webview2"));
+                env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Store.Data, "webview2"), Program.WebOptions());
                 await InitWeb();
                 Store.Log("WebView2 已恢復");
             }

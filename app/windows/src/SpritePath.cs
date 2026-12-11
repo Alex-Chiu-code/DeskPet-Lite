@@ -5,6 +5,7 @@ namespace CrossPet
 {
     /// <summary>立繪請求 https://deskpet-lite.data/characters/&lt;角色&gt;/&lt;圖&gt; → 角色目錄裡的文件。
     /// 只認這一種形狀、只給 .webp / .png，別的（設置、character.json、目錄跳轉）一律不給。
+    /// 另外一種：角色配音 /characters/&lt;角色&gt;/voice/&lt;音檔&gt;.ogg（只給 voice 這一層、只給 .ogg）
     /// 不依賴 WebView2，tests/windows/LogicTests 在 macOS 上也能測</summary>
     static class SpritePath
     {
@@ -12,17 +13,18 @@ namespace CrossPet
         {
             file = mime = null;
             var parts = (absolutePath ?? "").Split('/');
-            if (parts.Length != 4 || parts[0] != "" || parts[1] != "characters") return false;
+            var voice = parts.Length == 5 && parts[3] == "voice";
+            if ((parts.Length != 4 && !voice) || parts[0] != "" || parts[1] != "characters") return false;
             var character = Uri.UnescapeDataString(parts[2]);
-            var name = Uri.UnescapeDataString(parts[3]);
+            var name = Uri.UnescapeDataString(parts[parts.Length - 1]);
             if (!SafeSegment(character) || !SafeSegment(name)) return false;
             var ext = Path.GetExtension(name).ToLowerInvariant();
-            if (ext != ".webp" && ext != ".png") return false;
+            if (voice ? ext != ".ogg" : ext != ".webp" && ext != ".png") return false;
             var root = Path.GetFullPath(charactersRoot).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            var full = Path.GetFullPath(Path.Combine(root, character, name));
+            var full = voice ? Path.GetFullPath(Path.Combine(root, character, "voice", name)) : Path.GetFullPath(Path.Combine(root, character, name));
             if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return false;
             file = full;
-            mime = ext == ".webp" ? "image/webp" : "image/png";
+            mime = voice ? "audio/ogg" : ext == ".webp" ? "image/webp" : "image/png";
             return true;
         }
 
