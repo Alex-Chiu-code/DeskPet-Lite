@@ -47,7 +47,7 @@ function makePage(startMs = START) {
   class El {
     constructor(tag, id) {
       this.tagName = String(tag).toUpperCase(); this.id = id || ''; this.classList = new ClassList()
-      this.style = { setProperty() {}, getPropertyValue() { return '' } }
+      this.style = { _p: {}, setProperty(k, v) { this._p[k] = String(v) }, getPropertyValue(k) { return this._p[k] || '' }, removeProperty(k) { delete this._p[k] } }
       this.children = []; this.parentNode = null; this._text = ''; this._html = ''; this._src = ''; this.attrs = {}
       this.complete = true; this.onload = null; this.dataset = {}
     }

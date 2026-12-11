@@ -1,0 +1,5 @@
+MOVING POSE (this overrides "standing, facing the viewer" in the format rules): she is moving across the desktop toward the viewer's {SIDE}.
+- Three-quarter side view: her body and face turn toward the viewer's {SIDE}, but we still see her face and both eyes.
+- Mid-stride, like one frame of a walk cycle. Both feet stay fully inside the image; the supporting foot is at the same height as the feet in the reference, so she does not look like she is floating or sinking.
+- Same scale as the reference: head near the top, she fills about 90% of the image height.
+- Hair, twin tails and skirt may sway a little with the motion. No motion lines, no dust clouds, no speed effects, no shadow.

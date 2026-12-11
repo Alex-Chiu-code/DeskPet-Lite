@@ -379,6 +379,7 @@ const pick = list => list[Math.floor(Math.random() * list.length)]
 let manifest = { characters: {} }
 let charId = null, pose = null, poseSince = 0, currentUrl = '', swappedAt = 0
 let gearBreak = false   // 被你直接放到器材上：暫時退出工作模式（見 gearDropped）
+const MOVE_POSES = new Set(['idle', 'tired', 'happy']); let movingShown = null   // 走路、跑步的立繪（見 moveFrames）
 let held = null         // 被你拎著（見「被你拎著」）：鐘擺的狀態
 let active = document.getElementById('a'), spare = document.getElementById('b')
 let tucked = null   // 貼邊縮著：'left' / 'right'（見「貼邊」）
@@ -506,8 +507,9 @@ function setPose(p, instant, work) {
   // 玩器材時只有 AI 開始工作才停（閒著的小動作、玩的表情不算）；走路時要演別的（被摸、AI 開始工作…）就停下來演。賽跑由外殼管，不停
   if (wandering === 'play' ? aiActivity() && !gearBreak : wandering && wandering !== 'jump' && wandering !== 'race' && p !== 'idle' && p !== 'tired') toShell({ wander: 'stop' })
   if (p === 'sleeping' && !sleepNoNote) noteSlept()
-  const frames = framesFor(p)
-  showImage(instant ? frames[0] : pick(frames), instant)
+  const frames = framesFor(p), moving = moveFrames()
+  movingShown = moving ? moving[0] : null
+  showImage(moving ? moving[0] : instant ? frames[0] : pick(frames), instant)
   $('body').className = MOTION[p] || 'm-bob'
   noteRest(p)
   const aura = (window.CrossFx && CrossFx.AURA[p]) || ['#ffd9b0', .35]
@@ -3438,6 +3440,24 @@ function endGearBreak() {
 // 球卡住了（外殼 Balls.Unstick：踢了幾次都停回原處）：說一聲，球被彈出去，90 秒內不追
 function ballStuck() { show('surprised', true); say(pick(linesOf('ballStuck') || [''])) }
 function gearPlayed(e) { try { window.dispatchEvent(new CustomEvent('deskpet-gear', { detail: e })) } catch {} }
+// 走路、跑步的立繪（2026-12-12）：角色畫了 walk_left / walk_right（跑：run_left / run_right）就在走動時換上，
+// 鬼抓人、賽跑、活潑模式速度「快」時用跑的（沒畫跑的就用走的）；沒畫的角色照舊用當下的立繪晃著走。
+// 只在平常的表情（待機、累、開心）時換，被摸、嚇一跳這些照演
+function moveFrames() {
+  const l = $('lean'), c = char()
+  if (!c || !l.classList.contains('walking') || !MOVE_POSES.has(pose)) return null
+  const side = (parseFloat(l.style.getPropertyValue('--dir')) || 1) < 0 ? 'left' : 'right'
+  const fast = wandering === 'tag' || wandering === 'race' || livelySpeed === 'fast'
+  for (const k of fast ? ['run', 'walk'] : ['walk']) if (c.poses?.[`${k}_${side}`]) return c.poses[`${k}_${side}`]
+  return null
+}
+function syncMove() {
+  const f = moveFrames(), url = f ? f[0] : null
+  if (url === movingShown) return
+  movingShown = url
+  showImage(url || pick(framesFor(pose)), true)
+}
+new MutationObserver(syncMove).observe($('lean'), { attributes: true, attributeFilter: ['class', 'style'] })
 function wanderDir(d) { $('lean').style.setProperty('--dir', d < 0 ? -1 : 1) }
 function wanderDone(why) {
   wandering = null
