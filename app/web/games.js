@@ -13,11 +13,6 @@ const roll6 = () => 1 + Math.floor(Math.random() * 6)
 const die = (v, t = '') => ({ e: String(v), t, card: true })   // 骰子：白底方塊寫點數（⚀⚁ 這種符號在微軟正黑體裡太小）
 const RANKS = 'A 2 3 4 5 6 7 8 9 10 J Q K'.split(' ')
 const SUITS = ['♠', '♥', '♦', '♣']
-const GAME_LINES = {
-  win: ['我贏了！', '嘿嘿，我贏了～', '耶！'],
-  lose: ['嗚……你贏了', '可惡，再來！', '你好厲害……'],
-  draw: ['平手！', '一樣耶～'],
-}
 let game = null
 
 function gameOn() { return !!game }
@@ -196,7 +191,7 @@ function gameReact(outcome, text) {
   if (outcome === 'win') { g.score[1]++; gameFace('happy'); hop() }
   else if (outcome === 'lose') { g.score[0]++; gameFace('annoyed') }
   else gameFace('surprised')
-  gameInfo(`${text}\n${pick(GAME_LINES[outcome])}`)
+  gameInfo(`${text}\n${pick(linesOf('game_' + outcome) || [''])}`)
   gameLater(2600, gameAgain)
 }
 function gameAgain() {

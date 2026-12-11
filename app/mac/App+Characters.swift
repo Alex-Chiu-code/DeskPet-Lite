@@ -70,13 +70,7 @@ extension App {
             if let skin = chosen[id], let s = skinSprites[skin], skinChoices[id]?.contains(where: { $0.id == skin }) == true {
                 sp = s
                 info["skin"] = skin   // 网页据此挑彩蛋（有的彩蛋只在穿某件衣服时出现）
-                // 皮肤可以有自己的台词 / 登场招呼：写了的覆盖原版，没写的照旧
-                if let own = skinInfo[skin]?["lines"] as? [String: Any] {
-                    var lines = info["lines"] as? [String: Any] ?? [:]
-                    for (k, v) in own { lines[k] = v }
-                    info["lines"] = lines
-                }
-                if let g = skinInfo[skin]?["greeting"] { info["greeting"] = g }
+                // 皮肤自己的台词写在它资料夹的 dialogue.json，网页照 skin 叠上去（dialogue.js）
             }
             let (poses, blink, blinkBase) = sp
             let isEgg = info["egg"] as? Bool == true  // 彩蛋角色：不进菜单、不绑应用
@@ -92,7 +86,14 @@ extension App {
             displayNames[id] = info["name"] as? String ?? id
             for app in (info["apps"] as? [String]) ?? [] { appToCharacter[app] = id }
         }
-        guard let json = try? JSONSerialization.data(withJSONObject: ["characters": chars]),
+        // 台词与语音（2026-12-11）：每个资料夹的 dialogue.json 原样交给网页（含 _default、皮肤、彩蛋），由 dialogue.js 整理
+        var dialogue: [String: Any] = [:]
+        for dir in dirs {
+            guard let data = try? Data(contentsOf: dir.appendingPathComponent("dialogue.json")),
+                  let d = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
+            dialogue[dir.lastPathComponent] = d
+        }
+        guard let json = try? JSONSerialization.data(withJSONObject: ["characters": chars, "dialogue": dialogue, "charactersBase": charactersDir.absoluteString]),
               let arg = String(data: json, encoding: .utf8) else { return }
         manifestJSON = arg
         js("init(\(arg))")

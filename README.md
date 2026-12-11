@@ -119,7 +119,7 @@ DeskPet-Lite 新增的美術都是同一套畫風「星月公主風」：象牙�
 | 專案 | 授權 | 參考了什麼 |
 |---|---|---|
 | [CrossPet](https://github.com/lokicorvus/crosspet)（lokicorvus 與 contributors） | 程式碼 MIT；立繪與設定 CC BY-NC-SA 4.0 | 程式底層（從 1.4.1 分出改寫），以及角色立繪、台詞、小本子、跟著 AI 工作、額度顯示。 |
-| [AIchanDesk](https://github.com/jyunnnnnn/AIchanDesk)（jyunnnnnn） | MIT | 大部分玩法的點子：活潑模式、拎起來和丟出去、遊樂器材和鬥牛、大家一起（派對、一起睡、賽跑、鬼抓人）、餵食和請客、逗貓棒、滾輪運球、疊高高、抽卡圖鑑、成就、音樂、待辦和提醒、設定搬家（見[從 AIchanDesk 來的玩法](#從-aichandesk-來的玩法)）。程式是重新寫的，只沿用了食物圖示（`web/food/`）和部分短句（`web/play-lines.js`、被抓起來的反應台詞）。 |
+| [AIchanDesk](https://github.com/jyunnnnnn/AIchanDesk)（jyunnnnnn） | MIT | 大部分玩法的點子：活潑模式、拎起來和丟出去、遊樂器材和鬥牛、大家一起（派對、一起睡、賽跑、鬼抓人）、餵食和請客、逗貓棒、滾輪運球、疊高高、抽卡圖鑑、成就、音樂、待辦和提醒、設定搬家（見[從 AIchanDesk 來的玩法](#從-aichandesk-來的玩法)）。程式是重新寫的，只沿用了食物圖示（`web/food/`）和部分短句（`characters/_default/dialogue.json` 裡的玩耍短句、被抓起來的反應台詞）。 |
 | [DeskPet](https://github.com/Alex-Chiu-code/DeskPet)（Alex-Chiu-code，本專案作者） | MIT | Token 經濟的設計。不包含 DeskPet 的動畫素材。 |
 
 原版 CrossPet 的完整說明保留在 [docs/CrossPet-README.md](docs/CrossPet-README.md)。

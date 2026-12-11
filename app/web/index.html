@@ -300,13 +300,13 @@ addEventListener('error', e => {
 <script src="stand-in.js"></script>
 <script src="mini-helper.js"></script>
 <script src="follow-policy.js"></script>
+<script src="dialogue.js"></script>
 <script src="codex-resets.js"></script>
 <script src="break-reminders.js"></script>
 <script src="daily-reminders.js"></script>
 <script src="whats-new.js"></script>
 <script src="peak-hours.js"></script>
 <script src="companions.js"></script>
-<script src="play-lines.js"></script>
 <script src="games.js"></script>
 <script src="friendship.js"></script>
 <script src="pair-chat.js"></script>
@@ -350,32 +350,16 @@ const MOTION = {
   fest_halloween: 'm-gift', fest_christmas: 'm-gift', fest_newyear: 'm-jump', fest_spring: 'm-gift', fest_lantern: 'm-gift',
   fest_dragonboat: 'm-gift', fest_midautumn: 'm-gift', fest_national: 'm-hop',
 }
-const LOCAL_LINES = {
-  idle: ['……', '在呢'], pat: ['嘿嘿', '（蹭蹭）'], surprised: ['誒？！'], hum: ['♪～'], stretch: ['伸個懶腰～'],
-  yawn: ['哈啊……'], sleeping: ['zZz'], tired: ['有點累了…'],
-  // 被拎著、丟出去（見「被你拎著」；角色在 lines 裡寫了同名鍵就用角色的）。spin / fly / flyTop / flyLand / catch 沿用 AIchanDesk 的通用台詞
-  // （MIT, Copyright (c) 2026 jyunnnnnn，授權全文見 web/food/LICENSE.md）；grab、land 是我們寫的
-  grab: ['哇！要帶我去哪？', '放、放我下來啦～', '被拎起來了！'], spin: ['轉暈了……', '世界在轉圈圈……'],
-  fly: ['飛高高～！', '哇——好高！', '咻——！'], flyTop: ['好高！看得好遠～', '哇，雲在旁邊！'], flyLand: ['再一次！再一次！', '好好玩～'],
-  catch: ['接住了！', '嘿嘿，被你接住了'], land: ['好暈……', '下次輕一點啦', '呼……還好有站穩'],
-  peakStart: ['高峰到了，換身衣服幹活～'], valleyStart: ['空閒時段，半價啦～換身輕鬆的'],   // 按時段換衣服（皮膚可以自己寫）
-  // 久坐、喝水提醒（見「久坐、喝水提醒」；角色在 character.json 的 lines 裡寫了同名鍵就用角色的）
-  remindSit: ['坐好久啦，起來走走～', '站起來伸個懶腰吧！', '起來活動一下，我等你～', '腰痠了吧？起來動一動'],
-  remindWater: ['喝口水吧～', '該喝水啦，咕嘟咕嘟', '杯子空了沒？去倒點水', '休息一下，喝口水再繼續'],
-  // 吃飯提醒、深夜催睡（見「吃飯、催睡」；角色可以在 lines 裡寫同名鍵）
-  remindLunch: ['中午了，去吃飯吧！', '午餐時間～吃飽才有力氣', '肚子餓了沒？先去吃飯'],
-  remindDinner: ['晚餐時間到了～', '該吃晚飯啦，別餓著', '先去吃飯，回來再繼續'],
-  remindSleep: ['很晚了，早點睡吧～', '該睡覺了喔，明天還要早起', '夜深了，今天就到這裡吧？'],
-  remindSleepAgain: ['還不睡嗎……', '真的很晚了啦！快去睡', '我都睏了，你也該睡了吧', '再不睡明天會很累喔'],
-  // 待辦到點（Todo.cs）：{t} = 待辦內容；託別人提醒時 {a} = 託付的角色
-  remindTodo: ['時間到了！該「{t}」了', '提醒你：{t}', '叮咚～「{t}」的時間到了', '別忘了：{t}'],
-  remindTodoFor: ['{a} 要我提醒你：{t}', '{a} 託我跟你說：{t}'],
-  remindTodoLate: ['剛才該「{t}」……做了沒？', '差點忘了，剛才是「{t}」的時間'],
-  // 倒數計時到了：有寫在計時什麼就用 remindTimer（{t}），沒寫用 remindTimerPlain
-  remindTimer: ['「{t}」時間到！⏰', '叮叮叮～「{t}」的時間到了', '「{t}」好了喔！'],
-  remindTimerPlain: ['時間到！⏰', '叮叮叮～時間到了', '倒數結束囉！'],
-}
-Object.assign(LOCAL_LINES, CodexResets.LINES)   // 重置提醒的默認臺詞（角色自己寫了同名鍵就用角色的）
+// 大家共用的預設臺詞：characters/_default/dialogue.json（角色在自己的 dialogue.json 寫了同名組就用角色的）。
+// 以前寫在這裡的 LOCAL_LINES、STUDY / FOOD / TAG / STACK / WHEEL / PLAY 這些表都搬過去了；格式見 characters/對話資料說明.md
+let LOCAL_LINES = {}
+Dialogue.register(raw => {
+  LOCAL_LINES = Dialogue.defaults(raw)
+  for (const [k, v] of Object.entries(CodexResets.LINES)) if (!(k in LOCAL_LINES)) LOCAL_LINES[k] = v   // 重置提醒的默認臺詞
+})
+// 預設臺詞裡的 {name}、{t}…：換成實際的字
+const fill = (line, vars = {}) => String(line || '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m))
+const defaultLine = (k, vars) => fill(pick(LOCAL_LINES[k] || ['']), vars)
 // 新加的姿態還沒畫立繪時，先用哪張頂上
 const POSE_FALLBACK = { compact: 'writing', reset: 'happy', feast: 'eat', sorry: 'listening', asking: 'listening', update: 'happy', bye: 'happy',
   reset_check: 'thinking', reset_bell: 'reset', reset_hope: 'happy', reset_maybe: 'hum', reset_nope: 'sulk',   // Codex 重置提醒（見 codex-resets.js）
@@ -690,6 +674,7 @@ function say(line) {
   if (!line) {
     // 時間到要收氣泡、她的配音還沒說完：等說完再收（被互動打斷的走 voiceStop，馬上停）
     if (voicePlaying() && b.textContent === voiceLine) { voiceHidePending = true; return }
+    clearTimeout(nextLineTimer)   // 收起來了：不接下一句
     b.classList.add('hide'); return
   }
   voiceHidePending = false
@@ -697,6 +682,7 @@ function say(line) {
   b.textContent = line
   b.classList.remove('hide')
   playVoice(line)
+  lineExtras(line)
   // DPA 風格：跟動畫版一樣，字越多留越久（2.5 秒 + 每字 0.15 秒，最多 7 秒），時間到自己收起；道別、更新中照舊釘著
   clearTimeout(bubbleHideTimer)
   if (bubbleStyle === 'dpa' && farewellLine === null && !updatingNow) {
@@ -704,7 +690,24 @@ function say(line) {
   }
   drawBubble()
 }
-// ---- 角色語音（2026-12-11）：角色資料夾有 voice/voice.json 時，台詞一字不差就放那段配音；外殼 setVoice('off' | 'soft' | 'normal' | 'loud') ----
+// dialogue.json 裡一句台詞可以帶 pose（說這句時換的立繪）和 next（說完接著說的下一句）
+let nextLineTimer = null
+function lineExtras(line) {
+  clearTimeout(nextLineTimer)
+  const meta = char()?.lineMeta?.[line]
+  if (!meta || typeof meta !== 'object') return
+  if (meta.pose && hasPose(meta.pose) && meta.pose !== pose) setPose(meta.pose)
+  if (!meta.next) return
+  const next = Dialogue.textOf(meta.next)
+  if (!next) return
+  const wait = () => {
+    if ($('bubble').textContent !== line) return   // 被別的話蓋掉了就不接（被互動打斷的，voiceStop 已經取消）
+    if (voicePlaying() && voiceLine === line) { nextLineTimer = characterTimeout(wait, 300); return }
+    say(next)
+  }
+  nextLineTimer = characterTimeout(wait, Math.min(6000, 1500 + [...line].length * 120))
+}
+// ---- 角色語音（2026-12-11）：dialogue.json 的台詞寫了 voice（角色資料夾 voice/ 裡的音檔）時，說那句就放那段配音；外殼 setVoice('off' | 'soft' | 'normal' | 'loud') ----
 // 跟台詞一樣：換一句、被互動打斷（拎起來、摸、戳、甩、丟、貼邊、換角色）就停，接著說新狀態的那句；
 // 只是時間到要收氣泡的話，等她說完再收（say('') 會等，voiceHidePending）
 const VOICE_VOLUME = { off: 0, soft: 0.35, normal: 0.7, loud: 1 }
@@ -712,6 +715,7 @@ let voiceLevel = 'normal', voiceAudio = null, voiceLine = null, voiceHidePending
 function setVoice(level) { voiceLevel = level in VOICE_VOLUME ? level : 'normal'; if (!VOICE_VOLUME[voiceLevel]) voiceStop() }
 const voicePlaying = () => !!(voiceAudio && !voiceAudio.paused && !voiceAudio.ended)
 function voiceStop() {
+  clearTimeout(nextLineTimer)
   if (voiceAudio) { voiceAudio.onended = null; voiceAudio.pause() }
   voiceAudio = null; voiceLine = null
   if (voiceHidePending) { voiceHidePending = false; $('bubble').classList.add('hide') }
@@ -1011,7 +1015,7 @@ async function askReset() {
   const generation = characterGeneration
   clearTimeout(revertTimer)
   show('reset_check', true)   // 刷手機查一下（沒畫就是 thinking）
-  say(pick(linesOf('thinking') || ['……']))
+  say(pick(linesOf('thinking') || ['']))
   const started = Date.now()
   let ok = true
   if (!devResetsSaved) {   // 開發者控制檯預演：用它給的假數據，不聯網
@@ -1281,6 +1285,16 @@ try {
 } catch {}
 function init(m) {
   manifest = m
+  // 臺詞與語音：外殼交來各資料夾的 dialogue.json（dialogue.js）。每個角色整理成 lines（組名 → 現在能說的字）、
+  // voice（台詞 → 音檔）、lineMeta（台詞 → 那句的 pose、next…）；穿著皮膚時疊上皮膚資料夾寫的
+  if (m.dialogue) Dialogue.install(m.dialogue)
+  for (const [id, c] of Object.entries(m.characters)) {
+    if (c.lineMeta) continue
+    const d = Dialogue.forCharacter(Dialogue.raw, id, { skin: c.skin, legacy: c.lines, base: m.charactersBase })
+    c.lines = d.lines; c.lineMeta = d.meta
+    if (Object.keys(d.voice).length) c.voice = d.voice
+    if (d.greeting && !c.greeting) c.greeting = d.greeting   // character.json 自己寫了 greeting（自訂角色）就用它
+  }
   for (const c of Object.values(m.characters))
     for (const list of Object.values(c.poses)) for (const u of list) { if (preloadedUrls.has(u)) continue; preloadedUrls.add(u); const i = new Image(); i.onerror = () => window.chrome?.webview?.postMessage({ imageError: u }); i.src = u }   // 預加載失敗也報（頁面裡的監聽收不到）
   // 沒有當前角色時取 id 排序後的第一個：macOS 的清單是 Swift 字典序列化出來的，key 順序每次啟動都不同（Windows 本來就是排好序的）
@@ -1324,10 +1338,10 @@ function greetDue(id) {
 function arrivalGreeting(id, c, busy) {
   const roll = role === 'companion' && /@gather(#\d+)?$/.test(roleInfo?.id || '')
   if (roll) rollCall(c, busy)
-  else if (!timeGreet(id, busy)) say(greetDue(id) ? (c.lines?.summon && Math.random() < 0.6 ? pick(c.lines.summon) : c.greeting || `${c.name} 在這兒～`) : '')
+  else if (!timeGreet(id, busy)) say(greetDue(id) ? (c.lines?.summon && Math.random() < 0.6 ? pick(c.lines.summon) : c.greeting || defaultLine('greetingDefault', { name: c.name })) : '')
 }
 // 舉手答到：有專屬圖就用（art/姿態/roll_call.md），沒有用 proud；show 會按 TRANSIENT 回到常態。正在幹活不換圖、只說
-function rollCall(c, busy) { if (!busy) show(hasPose('roll_call') ? 'roll_call' : 'proud', true); say(`${c.name}到！`) }
+function rollCall(c, busy) { if (!busy) show(hasPose('roll_call') ? 'roll_call' : 'proud', true); say(defaultLine('rollCall', { name: c.name })) }
 const busyNow = () => { const s = charState[charId]; return !!(s && Date.now() / 1000 - s.ts < 60 && !TRANSIENT[s.pose] && s.pose !== 'idle') }
 // 由主桌寵調（companionCall）：集合時她已經站著（幹活冒出來的、程序開著就在的），不另開窗口，就地答到。演彩蛋、道別、更新時不答
 function answerRoll() {
@@ -2125,7 +2139,7 @@ function leaveNow() {
   leavingNow = true
   clearTimeout(pending); clearTimeout(revertTimer)
   // 和從菜單退出一樣：收起多會話卡片、揮手（bye 姿態）、最後轉身走開，再冒煙。道別時別的話蓋不掉（見 say）
-  farewell(pick(linesOf('bye') || ['拜拜～']) || '拜拜～', LEAVE_BYE_MS)
+  farewell(pick(linesOf('bye') || ['']), LEAVE_BYE_MS)
   setTimeout(() => {
     $('bubble').classList.add('hide')
     const p = $('poof'); p.classList.remove('go'); void p.offsetWidth; p.classList.add('go')
@@ -2179,7 +2193,7 @@ function gather() {
   // 正在幹活不換舉手的圖、只說；演彩蛋、道別、更新時不說
   if (todo.length && !director && !egg && farewellLine === null && !updatingNow) {
     if (!aiActivity()) show(hasPose('roll_call') ? 'roll_call' : 'proud', true)
-    say(`${char().name}到！`)
+    say(defaultLine('rollCall', { name: char().name }))
   }
   if (todo.length) updateCompanions()   // gatherPending 變了：先讓外殼菜單有「解散」
   // 按順序點名：已經叫出來站著的（「叫她出來」的、上次集合留下的）輪到時就地答到（answerRoll），沒來的一隻只叫來
@@ -2964,7 +2978,7 @@ function handleClick(kind, x, y) {
   if (pose === 'sleeping') {
     // 有夢話的角色（莉莉絲）：前兩下只說夢話不醒，第三下才醒
     if (sleepNudged()) { say(pick(linesOf('sleepTouch'))); return }
-    show('yawn', true); say(pick(linesOf('wakeUp') || ['唔…你回來啦'])); return
+    show('yawn', true); say(pick(char()?.lines?.wakeUp || linesOf('wakeTouch') || [''])); return
   }
   if (kind === 'pat' && (sulking || angerNow() >= 20)) { coaxHer(); return }   // 生著氣的時候摸她 = 哄她
   const pokePose = char()?.pokePose && hasPose(char().pokePose) ? char().pokePose : 'surprised'
@@ -3027,13 +3041,13 @@ function shaken() {
   voiceStop()
   if (pose === 'sleeping' && sleepNudged('sleepShake')) { say(pick(linesOf('sleepShake'))); return }
   addAnger(7)
-  if (multi) { complain('shakeMulti', ['我已經夠亂了！']); wobbleCards(); return }
+  if (multi) { complain('shakeMulti'); wobbleCards(); return }
   const ai = aiActivity()
-  if (ai === 'asking') { complain('shakeAsk', ['別晃啦，快回答我呀！']); return }
+  if (ai === 'asking') { complain('shakeAsk'); return }
   show('dizzy', true)   // 已經在暈也再調一次：重新計「暈」的 3 秒，一直甩就一直暈，不會中途閃回待機
   clearTimeout(shakeEndTimer)
   if (ai === 'work') {   // 幹活時被甩：暈著抱怨一句，停手就回去幹活；火憋著，幹完再發
-    complain('shakeWork', ['別晃啦，我在幹活呢！'])
+    complain('shakeWork')
     shakingUntil = Date.now() + 1200
     shakeEndTimer = setTimeout(resumeWork, 1200)
     return
@@ -3153,7 +3167,7 @@ function tumbleFrame(now) {
 // 陪伴模式不亂動，只有頭上偶爾冒 ♪。總管（看不見）什麼都不做。不記小本子、不動好感度 ----
 let musicOn = false, dancing = false, danceUntil = 0, danceNext = 0, nextNote = 0
 function setMusic(on) { musicOn = !!on; if (!musicOn) { stopDance(); musicFirst = true } }
-function musicDjStart() { if (!director) sayBrief(pick(['我來放音樂！🎧', '今天由我當 DJ～', '想聽什麼？我來放！', '交給我吧～♪'])) }
+function musicDjStart() { if (!director) sayBrief(pick(linesOf('musicDj') || [''])) }
 // DJ 報歌：角色有 musicStart（剛開台的第一首）／musicSong（聊這首歌）時用她自己的話，musicSong 和報歌名一半一半
 let musicFirst = true
 function musicSong(t) {
@@ -3162,7 +3176,7 @@ function musicSong(t) {
   const first = musicFirst; musicFirst = false
   if (first && L.musicStart) sayBrief(pick(L.musicStart))
   else if (L.musicSong && Math.random() < 0.5) sayBrief(pick(L.musicSong))
-  else sayBrief(pick([`🎵 ${t}`, `下一首是「${t}」～`, `🎵 ${t}！我喜歡這首`]))
+  else sayBrief(fill(pick(linesOf('musicTitle') || ['🎵 {t}']), { t }))
 }
 // 說一句、過一陣自己收起來（字越多留越久：2.5 秒 + 每字 0.15 秒，最多 7 秒）。不管對話框是哪種樣式都會收（使用者 2026-12-09：DJ 報歌名一直不消失）
 let briefTimer = 0
@@ -3239,7 +3253,7 @@ function gearCue(cue, dir) {
   if (dir) wanderDir(dir)
   wandering = 'play'
   if (cue === 'walk' || cue === 'climb') l.classList.add('walking'); else l.classList.remove('walking')
-  // 玩的時候用的立繪（使用者 2026-12-08 照 AIC）：開心、得意、嘟嘴、嚇一跳，不帶工作完成的特效；偶爾說一句（PLAY_LINES）
+  // 玩的時候用的立繪（使用者 2026-12-08 照 AIC）：開心、得意、嘟嘴、嚇一跳，不帶工作完成的特效；偶爾說一句（預設臺詞的 play_ 開頭那幾組）
   if (cue === 'ready') playFace('happy', 3000, 'none', playLine('top', .6))
   if (cue === 'slide') { tossLean(14 * (dir || 1), 0.9); playFace('happy', 3000, 'none', playLine('slide', .5)) }
   if (cue === 'crouch' || cue === 'sawUp') { l.classList.add('crouch'); setTimeout(() => l.classList.remove('crouch'), 130) }
@@ -3256,22 +3270,21 @@ function gearCue(cue, dir) {
   if (cue === 'flipF' || cue === 'flipB') playFace('happy', 1400, 'celebrate', playLine(cue, 1))   // 空翻
   if (cue === 'cheer') playFace('happy', 1800, 'celebrate')   // 玩完：開心一下（AIC 是 1.6～1.8 秒）
   // 鬥牛（Play.cs）：防守的跳起來蓋到了（block）、投的人被蓋（blocked）；guard 是防守站好等她起跳
-  if (cue === 'block') { tossEnd(); playFace(hasPose('proud') ? 'proud' : 'happy', 1800, 'none', pick(PLAY_LINES.block)) }
-  if (cue === 'blocked') playFace(hasPose('pout') ? 'pout' : 'surprised', 2200, 'none', pick(PLAY_LINES.blocked))
+  if (cue === 'block') { tossEnd(); playFace(hasPose('proud') ? 'proud' : 'happy', 1800, 'none', pick(linesOf('play_block'))) }
+  if (cue === 'blocked') playFace(hasPose('pout') ? 'pout' : 'surprised', 2200, 'none', pick(linesOf('play_blocked')))
   if (cue === 'done' || cue === 'stop') { l.classList.remove('walking', 'crouch'); gearSpin(0); tossEnd(); setTimeout(endGearBreak, 300) }
   if (cue === 'done') wanderDone('played')
 }
 // 鬥牛（外殼 Play.cs 的 Duel）：開場、應戰、結果、不能玩的原因；每輪投完投的人報比分（她的在前）
-const DUEL_WHY = { noHoop: '要先擺籃框才能鬥牛喔～', alone: '要兩隻以上才能鬥牛喔～', noRoom: '大家要站到籃框那邊的地上才能鬥牛喔～' }
 function duelSay(what) {
   if (director) return
   lastActive = Date.now()
-  if (DUEL_WHY[what]) { sayBrief(DUEL_WHY[what]); return }
-  if (what === 'start') playFace('happy', 2200, 'none', pick(PLAY_LINES.duelStart))
-  if (what === 'accept') playFace('happy', 2200, 'none', pick(PLAY_LINES.duelAccept))
-  if (what === 'win') { playFace(hasPose('proud') ? 'proud' : 'happy', 3500, 'victory', pick(PLAY_LINES.duelWin)); hop() }
-  if (what === 'lose') playFace(hasPose('pout') ? 'pout' : 'surprised', 3500, 'none', pick(PLAY_LINES.duelLose))
-  if (what === 'tie') playFace('happy', 3000, 'none', pick(PLAY_LINES.duelTie))
+  if (linesOf('duel_' + what)) { sayBrief(pick(linesOf('duel_' + what))); return }
+  if (what === 'start') playFace('happy', 2200, 'none', pick(linesOf('play_duelStart')))
+  if (what === 'accept') playFace('happy', 2200, 'none', pick(linesOf('play_duelAccept')))
+  if (what === 'win') { playFace(hasPose('proud') ? 'proud' : 'happy', 3500, 'victory', pick(linesOf('play_duelWin'))); hop() }
+  if (what === 'lose') playFace(hasPose('pout') ? 'pout' : 'surprised', 3500, 'none', pick(linesOf('play_duelLose')))
+  if (what === 'tie') playFace('happy', 3000, 'none', pick(linesOf('play_duelTie')))
 }
 function duelScore(mine, theirs) { if (!director) sayBrief(`${mine} : ${theirs}`) }
 // 站在鞦韆座位、蹺蹺板上：人物跟著歪（繞腳底轉；外殼每 40 毫秒內最多送一次）
@@ -3303,28 +3316,23 @@ function gearSpin(deg) {
   f.style.transition = 'transform .05s linear'
   f.style.transform = `rotate(${deg}deg)`
 }
-// 玩的時候偶爾說的短句：play-lines.js（沿用 AIC 的台詞）
-const playLine = (k, p) => Math.random() < p ? pick(PLAY_LINES[k]) : ''
+// 玩的時候偶爾說的短句：characters/_default/dialogue.json 的 play_ 那幾組（沿用 AIC 的台詞）
+const playLine = (k, p) => Math.random() < p ? pick(linesOf('play_' + k) || ['']) : ''
 // 你丟進了：閒著的開心一下（只有表情）
 function gearCheer() { if (wanderFree() && !wandering) { playFace('happy', 2000, 'celebrate', playLine('cheer', .5)); hop() } }
 // 朋友沒進（外殼發，AIC 的「安慰」）：閒著的說一句加油，不換圖
-function gearCheerUp() { if (wanderFree() && !wandering && pose === restPose() && Math.random() < .5) say(pick(PLAY_LINES.cheerUp)) }
+function gearCheerUp() { if (wanderFree() && !wandering && pose === restPose() && Math.random() < .5) say(pick(linesOf('play_cheerUp'))) }
 // 蹺蹺板上有人在等伴（外殼問閒著的同伴）：她閒著就去玩（外殼會讓她坐另一頭）
 function gearInvite(what) { if (!wandering && wanderFree()) startWander('play', what) }   // what = 'ball'：散球停下來叫她，先去踢球
 // 玩完一次（外殼發，只有主桌寵頁面收）：成就預留——發一個事件，現在沒有東西接，不碰小本子和好感度
 // ---- 陪讀（DeskPet-Lite，外殼 Pet.Study.cs）：閒著的樣子換成讀書／思考，不走動、不睡；名牌顯示剩幾分鐘 ----
 let studyUntil = 0, studyPoseNow = 'reading', studyNextAt = 0
 const studying = () => Date.now() < studyUntil
-const STUDY_LINES = {
-  start: ['陪你專心 {m} 分鐘！', '一起加油吧～', '開始囉，我也來看書'],
-  done: ['辛苦了！休息 5 分鐘吧～', '時間到！站起來動一動吧', '好認真！去喝口水休息一下'],
-  stop: ['好，先到這裡～', '今天就讀到這邊吧'],
-}
 // 角色有自己的番茄鐘台詞（studyStart / studyDone / studyStop）就用；寫了「N 分鐘」的那句只在剛好是 N 分鐘時說
 function studyLine(ev, minutes) {
   const own = (char()?.lines?.['study' + ev[0].toUpperCase() + ev.slice(1)] || [])
     .filter(l => !/\d+ ?分鐘/.test(l) || (minutes && new RegExp(`(^|\\D)${minutes} ?分鐘`).test(l)))
-  return (own.length ? pick(own) : pick(STUDY_LINES[ev])).replace('{m}', minutes || '')
+  return (own.length ? pick(own) : pick(LOCAL_LINES['study' + ev[0].toUpperCase() + ev.slice(1)] || [''])).replace('{m}', minutes || '')
 }
 function pickStudyPose() {
   const opts = ['reading', 'thinking'].filter(hasPose)   // 不用 writing：它旁邊會跳出小終端機，像 AI 在工作
@@ -3353,7 +3361,7 @@ function setStudy(until, ev, speak, minutes) {
   }
   studyCaption()
 }
-function studyBreakOver() { if (!aiActivity() && !egg) { show('hum', true); say('休息夠了嗎？要再來一輪陪讀嗎？') } }
+function studyBreakOver() { if (!aiActivity() && !egg) { show('hum', true); say(pick(linesOf('studyBreakOver') || [''])) } }
 setInterval(() => {
   if (!studyUntil) return
   if (!studying()) { studyUntil = 0; studyCaption(); return }   // 外殼的結束訊息沒到（睡眠醒來…）：自己收
@@ -3361,24 +3369,14 @@ setInterval(() => {
   if (['reading', 'writing', 'thinking', 'idle'].includes(pose) && !aiActivity() && Date.now() > studyNextAt && !egg && !tucked) setPose(pickStudyPose())
 }, 20000)
 // ---- 餵食（DeskPet-Lite，外殼 Food.cs）：只有表情和臺詞，不碰小本子、好感度 ----
-const FOOD_LINES = {
-  food: ['好好吃！', '謝謝你的{n}～', '嗯～{n}好香', '還想再吃一口……', '{n}！我最喜歡了'],
-  drink: ['好喝！', '{n}，讚～', '咕嘟咕嘟……', '喝了精神都來了'],
-  feast: ['開動啦！再來一份！', '今天是吃到飽！', '吃不夠吃不夠～'],
-  full: ['吃、吃不下了啦……', '肚子好撐……等一下再吃', '飽了飽了，留著等一下吃'],
-  forgive: ['……看在{n}的份上，原諒你', '好吧，不氣了', '哼，這次就算了'],
-  offer: ['請你吃{n}～', '這個給你！', '我帶了{n}喔', '一起吃點心吧'],
-  thanks: ['謝謝{f}的{n}！', '{f}最好了～', '哇，是{n}！謝謝'],
-  missed: ['咦？人呢……', '算了，我自己留著好了', '下次再給你～'],
-}
-const foodLine = (k, n) => pick(FOOD_LINES[k]).replace('{n}', n)
+const foodLine = (k, n) => pick(linesOf('food_' + k) || ['']).replace('{n}', n)
 // 地上有點心：閒著就走過去吃（外殼每隔一下問一次）
 function foodInvite() { if (!wandering && wanderFree()) startWander('food') }
 // 點心從頭上掉下來了：抬頭看一下
 function foodComing() { if (wanderFree() && !wandering) show('surprised', true) }
 function foodFull() { if (!egg && !tucked) { show('tired', true); say(foodLine('full')) } }
 function foodBroke(cost, have) { show('oops', true); say(`Token 不夠了……（一份 ${cost}，現在只有 ${have}）`) }
-function foodTooMany() { show('surprised', true); say('地上已經好多點心了，先吃完再說～') }
+function foodTooMany() { show('surprised', true); say(pick(linesOf('foodTooMany') || [''])) }
 // 吃掉了：kind 'food' | 'drink'；feast：DeepSeek 短時間吃第三份。生氣、賭氣時吃東西會消氣
 function eatFood(name, kind, url, feast, from) {
   lastActive = Date.now()
@@ -3438,7 +3436,7 @@ function endGearBreak() {
   if (p && !wandering) { setPose(p); shownAt = Date.now() }
 }
 // 球卡住了（外殼 Balls.Unstick：踢了幾次都停回原處）：說一聲，球被彈出去，90 秒內不追
-function ballStuck() { show('surprised', true); say('球卡住了，拿不到……') }
+function ballStuck() { show('surprised', true); say(pick(linesOf('ballStuck') || [''])) }
 function gearPlayed(e) { try { window.dispatchEvent(new CustomEvent('deskpet-gear', { detail: e })) } catch {} }
 function wanderDir(d) { $('lean').style.setProperty('--dir', d < 0 ? -1 : 1) }
 function wanderDone(why) {
@@ -3457,14 +3455,13 @@ function hop() {
 // 逗貓棒（外殼 Teaser.cs）：羽毛在她頭上晃夠了。dir：羽毛在她哪一邊。
 // 活潑模式閒著、有重力：撲上去（外殼照羽毛的位置跳）；不然原地蹦一下。表情開心／嚇一跳，偶爾說一句。忙著（AI 在跑、彩蛋、貼邊……）不理。
 // 不記小本子、不動好感度
-const TEASE_LINES = ['抓到了…才怪！', '喵！', '別跑～', '再晃一下！', '嘿！嘿！', '我一定抓得到']
 function teased(dir) {
   if (director || !charId || egg || tucked || farewellLine !== null || updatingNow || aiActivity() || gameOn() || char()?.egg) return
   lastActive = Date.now()
   if (lively && livelyGravity && wanderFree() && !wandering) { wanderDir(dir); startWander('tease') }
   else if (!wandering) hop()
   show(Math.random() < .7 ? 'happy' : 'surprised', true)
-  if (Math.random() < .35) sayBrief(pick(linesOf('tease') || TEASE_LINES))
+  if (Math.random() < .35) sayBrief(pick(linesOf('tease') || ['']))
 }
 // ---- 大家一起（外殼 Pet.Together.cs）：排排站、開派對、一起睡／叫醒大家。不記小本子、不動好感度 ----
 // 排排站（Lineup.cs 帶她走）：走路的樣子、面向要去的那邊；到齊了一隻一隻答「到！」
@@ -3478,7 +3475,7 @@ function lineupCall() {
   if (director || !charId || egg || tucked) return
   lastActive = Date.now()
   if (!aiActivity()) show(hasPose('roll_call') ? 'roll_call' : 'proud', true)
-  sayBrief(pick(linesOf('lineupCall') || ['到！', '有！', '在這裡！', '到～']))
+  sayBrief(pick(linesOf('lineupCall') || ['']))
 }
 // 開派對：輪流哼歌、開心五拍（每拍 2.2 秒，第 i 隻晚 0.3 秒起跳），冒音符、彩帶；活潑模式還會蹦。在幫 AI 工作的不參加
 function party(i) {
@@ -3488,7 +3485,7 @@ function party(i) {
   beats.forEach((p, k) => setTimeout(() => {
     if (egg || tucked || aiActivity() || farewellLine !== null) return
     lastActive = Date.now()
-    playFace(hasPose(p) ? p : 'happy', 2200, 'celebrate', k === 0 ? pick(linesOf('party') || ['開派對囉！🎉', '耶～', '一起嗨！', '派對時間！']) : '')
+    playFace(hasPose(p) ? p : 'happy', 2200, 'celebrate', k === 0 ? pick(linesOf('party') || ['']) : '')
     musicNote()
     if (lively && !wandering) hop()
   }, k * 2200 + i * 300))
@@ -3516,14 +3513,15 @@ function sleepNudged(key = 'sleepTouch') {
     } finally { sleepTalkLoop() }
   }, (3 + Math.random() * 4) * 60000)
 })()
-// 整點報時：角色的 character.json 有 "chime"（24 句，0 點到 23 點）時，整點閒著就說那一句；忙著的話這個小時的前 10 分鐘內再找機會
+// 整點報時：角色的 dialogue.json 有 chime 組（每句寫 hours: [幾點, 幾點]）時，整點閒著就說這個鐘點的那句；忙著的話這個小時的前 10 分鐘內再找機會
 let chimedHour = null
 setInterval(() => {
   const c = char(), now = new Date(), h = now.getHours()
-  if (director || !c?.chime?.[h] || pageHidden || chimedHour === h || now.getMinutes() >= 10) return
+  const line = c?.lines?.chime?.[0]
+  if (director || !line || pageHidden || chimedHour === h || now.getMinutes() >= 10) return
   if (pose === 'sleeping' || breakBusy()) return
   chimedHour = h
-  playFace(h < 5 || h >= 22 ? 'yawn' : 'happy', 6000, 'none', c.chime[h])
+  playFace(h < 5 || h >= 22 ? 'yawn' : 'happy', 6000, 'none', line)
 }, 20000)
 // 變大變小（設定的人物大小）：拉完停一下才說；有寫 grow / shrink（拉到最大 growMax）的角色才說
 let sizeSeen = null, sizeTimer = null
@@ -3542,20 +3540,11 @@ function wakeNow() {
   if (director || !charId || pose !== 'sleeping') return
   lastActive = Date.now()
   show('yawn', true)
-  sayBrief(pick(linesOf('wakeUp') || ['唔……早安', '我醒了～', '嗯……？', '還想睡……']))
+  sayBrief(pick(linesOf('wakeUp') || ['']))
 }
 // 鬼抓人（外殼 TagGame.cs 帶著跑）：跑的樣子、面向由外殼給；抓到、被抓、結束時的表情和台詞。不記小本子、不動好感度
-const TAG_LINES = {
-  start: ['我當鬼！', '來抓人囉～', '鬼抓人開始！', '被我抓到就換你當鬼！'],
-  caught: ['抓到了！換你當鬼！', '抓到你了！', '換你當鬼囉～', '抓～到～了！'],
-  got: ['啊！被抓到了…', '可惡！', '等著瞧！', '換我當鬼了！'],
-  end: ['好累喔～', '呼…好好玩', '再玩一次嘛', '跑不動了…'],
-  // 被逼到螢幕邊（外殼 tagCornered）、從鬼旁邊衝過去（tagDash）；角色在 lines 裡寫 tag_cornered / tag_dash 就用角色的
-  cornered: ['糟了，沒路了！', '咦？到底了！', '不、不要過來！'],
-  dash: ['趁現在！', '閃過去！', '才抓不到我～'],
-}
 let tagTalk = 0
-function tagLine(k, p) { if (Date.now() < tagTalk && k !== 'start' && k !== 'end') return; if (Math.random() > p) return; tagTalk = Date.now() + 2500; sayBrief(pick(linesOf('tag_' + k) || TAG_LINES[k])) }
+function tagLine(k, p) { if (Date.now() < tagTalk && k !== 'start' && k !== 'end') return; if (Math.random() > p) return; tagTalk = Date.now() + 2500; sayBrief(pick(linesOf('tag_' + k) || [''])) }
 function tagGo(dir) { if (director) return; stopDance(); wandering = 'tag'; wanderDir(dir); $('lean').classList.add('walking'); lastActive = Date.now(); show('happy', true) }
 function tagStart() { if (director) return; tagLine('start', 1) }
 function tagCaught() { if (director) return; lastActive = Date.now(); show('happy', true); tagLine('caught', .7) }
@@ -3568,13 +3557,12 @@ function tagEnd(played) {
   playFace(hasPose('tired') && Math.random() < .6 ? 'tired' : 'happy', 2500)
   if (Math.random() < .6) tagLine('end', 1)
 }
-function tagAlone() { if (!director) sayBrief('要兩隻以上才能玩喔～') }
+function tagAlone() { if (!director) sayBrief(pick(linesOf('tagAlone') || [''])) }
 // 被逼到邊上：停下、轉身面向鬼，慌一下（一定說）；接著衝過去（偶爾說）
 function tagCornered(dir) { if (director) return; lastActive = Date.now(); wanderDir(dir); $('lean').classList.remove('walking'); playFace(hasPose('oops') ? 'oops' : 'surprised', 900, 'none'); tagTalk = 0; tagLine('cornered', 1) }
 function tagDash(dir) { if (director) return; wanderDir(dir); $('lean').classList.add('walking'); show('happy', true); tagLine('dash', .5) }
 // 疊高高（外殼 Platforms.cs）：把她丟到別隻頭上就疊起來。最上面的開心、說一句，8～16 秒後自己往旁邊跳下來；
 // 被踩著的苦著臉（restPose 換成累／嘟嘴）、先不說話，只有最底下的會慢慢走；上面的人走了，鬆一口氣。不記小本子、不動好感度
-const STACK_LINES = { top: ['我最高！', '風景真好～', '疊高高！', '看我站多高～'], free: ['呼……終於下來了', '輕鬆多了～', '好重喔……'] }
 let stackTimer = 0
 function setStack(r) {
   const was = stackRole
@@ -3582,17 +3570,17 @@ function setStack(r) {
   clearTimeout(stackTimer)
   if (director || !charId) return
   if (stackRole === 'top') {
-    if (was !== 'top') { show('happy', true); if (was !== 'mid' || Math.random() < .5) sayBrief(pick(linesOf('stackTop') || STACK_LINES.top)) }
+    if (was !== 'top') { show('happy', true); if (was !== 'mid' || Math.random() < .5) sayBrief(pick(linesOf('stackTop') || [''])) }
     stackTimer = setTimeout(stackHopOff, 8000 + Math.random() * 8000)
   } else if (stackRole) {
     if (was !== stackRole && !aiActivity()) { say(''); setPose(restPose()) }
   } else if (was === 'mid' || was === 'bottom') {
     if (!aiActivity()) setPose(restPose())
-    if (Math.random() < .6) { show('happy', true); if (Math.random() < .5) sayBrief(pick(linesOf('stackFree') || STACK_LINES.free)) }
+    if (Math.random() < .6) { show('happy', true); if (Math.random() < .5) sayBrief(pick(linesOf('stackFree') || [''])) }
   }
 }
 // 下面那隻被甩太大力：從頭上飛出去（外殼 Platforms.Topple）
-function toppled() { if (director || !charId) return; show('surprised', true); sayBrief(pick(linesOf('stackTopple') || ['哇啊——！', '掉下去了！', '太用力了啦！', '救命——'])) }
+function toppled() { if (director || !charId) return; show('surprised', true); sayBrief(pick(linesOf('stackTopple') || [''])) }
 function stackHopOff() {
   if (stackRole !== 'top') return
   if (wandering || aiActivity() || egg || tucked) { stackTimer = setTimeout(stackHopOff, 3000); return }
@@ -3603,8 +3591,6 @@ function stackHopOff() {
 // 只在活潑模式有重力時外殼才會動她；彩蛋、貼邊、小遊戲時不送。觸控板一次來很多下：80 毫秒算一下
 // AI 在幹活時也能拍（使用者 2026-12-09）：同被撞——嚇一跳、抱怨一句，停手 1.5 秒後回去幹活，說回原本那句（見 bumped / resumeWork）；
 // 等你回答、多會話時只動身體，不換樣子
-const WHEEL_LINES = { fly: ['飛起來啦～', '哇——', '好高！', '咻～'], slam: ['哇啊！', '等等等等——'], dizzy: ['頭好暈…', '眼冒金星…', '你在拍球嗎！'],
-  work: ['等、等等，我在幹活！', '別拍啦，手上的活要掉了！', '哇——我還沒寫完！'] }
 let wheelAt = 0, wheelTalk = 0
 document.addEventListener('wheel', e => {
   if (director || role !== 'companion' || !lively || !livelyGravity || !charId || egg || tucked || gameOn() || farewellLine !== null) return
@@ -3618,7 +3604,7 @@ function wheelAtWork(p) {
   if (ai !== 'work' || multi || updatingNow || devHeld()) return true
   if (Date.now() >= shakingUntil) { const b = $('bubble'); workLine = b.classList.contains('hide') ? null : b.textContent }
   show(p, true)
-  if (Date.now() > wheelTalk) { wheelTalk = Date.now() + 4000; complain('wheelWork', WHEEL_LINES.work) }
+  if (Date.now() > wheelTalk) { wheelTalk = Date.now() + 4000; complain('wheelWork') }
   shakingUntil = Date.now() + 1500
   clearTimeout(shakeEndTimer)
   shakeEndTimer = setTimeout(() => resumeWork(true), 1500)
@@ -3628,13 +3614,13 @@ function wheeled(kind) {
   lastActive = Date.now()
   if (wheelAtWork(kind === 'boost' ? pose : 'surprised')) return
   const talk = Date.now() > wheelTalk && Math.random() < .5
-  if (kind === 'fly') { show('happy', true); if (talk) { wheelTalk = Date.now() + 4000; sayBrief(pick(linesOf('wheelFly') || WHEEL_LINES.fly)) } }
-  if (kind === 'slam') { show('surprised', true); if (talk) { wheelTalk = Date.now() + 4000; sayBrief(pick(linesOf('wheelSlam') || WHEEL_LINES.slam)) } }
+  if (kind === 'fly') { show('happy', true); if (talk) { wheelTalk = Date.now() + 4000; sayBrief(pick(linesOf('wheelFly') || [''])) } }
+  if (kind === 'slam') { show('surprised', true); if (talk) { wheelTalk = Date.now() + 4000; sayBrief(pick(linesOf('wheelSlam') || [''])) } }
 }
 function slammed() {
   if (wheelAtWork('dizzy')) return
   show('dizzy', true)
-  if (Date.now() > wheelTalk) { wheelTalk = Date.now() + 4000; sayBrief(pick(linesOf('wheelDizzy') || WHEEL_LINES.dizzy)) }
+  if (Date.now() > wheelTalk) { wheelTalk = Date.now() + 4000; sayBrief(pick(linesOf('wheelDizzy') || [''])) }
 }
 // 朋友走過來了、走路撞到她：她也跳一下回應
 function greeted() { if (wanderFree() && !wandering) hop() }
@@ -3864,7 +3850,7 @@ let complainTimer = null, wobbleTimer = null, shakingUntil = 0
 function complain(key, fallback) {
   if (Date.now() - (complainedAt[key] || 0) < 4000) return
   complainedAt[key] = Date.now()
-  const line = pick(linesOf(key) || fallback)
+  const line = pick(linesOf(key) || fallback || [''])
   say(line)
   clearTimeout(complainTimer)
   complainTimer = setTimeout(() => { if ($('bubble').textContent === line) say('') }, 3500)
@@ -4022,7 +4008,7 @@ function playEgg(force) {
       egg.waiting = true
       egg.timers.push(setInterval(() => say(eggLine('pretend')), EGG_PRETEND_LINE_MS))
       // 沒人點：畫了 escape（自己走掉）就用它，沒畫就用 bye。投餵這類彩蛋的 bye 是兩人同框，沒人點時不能用
-      egg.timers.push(setTimeout(() => leaveEgg(pick((c.lines && c.lines.escape) || ['沒人發現～下次見！']), c.poses?.escape ? 'escape' : 'bye'), EGG_WAIT_MS))
+      egg.timers.push(setTimeout(() => leaveEgg(pick((c.lines && c.lines.escape) || LOCAL_LINES.escape || ['']), c.poses?.escape ? 'escape' : 'bye'), EGG_WAIT_MS))
     }, EGG_POP_MS))
   })
   return true

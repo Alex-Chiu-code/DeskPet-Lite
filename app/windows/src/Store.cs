@@ -195,40 +195,30 @@ namespace CrossPet
                     // 眨眼幀畫得跟待機圖對不上（整張重畫、頭的大小變了）：衣服的 character.json 寫 "noBlink": true 就不眨（使用者 2026-12-08，gpt-astra）
                     if (skinInfo[skin].TryGetValue("noBlink", out var nb) && nb is bool nbb && nbb) blink = null;
                     info["skin"] = skin;   // 網頁據此挑彩蛋（有的彩蛋只在穿某件衣服時出現）
-                    // 皮膚可以有自己的臺詞 / 登場招呼：寫了的覆蓋原版，沒寫的照舊
-                    if (skinInfo[skin].TryGetValue("lines", out var ol) && ol is Dictionary<string, object> own)
-                    {
-                        var lines = info.TryGetValue("lines", out var bl) && bl is Dictionary<string, object> b0 ? b0 : new Dictionary<string, object>();
-                        foreach (var kv2 in own) lines[kv2.Key] = kv2.Value;
-                        info["lines"] = lines;
-                    }
-                    if (skinInfo[skin].TryGetValue("greeting", out var g)) info["greeting"] = g;
+                    // 皮膚自己的臺詞寫在它資料夾的 dialogue.json，網頁照 skin 疊上去（dialogue.js）
                 }
                 var egg = info.TryGetValue("egg", out var e) && e is bool b && b;
                 if (egg ? !poses.ContainsKey("pop") : !(poses.ContainsKey("idle") || poses.ContainsKey("default"))) continue;
                 if (!egg) BaseOutfit[id] = info.TryGetValue("outfit", out var o) ? o as string : null;
                 if (!egg && Names.TryGetValue(id, out var custom) && custom is string s && s.Trim() != "") info["name"] = s.Trim();
                 info["poses"] = poses; info["blink"] = blink; info["blinkBase"] = blinkBase;
-                var voice = Voices(dir);
-                if (voice != null) { info["voice"] = voice; HasVoice = true; }
                 chars[id] = info;
             }
-            return new Dictionary<string, object> { ["characters"] = chars };
+            // 台詞與語音（2026-12-11）：每個資料夾的 dialogue.json 原樣交給網頁（{ 資料夾名: 內容 }，含 _default、皮膚、彩蛋），
+            // 誰在什麼時候說什麼、配哪個音檔由 dialogue.js 整理。格式見 characters/對話資料說明.md
+            var dialogue = new Dictionary<string, object>();
+            HasVoice = false;
+            foreach (var dir in dirs)
+            {
+                var d = ReadJson(Path.Combine(dir, "dialogue.json"));
+                if (d == null) continue;
+                dialogue[Path.GetFileName(dir)] = d;
+                if (!HasVoice && Directory.Exists(Path.Combine(dir, "voice")) && Directory.EnumerateFiles(Path.Combine(dir, "voice"), "*.ogg").Any()) HasVoice = true;
+            }
+            return new Dictionary<string, object> { ["characters"] = chars, ["dialogue"] = dialogue, ["charactersBase"] = $"https://{DataHost}/characters" };
         }
 
-        // 角色配音（2026-12-11）：characters/<id>/voice/voice.json 寫「台詞 → 音檔」，台詞一字不差時說話會出聲。
-        // 沒有這個資料夾的角色照舊只有字；設定頁的「角色語音」只在有配音的角色時出現
+        // 有沒有角色配了語音（某個資料夾有 dialogue.json 和 voice/*.ogg）：設定頁的「角色語音」只在有的時候出現
         public static bool HasVoice;
-        static Dictionary<string, object> Voices(string dir)
-        {
-            var map = ReadJson(Path.Combine(dir, "voice", "voice.json"));
-            if (map == null) return null;
-            var id = Path.GetFileName(dir);
-            var urls = new Dictionary<string, object>();
-            foreach (var kv in map)
-                if (kv.Value is string f && File.Exists(Path.Combine(dir, "voice", f)))
-                    urls[kv.Key.Trim()] = $"https://{DataHost}/characters/{Uri.EscapeDataString(id)}/voice/{Uri.EscapeDataString(f)}";
-            return urls.Count > 0 ? urls : null;
-        }
     }
 }

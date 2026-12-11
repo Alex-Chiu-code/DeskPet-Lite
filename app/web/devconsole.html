@@ -124,6 +124,7 @@ textarea { min-height: 300px; font: 12px/1.5 ui-monospace, Menlo, monospace; }
 </main>
 
 <script src="peak-hours.js"></script>
+<script src="dialogue.js"></script>
 <script>
 const $ = id => document.getElementById(id)
 // macOS：WKWebView 的 webkit.messageHandlers；Windows：WebView2 的 chrome.webview
@@ -455,6 +456,9 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
 function setAppInfo(info) { appInfo = info; $('ver').textContent = 'v' + info.version }
 function boot(m) {
   manifest = m
+  // 臺詞在各資料夾的 dialogue.json（dialogue.js 整理）：這裡只要每組的字
+  for (const [id, c] of Object.entries(m.characters || {}))
+    if (m.dialogue) c.lines = Dialogue.forCharacter(m.dialogue, id, { skin: c.skin, legacy: c.lines, base: m.charactersBase }).lines
   const ids = Object.keys(m.characters)
   if (!sel || !m.characters[sel]) sel = ids.find(i => !m.characters[i].egg)
   post({ cmd: 'pause', on: paused })
