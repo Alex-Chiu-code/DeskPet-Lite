@@ -308,6 +308,7 @@ addEventListener('error', e => {
 <script src="peak-hours.js"></script>
 <script src="companions.js"></script>
 <script src="games.js"></script>
+<script src="chat-talk.js"></script>
 <script src="friendship.js"></script>
 <script src="pair-chat.js"></script>
 <script src="pet-talk.js"></script>
@@ -716,7 +717,9 @@ const VOICE_VOLUME = { off: 0, soft: 0.35, normal: 0.7, loud: 1 }
 let voiceLevel = 'normal', voiceAudio = null, voiceLine = null, voiceHidePending = false
 function setVoice(level) { voiceLevel = level in VOICE_VOLUME ? level : 'normal'; if (!VOICE_VOLUME[voiceLevel]) voiceStop() }
 const voicePlaying = () => !!(voiceAudio && !voiceAudio.paused && !voiceAudio.ended)
-function voiceStop() {
+// keepChat：聊天自己換句時用；其他地方（換一句話、被互動打斷）停配音的同時，聊天也收起來（chat-talk.js）
+function voiceStop(keepChat) {
+  if (!keepChat && chatOn()) chatEnd()
   clearTimeout(nextLineTimer)
   if (voiceAudio) { voiceAudio.onended = null; voiceAudio.pause() }
   voiceAudio = null; voiceLine = null
@@ -2973,6 +2976,7 @@ function handleClick(kind, x, y) {
   if (kind === 'pat' && lively) toShell({ beingPet: true })   // 心情：別隻可能吃醋（外殼 Mood.cs 判，只有表情；不碰小本子）
   // 戳一下記進小本子：同摸頭，額外那隻交給外殼轉給主桌寵（notePoke）
   if (kind === 'poke') { if (role === 'main') notePoke(mainCharacter()); else toShell({ poked: true }) }
+  if (kind === 'pat' && chatData() && Math.random() < EGG_CLICK_CHANCE && chatStart()) return   // 摸她時偶爾找你聊天（和彩蛋一樣的機率）
   if (kind === 'pat' && Math.random() < EGG_CLICK_CHANCE) {
     if (role === 'companion') { toShell({ eggWanted: 'pat' }); return }   // 大家平級：交給外殼（主角隨機挑，見 Pet.Egg.cs）
     if (playEgg(true)) return
@@ -4088,6 +4092,12 @@ setInterval(() => {
   if (!eggsEnabled || devHeld() || devActive || egg || Math.random() >= EGG_CHANCE_PER_MIN) return
   if (director) { if (!anyAiWorking()) toShell({ eggWanted: 'random' }) }
   else playEgg(false)
+}, 60000)
+
+// 和她聊天（chat-talk.js）：有聊天資料的角色閒著時，和彩蛋一樣的機率主動找你聊；設置裡關掉隨機彩蛋時也不來
+setInterval(() => {
+  if (!eggsEnabled || devHeld() || devActive || director || Math.random() >= EGG_CHANCE_PER_MIN) return
+  chatStart()
 }, 60000)
 
 // ---- 生動一點：同一狀態有多張圖時停留久了換一張；有眨眼幀就偶爾眨眼 ----

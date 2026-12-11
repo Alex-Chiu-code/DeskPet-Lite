@@ -31,6 +31,9 @@
     return out.length ? out : undefined
   }
 
+  // 角色資料夾 voice/ 裡某個音檔的網址
+  const voiceUrl = (folder, file, base = 'https://deskpet-lite.data/characters') => `${String(base).replace(/\/$/, '')}/${encodeURIComponent(folder)}/voice/${encodeURIComponent(file)}`
+
   // 某資料夾的某一節（lines、pairChat、notebook……）
   const sectionOf = (raw, folder, name) => raw && raw[folder] && raw[folder][name]
 
@@ -48,7 +51,7 @@
       const t = textOf(e)
       if (!t) return
       meta[t] = e
-      if (typeof e.voice === 'string' && e.voice) voice[t] = `${base.replace(/\/$/, '')}/${encodeURIComponent(folder)}/voice/${encodeURIComponent(e.voice)}`
+      if (typeof e.voice === 'string' && e.voice) voice[t] = voiceUrl(folder, e.voice, base)
       if (e.next) note(typeof e.next === 'string' ? null : e.next, folder)
     }
     for (const k of Object.keys(groups)) for (const e of asList(groups[k])) note(e, from[k])
@@ -121,7 +124,7 @@
     return current
   }
 
-  const api = { DEFAULT, textOf, hourOk, texts, forCharacter, defaults, table, shared, pairTable, fromDisk, register, install, nodeRaw, get raw() { return current } }
+  const api = { DEFAULT, textOf, hourOk, voiceUrl, texts, forCharacter, defaults, table, shared, pairTable, fromDisk, register, install, nodeRaw, get raw() { return current } }
   root.Dialogue = api
   if (typeof module !== 'undefined') module.exports = api
 })(typeof window !== 'undefined' ? window : globalThis)

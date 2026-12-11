@@ -106,7 +106,7 @@ function gameClick(k) {
   const g = game
   if (!g) return
   lastActive = Date.now()
-  if (k === '__close') { gameEnd(); return }
+  if (k === '__close') { if (g.kind === 'chat') chatEnd(); else gameEnd(); return }   // 聊天（chat-talk.js）的 ✕
   const f = g.onPick
   if (!f) return
   g.onPick = null
