@@ -7,7 +7,7 @@ namespace CrossPet
     sealed partial class Pet
     {
         // ---------------- 彩蛋（大家平級，使用者 2026-12-08 決定；計畫 docs/superpowers/specs/2026-12-08-equal-pets-plan.md「彩蛋的新做法」） ----------------
-        // 觸發（右鍵召喚、摸頭的小概率、總管每分鐘的隨機）→ 總管隨機挑一個有彩蛋的角色當主角（按她現在穿的衣服挑）→
+        // 觸發（右鍵召喚、摸頭的小概率、總管每分鐘的隨機）→ 總管從畫面上的角色裡隨機挑一個有彩蛋的當主角（按她現在穿的衣服挑）→
         // 畫面上其他的冒煙暫時藏起來（和全螢幕一樣不關窗口：回來時位置、衣服、工作動作照舊）→
         // 主角在畫面上就在她身上演，不在就像賽跑那樣臨時請來 → 彩蛋演完（頁面 eggDone）大家冒煙回來，臨時請來的回去。
         // 演到一半你自己叫人、解散、送走誰：以你的為準，彩蛋直接收場，不送走主角。
@@ -28,8 +28,11 @@ namespace CrossPet
         {
             if (!ready || eggHost != null || concealed || RaceTrack.Running || RaceTrack.Gathering) return;
             if (trigger == "random" && !EggsEnabled) return;
+            // 只演畫面上的角色的彩蛋（使用者 2026-12-12）：主角只從現在站在畫面上的裡挑，不在場的不會被請來
+            var present = OnScreen().Select(c => c.Character).Where(x => x != null).Distinct().ToList();
+            if (present.Count == 0) return;
             string host;
-            try { host = Store.Json.Deserialize<string>(await Eval("eggPick()")); } catch { host = null; }
+            try { host = Store.Json.Deserialize<string>(await Eval($"eggPick({Store.Json.Serialize(present)})")); } catch { host = null; }
             if (host == null || eggHost != null || concealed) return;
             var gen = ++eggGen;
             eggHost = host;

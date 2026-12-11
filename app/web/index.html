@@ -3987,11 +3987,12 @@ function eggStep(step) {
   setPose(step)
   document.documentElement.style.setProperty('--aura', char().aura || '#bcd4ff')
 }
-// 大家平級（Pet.Egg.cs）：總管挑主角（有彩蛋的角色裡隨機，按她現在穿的衣服挑），外殼請她來、別隻先藏起來，再調她的 eggShow()
+// 大家平級（Pet.Egg.cs）：總管挑主角（有彩蛋的角色裡隨機，按她現在穿的衣服挑），別隻先藏起來，再調她的 eggShow()
+// present：外殼給的、現在站在畫面上的角色；只從她們裡面挑（使用者 2026-12-12：只觸發場上角色的彩蛋）
 let eggInvited = false
-function eggPick() {
+function eggPick(present) {
   if (!director) return null
-  const ids = Object.keys(manifest.characters || {}).filter(id => !manifest.characters[id].egg && eggFor(id))
+  const ids = Object.keys(manifest.characters || {}).filter(id => !manifest.characters[id].egg && eggFor(id) && (!Array.isArray(present) || present.includes(id)))
   return ids.length ? pick(ids) : null
 }
 function eggShow() { eggInvited = true; const ok = playEgg(true); if (!ok) eggInvited = false; return ok }
