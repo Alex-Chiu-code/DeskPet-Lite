@@ -2964,8 +2964,18 @@ function handleClick(kind, x, y) {
   }
   if (kind === 'pat' && (sulking || angerNow() >= 20)) { coaxHer(); return }   // 生著氣的時候摸她 = 哄她
   const pokePose = char()?.pokePose && hasPose(char().pokePose) ? char().pokePose : 'surprised'
-  show(kind === 'poke' ? pokePose : 'pat', true)
+  const p = kind === 'poke' ? pokePose : 'pat'
+  // 一直碰她（6 秒內再點）：角色有 touchMore 時照順序一句一句說下去，說完最後一句從頭算（莉莉絲原版：又碰這裡……→要生氣了→騙你啦）
+  const more = char()?.lines?.touchMore
+  touchStreak = more && Date.now() - touchedAt < 6000 ? touchStreak + 1 : 0
+  touchedAt = Date.now()
+  show(p, true)
+  let line = null
+  if (more && touchStreak > 0) { line = more[touchStreak - 1]; if (touchStreak >= more.length) touchStreak = 0 }
+  else if (kind === 'poke' && char()?.lines?.poke) line = pick(char().lines.poke)   // 戳一下有自己的台詞（沒寫就用驚訝的）
+  if (line) say(line)
 }
+let touchStreak = 0, touchedAt = 0
 
 // ---- 甩她 / 紅溫 ----
 // 按住她快速來回甩，紅溫值往上加（甩 1 秒左右不耐煩，3～4 秒紅溫）：
@@ -3620,9 +3630,11 @@ function rubbed() {
 function tossFree() {
   return !(egg || tucked || farewellLine !== null || updatingNow || devHeld() || sulking || multi) && !aiActivity()
 }
+let tossedAt = 0
 function tossed(lean, sec, hard, vx = 0, tumble = false, rise = 0) {
   if (tumble) tumbleStart(vx, sec); else tossLean(lean, sec)
   lastActive = Date.now()
+  tossedAt = Date.now()
   voiceStop()
   flight = null
   if (rise > 0 && hangReacts() && angerNow() < 45) { flyUp(rise); workResume(8000); return }   // 往上甩：飛高高（在生氣就照平常）；在工作的落地後回去
@@ -3724,7 +3736,13 @@ function dropped() {
   if (reacted && workHold) { workResume(1300); return }   // 在工作：放下一下下就回去（丟出去的話 tossed / landed 接手改時間）
   if (!reacted || !['surprised', 'dizzy', 'happy'].includes(pose)) return
   clearTimeout(revertTimer)
-  revertTimer = characterTimeout(() => { setPose(restPose()); say('') }, 1200)   // 沒丟出去：一下下就回平常（丟出去的話 tossed 接手）
+  const at = Date.now()
+  revertTimer = characterTimeout(() => {   // 沒丟出去：一下下就回平常（丟出去的話 tossed 接手）
+    setPose(restPose()); say('')
+    // 被放到新的地方：有寫 moved 的角色偶爾說一句（莉莉絲原版「新的位置呢……」）
+    const moved = char()?.lines?.moved
+    if (moved && tossedAt < at && Math.random() < 0.4) sayBrief(pick(moved))
+  }, 1200)
 }
 function flyUp(rise) {
   flight = 'fly'
